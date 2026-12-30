@@ -10,6 +10,8 @@ before 1.0, a minor version may change the language.
 - Faster arithmetic in loops: a tail loop over plain numbers runs as fast as hand-written JavaScript (was 10x
   slower), fused loops 10% faster, and compiled libraries 23% smaller (small runtime helpers instead of a
   function written out at each use).
+- `foldl` with a lambda runs as a loop, and functions whose body is a match or a let are written as plain
+  statements: the benchmark's match-in-foldl goes from 2.7x to 2.1x hand-written JavaScript.
 - `npm run bench` has `--only`, `--case` and `--quick` for focused runs while working.
 - Works with jupyterlab-mobile's debugger (tested on a phone viewport): values beside lines read
   `name = value`, and qurio's own value hints step aside where jupyterlab-mobile shows values.

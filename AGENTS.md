@@ -232,6 +232,11 @@ What made compiled qurio fast (all outside built apps too):
   and stops in others is mode 3 (the stopping branches return `$rt.stops(v)`), not a replayed general
   clause; a state list that starts as `[]` and is only ever `append`ed to in updates is pushed to
 - compiled libraries do plain-number arithmetic in place everywhere (GenEnv `fastNumbers`)
+- `foldl` with a lambda becomes a loop with the lambda's body in it, also with no map or filter before it: the
+  builtin's call of the function is one call site shared by all of a session's folds, which the engine cannot
+  specialise
+- a function whose body is a match or a let is written as statements (`x=>{const $0=x;if(…){return …}}`,
+  `bodyStmts`), not as a function made and called inside it; not while %why traces
 - measure with the best of many runs: single timings here vary by 20-30%
 
 ## Pitfalls

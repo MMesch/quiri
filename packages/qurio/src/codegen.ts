@@ -196,7 +196,18 @@ function pat(p: Pat, s: string, c: Ctx, conds: string[], binds: string[]): void 
 }
 
 /** A one-parameter arrow function for pattern p and a body (generated inside its scope). */
-function arrow(p: Pat, c: Ctx, body: () => string): string {
+/** For tailStmt outside a loop: a name no call has, so every tail position simply returns */
+const NO_TAIL: Tail = { name: '', k: -1, vars: [], builders: new Map() };
+
+/** A function's body as statements when it is a match or a let (no function made and called for each call);
+ *  undefined: write it as an expression. Not while tracing (%why wraps expressions). */
+function bodyStmts(e: Expr, c: Ctx): (() => string) | undefined {
+  while (e.k === 'ann') e = e.e;
+  if (c.trace || (e.k !== 'match' && e.k !== 'let')) return undefined;
+  return () => tailStmt(e, c, NO_TAIL);
+}
+
+function arrow(p: Pat, c: Ctx, body: () => string, stmts = false): string {
   c.push();
   let head: string,
     pre = '';
@@ -218,6 +229,7 @@ function arrow(p: Pat, c: Ctx, body: () => string): string {
   }
   const b = body();
   c.pop();
+  if (stmts) return `${head}=>{${pre}${b}}`;
   return pre ? `${head}=>{${pre}return ${b}}` : `${head}=>${b.startsWith('{') ? `(${b})` : b}`;
 }
 
@@ -251,8 +263,11 @@ function genNode(e: Expr, c: Ctx): string {
       return jsName(e.name);
     }
     case 'lam': {
-      const go = (i: number): string =>
-        i === e.params.length ? gen(e.body, c) : arrow(e.params[i], c, () => go(i + 1));
+      const go = (i: number): string => {
+        if (i === e.params.length) return gen(e.body, c);
+        const st = i === e.params.length - 1 ? bodyStmts(e.body, c) : undefined;
+        return st ? arrow(e.params[i], c, st, true) : arrow(e.params[i], c, () => go(i + 1));
+      };
       // an accessor (.mass) keeps its field name, which charts use as an axis title
       if (e.acc) return `$rt.named(${go(0)},${JSON.stringify(e.acc)})`;
       const curried = go(0);
@@ -1096,7 +1111,9 @@ function parsePipe(e: Expr, c: Ctx): Pipe | undefined {
   // the unfused code, and a function with effects (print) in each would see them interleaved
   if (!c.spec && p.stages.length > 1) return undefined;
   if (p.consumer === 'list' && !p.stages.length) return undefined; // map with a lambda that is not simple
-  if (!p.stages.length && !p.range && !p.zip) return undefined; // foldl g z xs, sum xs, length xs: the builtin is as fast
+  // sum xs, length xs: the builtin is as fast. foldl g z xs is not: its call of g is one call site shared by every
+  // foldl of the session, which the engine cannot specialise; inlined here, g's body is part of the loop
+  if (!p.stages.length && !p.range && !p.zip && p.consumer !== 'foldl') return undefined;
   if (p.consumer === 'length' && !p.stages.some(t => t.kind === 'filter') && !p.range) return undefined;
   return p;
 }
