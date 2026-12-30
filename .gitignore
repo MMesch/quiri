@@ -9,7 +9,7 @@ packages/*/lib/
 packages/qurio/dist/
 packages/qurio/assets/
 packages/qurio/vendor/
-packages/qurio/src/runtime/text.ts
+packages/qurio/src/runtime/text*.ts
 packages/jupyter/qurio_kernel/labextension/
 packages/jupyter/qurio_kernel/server/
 packages/jupyter/qurio_kernel/_version.py

@@ -21,7 +21,10 @@ function vlq(n: number): string {
 }
 
 function base64(text: string): string {
-  const g = globalThis as { Buffer?: { from(s: string, e: string): { toString(e: string): string } }; btoa?: (s: string) => string };
+  const g = globalThis as {
+    Buffer?: { from(s: string, e: string): { toString(e: string): string } };
+    btoa?: (s: string) => string;
+  };
   if (g.Buffer) return g.Buffer.from(text, 'utf8').toString('base64');
   return g.btoa!(unescape(encodeURIComponent(text)));
 }

@@ -4,7 +4,7 @@ packages/*/lib/
 packages/qurio/dist/
 packages/qurio/assets/
 packages/qurio/vendor/
-packages/qurio/src/runtime/text.ts
+packages/qurio/src/runtime/text*.ts
 packages/jupyter/qurio_kernel/labextension/
 packages/jupyter/qurio_kernel/server/
 packages/jupyterlite/jupyterlite_qurio_kernel/labextension/
@@ -17,4 +17,6 @@ notebooks/content/
 *.md
 *.py
 examples/**/*.csv
-packages/qurio/src/libs/compiled.ts
+packages/qurio/src/libs/*.ts
+# written by npm run bench -- --update
+bench/baseline.json

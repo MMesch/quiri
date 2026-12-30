@@ -2216,7 +2216,8 @@ function rebinds(e: unknown, names: Set<string>): boolean {
   const o = e as Record<string, unknown>;
   const pats = [o.pat, ...(Array.isArray(o.params) ? o.params : [])].filter(Boolean) as Pat[];
   for (const p of pats) if (patNames(p).some(n => names.has(n))) return true;
-  for (const [key, v] of Object.entries(o)) if (key !== 'at' && key !== 'pat' && key !== 'params' && rebinds(v, names)) return true;
+  for (const [key, v] of Object.entries(o))
+    if (key !== 'at' && key !== 'pat' && key !== 'params' && rebinds(v, names)) return true;
   return false;
 }
 
