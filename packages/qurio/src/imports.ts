@@ -1,6 +1,5 @@
 // Imports: library modules, qurio files, compiled libraries and JavaScript packages.
 // These are Session methods kept in their own file; the session delegates to the ones others call.
-import { jsName } from './codegen.js';
 import { freeVars } from './inline.js';
 import { readDts, type Loader } from './dts.js';
 import { MODULES, qualified } from './modules.js';
