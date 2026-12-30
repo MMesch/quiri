@@ -188,32 +188,7 @@ export const BUILTINS: [string, string, string][] = [
     'Optic k s a -> Optic j s a -> Optic Many s a',
     'a=>b=>$rt.optic(s=>[...a.list(s),...b.list(s)],(s,g)=>b.over(a.over(s,g),g))'
   ],
-  // statistics (module stats; mean is defined in the prelude below)
-  [
-    'median',
-    '(xs : List Num<u> where length xs > 0) -> Num<u>',
-    'xs=>{const s=[...xs].sort((a,b)=>a-b),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}'
-  ],
-  [
-    'variance',
-    '(xs : List Num<u> where length xs > 1) -> Num<u^2> where it >= 0',
-    'xs=>{const m=xs.reduce((a,b)=>a+b,0)/xs.length;return xs.reduce((a,x)=>a+(x-m)*(x-m),0)/(xs.length-1)}'
-  ],
-  [
-    'sd',
-    '(xs : List Num<u> where length xs > 1) -> Num<u> where it >= 0',
-    'xs=>{const m=xs.reduce((a,b)=>a+b,0)/xs.length;return Math.sqrt(xs.reduce((a,x)=>a+(x-m)*(x-m),0)/(xs.length-1))}'
-  ],
-  [
-    'quantile',
-    '(q : Num where it >= 0 && it <= 1) -> (xs : List Num<u> where length xs > 0) -> Num<u>',
-    'q=>xs=>{const s=[...xs].sort((a,b)=>a-b),i=q*(s.length-1),lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo)}'
-  ],
-  [
-    'correlation',
-    '(xs : List Num<u>) -> (ys : List Num<v> where length ys == length xs && length xs > 1) -> Num where it >= 0 - 1 && it <= 1',
-    'xs=>ys=>{const n=xs.length,mx=xs.reduce((a,b)=>a+b,0)/n,my=ys.reduce((a,b)=>a+b,0)/n;let sxy=0,sxx=0,syy=0;for(let i=0;i<n;i++){const dx=xs[i]-mx,dy=ys[i]-my;sxy+=dx*dy;sxx+=dx*dx;syy+=dy*dy}return Math.max(-1,Math.min(1,sxy/Math.sqrt(sxx*syy)))}'
-  ],
+  // statistics: the stats library, written in qurio (libs/stats)
   // units: values are stored in SI units; a unit is a constant (3 * km is 3000 meters), and
   // dividing by one gives a plain number in it (d / megaparsec)
   ['meter', 'Num<m> where it > 0', '1'],
@@ -443,8 +418,6 @@ class Additive a =
 class Normed a =
   norm : a -> Num<units a>
   law nonNegative x : norm x >= 0
-mean : (xs : List Num<u> where length xs > 0) -> Num<u>
-mean xs := sum xs / length xs
 ${BAYES_PRELUDE}`;
 
 /** The runtime library: evaluated once in the page where cells run; returns $rt. */

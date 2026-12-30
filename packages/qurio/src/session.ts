@@ -34,6 +34,8 @@ import { Memo } from './memo.js';
 import { Provenance, traceable, traceLines } from './why.js';
 import { QurioError, lex, parseItem, parseType, splitItems, type Expr, type Item, type Tok } from './syntax.js';
 import { atOf, messageOf } from './errors.js';
+import { COMPILED_LIBS } from './libs/compiled.js';
+import { signaturesOf, type CompiledLibrary } from './library.js';
 import { generator, numBounds, within } from './generators.js';
 import { HELP, KEYWORD_HELP, OPERATOR_HELP } from './help.js';
 
@@ -86,6 +88,8 @@ export interface SessionIO {
   chartFill?: boolean;
   /** false: never load a package that is not vendored from the network (esm.sh); importing one is an error */
   remotePackages?: boolean;
+  /** false: start without the compiled qurio libraries (compile-libs.mjs, while compiling them) */
+  libraries?: boolean;
 }
 
 export interface Package {
@@ -262,6 +266,9 @@ export class Session {
     const coreNorm = this.env.norm; // the built-in members of Normed share one norm (numbers, vectors, matrices, records)
     const r = await this.run(rest.join('\n'), SILENT);
     if (r.status === 'error') throw new Error(`prelude: ${r.traceback.join('\n')}`);
+    // the libraries written in qurio, compiled ahead of time: loaded like built-ins, under plain names
+    // (moved into their modules below with the rest)
+    if (this.io.libraries !== false) for (const lib of COMPILED_LIBS) this.loadLibrary(lib);
     // the built-in members of Additive (classes.ts): add and negate are + and unary -
     for (const h of ['Num', 'Complex', 'Vec', 'Matrix', 'record']) {
       this.env[`add@${h}`] = (a: unknown) => (b: unknown) => this.rt.ar.add(a, b);
@@ -858,6 +865,7 @@ export class Session {
         );
     } else {
       const g = genItem(it, this.genEnv())!;
+      if (it.k === 'def') this.captureGen?.(it.name, g.body);
       if (it.k === 'def' || it.k === 'bind') {
         this.definedAt.set(it.name, ++this.defCount);
         if (it.k === 'def') this.inlineAsts.set(it.name, it);
@@ -1310,6 +1318,37 @@ export class Session {
       }
     }
     MODULES[it.module] = { about: `your file ${file}`, names: [...new Set(names)] };
+  }
+
+  /** set while compiling a library: receives each definition's generated JavaScript */
+  private captureGen?: (name: string, body: string) => void;
+
+  /** Compile a library's qurio source (compile-libs.mjs): check and compile it in this session, and keep
+   *  what loading it needs: each definition's JavaScript, and the exported names' signatures and help. */
+  async compileLibrary(module: string, about: string, src: string): Promise<CompiledLibrary> {
+    const sigs = signaturesOf(src);
+    const bodies = new Map<string, string>();
+    this.captureGen = (name, body) => bodies.set(name, body);
+    const r = await this.run(src, SILENT).finally(() => (this.captureGen = undefined));
+    if (r.status === 'error') throw new Error(`library ${module}: ${r.traceback.join('\n')}`);
+    const items = [...bodies].map(([name, body]) => {
+      const s = sigs.get(name);
+      return { name, body, ...(s ? { sig: s.sig, doc: s.doc } : {}), ast: this.inlineAsts.get(name) };
+    });
+    return { module, about, items };
+  }
+
+  /** Load a compiled library: each definition's value from its JavaScript; the exported names' types
+   *  from their signatures, as for built-ins. */
+  loadLibrary(lib: CompiledLibrary): void {
+    for (const it of lib.items) {
+      this.env[it.name] = this.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + it.body)(this.env, this.rt);
+      if (it.ast) this.inlineAsts.set(it.name, it.ast);
+      if (!it.sig) continue;
+      const ast = parseType(it.sig);
+      this.checker.define(it.name, this.checker.schemeOf(ast));
+      this.verifier.addSig(it.name, ast);
+    }
   }
 
   private async importJs(it: Extract<Item, { k: 'import' }>, out: Output): Promise<void> {

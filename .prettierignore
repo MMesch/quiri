@@ -17,3 +17,4 @@ notebooks/content/
 *.md
 *.py
 examples/**/*.csv
+packages/qurio/src/libs/compiled.ts

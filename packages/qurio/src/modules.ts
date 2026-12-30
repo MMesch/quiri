@@ -18,9 +18,9 @@ import { AD_NAMES } from './ad.js';
 import { TABLE_NAMES } from './tables.js';
 import { UI_NAMES } from './ui.js';
 import { GPU_NAMES } from './gpu.js';
+import { COMPILED_LIBS } from './libs/compiled.js';
 
 export const MODULES: Record<string, { about: string; names: string[] }> = {
-  stats: { about: 'summary statistics', names: ['mean', 'median', 'variance', 'sd', 'quantile', 'correlation'] },
   frames: {
     about: 'tables from files: CSV, columns, Apache Arrow',
     names: ['readCsv', 'parseCsv', 'readColumns', 'rows', 'columns', 'readArrow', 'writeArrow', 'toArrow', 'fromArrow']
@@ -210,6 +210,10 @@ export const MODULES: Record<string, { about: string; names: string[] }> = {
     names: ['lens', 'andThen', 'view', 'set', 'over', 'listOf', 'every', 'some', 'filtered', 'at', 'both']
   }
 };
+
+// the libraries written in qurio (libs/*), compiled ahead of time: their exported names
+for (const lib of COMPILED_LIBS)
+  MODULES[lib.module] = { about: lib.about, names: lib.items.filter(it => it.sig).map(it => it.name) };
 
 /** module of each member */
 export const MODULE_OF = new Map<string, string>(

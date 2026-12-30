@@ -255,6 +255,12 @@ function genNode(e: Expr, c: Ctx): string {
         const s = gpuCall(e, c);
         if (s !== undefined) return s;
       }
+      // a list pipeline (sum (map f xs), foldl g z (filter p xs), ...): one loop, no lists in between; in a
+      // notebook or a compiled library too, with arithmetic that also takes dual numbers
+      if (!c.spec) {
+        const l = loop(e, c);
+        if (l !== undefined) return l;
+      }
       const f = gen(e.fn, c);
       const a = gen(e.arg, c);
       return `${f}(${e.arg.k === 'lam' && !e.arg.acc && !a.startsWith('$rt.fn2(') ? a.slice(1, -1) : a})`;
@@ -344,6 +350,12 @@ function genNode(e: Expr, c: Ctx): string {
       if (e.op === '!=') return `!$rt.eq(${l},${r})`;
       if (e.op === 'implies') return `(!${l}||${r})`;
       const op = AD_OPS[e.op]; // arithmetic and comparisons go through $ar (plain numbers take the fast path; ad.ts)
+      // x ^ 2: one multiplication for a plain number (anything else, a dual number or a vector, through $ar.pow)
+      if (e.op === '^' && e.r.k === 'num' && !e.r.imag && e.r.v === 2)
+        return `(t=>typeof t==="number"?t*t:$ar.pow(t,2))(${l})`;
+      // + - * / on two plain numbers: done in place; anything else through $ar (dual numbers, vectors, units' values)
+      if (INLINE_NUM[e.op] && hotLoop.depth > 0)
+        return `((a,b)=>typeof a==="number"&&typeof b==="number"?a${e.op}b:$ar.${op}(a,b))(${l},${r})`;
       if (op) return `$ar.${op}(${l},${r})`;
       return `(${l}${e.op === '++' ? '+' : e.op}${r})`;
     }
@@ -833,9 +845,13 @@ const L = {
   foldl: LIST('foldl'),
   sum: new Set(['sum', 'stats.sum']),
   length: LIST('length'),
-  range: LIST('range')
+  range: LIST('range'),
+  zip: LIST('zip')
 };
 const oneOf = (g: string | undefined, set: Set<string>) => !!g && set.has(g);
+/** arithmetic done in place when both sides are plain numbers: in the body of a fused loop, where it runs for
+ *  every element (outside built apps, which know the kinds; other code stays compact for %js) */
+const INLINE_NUM: Record<string, boolean> = { '+': true, '-': true, '*': true, '/': true };
 
 /** A lambda of simple parameters, as an uncurried arrow function defined once */
 
@@ -847,6 +863,7 @@ interface Pipe {
   stages: { kind: 'map' | 'filter'; lam: Extract<Expr, { k: 'lam' }> }[];
   src: Expr;
   range?: [Expr, Expr];
+  zip?: [Expr, Expr];
 }
 const simpleLam = (e: Expr, n: number): e is Extract<Expr, { k: 'lam' }> =>
   e.k === 'lam' && !e.acc && e.params.length === n && e.params.every(p => p.k === 'pvar' || p.k === 'pwild');
@@ -860,7 +877,7 @@ function parsePipe(e: Expr, c: Ctx): Pipe | undefined {
     if (simpleLam(f, 2)) return f;
     // a definition of two parameters, by name: its body, as if written here
     const fg = global(f, c),
-      d = fg ? c.spec!.inline(fg) : undefined;
+      d = fg && c.spec ? c.spec.inline(fg) : undefined;
     if (!d || d.params.length !== 2) return undefined;
     const fv = freeVars(d.body, new Set(d.params));
     if (!fv || [...fv].some(n => c.local(n))) return undefined;
@@ -875,7 +892,7 @@ function parsePipe(e: Expr, c: Ctx): Pipe | undefined {
   if (fl) {
     p = { consumer: 'foldl', fold: fl, z: args[1], stages: [], src: args[2] };
     xs = args[2];
-  } else if (oneOf(g, L.sum) && args.length === 1 && c.kind(e) === 'num') {
+  } else if (oneOf(g, L.sum) && args.length === 1 && (!c.spec || c.kind(e) === 'num')) {
     p = { consumer: 'sum', stages: [], src: args[0] };
     xs = args[0];
   } else if (oneOf(g, L.length) && args.length === 1) {
@@ -895,11 +912,15 @@ function parsePipe(e: Expr, c: Ctx): Pipe | undefined {
       continue;
     }
     if (oneOf(h, L.range) && s.args.length === 2) p.range = [s.args[0], s.args[1]];
+    else if (oneOf(h, L.zip) && s.args.length === 2) p.zip = [s.args[0], s.args[1]]; // pairs read in the loop, no list of them
     break;
   }
   p.src = src;
+  // outside a built app (whose step functions are pure), one stage only: two stages run one after the other in
+  // the unfused code, and a function with effects (print) in each would see them interleaved
+  if (!c.spec && p.stages.length > 1) return undefined;
   if (p.consumer === 'list' && !p.stages.length) return undefined; // map with a lambda that is not simple
-  if (!p.stages.length && !p.range) return undefined; // foldl g z xs, sum xs, length xs: the builtin is as fast
+  if (!p.stages.length && !p.range && !p.zip) return undefined; // foldl g z xs, sum xs, length xs: the builtin is as fast
   if (p.consumer === 'length' && !p.stages.some(t => t.kind === 'filter') && !p.range) return undefined;
   return p;
 }
@@ -1063,7 +1084,19 @@ function findVar(e: Expr, name: string): Expr | undefined {
 
 /** A pipeline as statements that leave its value in r (declared by the caller). The stages' bodies are written
  *  into the loop: no function is made or called. undefined: a lambda whose body cannot go in. */
+/** inside the body of a fused loop (emitPipe): arithmetic there is inlined for plain numbers */
+const hotLoop = { depth: 0 };
+
 function emitPipe(p: Pipe, c: Ctx, r: string): string | undefined {
+  hotLoop.depth++;
+  try {
+    return emitPipeIn(p, c, r);
+  } finally {
+    hotLoop.depth--;
+  }
+}
+
+function emitPipeIn(p: Pipe, c: Ctx, r: string): string | undefined {
   const i = c.tmp(),
     n = c.tmp(),
     v = c.tmp();
@@ -1081,6 +1114,12 @@ function emitPipe(p: Pipe, c: Ctx, r: string): string | undefined {
     len = `Math.floor(Math.max(0,${b}-${a}))`;
     first = `${a}+${i}`;
     c.madeKinds.set(v, 'num');
+  } else if (p.zip) {
+    const a = c.tmp(),
+      b = c.tmp();
+    head += `const ${a}=${gen(p.zip[0], c)},${b}=${gen(p.zip[1], c)};`;
+    len = `Math.min(${a}.length,${b}.length)`;
+    first = `{fst:${a}[${i}],snd:${b}[${i}]}`;
   } else {
     const x = c.tmp();
     head += `const ${x}=${gen(p.src, c)};`;
@@ -1120,7 +1159,16 @@ function emitPipe(p: Pipe, c: Ctx, r: string): string | undefined {
       }
       if (e === undefined) return undefined;
       body += `const ${qa}=${r},${qx}=${v};${r}=${e};`;
-    } else body += p.consumer === 'sum' ? `${r}+=${v};` : p.consumer === 'length' ? `${r}++;` : `${r}.push(${v});`;
+    } else
+      body +=
+        p.consumer === 'sum'
+          ? c.spec
+            ? `${r}+=${v};`
+            : // as $ar.sum adds: numbers directly, anything else (dual numbers, vectors, records) through $ar.add
+              `${r}=${i}===0?${v}:typeof ${r}==="number"&&typeof ${v}==="number"?${r}+${v}:$ar.add(${r},${v});`
+          : p.consumer === 'length'
+            ? `${r}++;`
+            : `${r}.push(${v});`;
   } finally {
     c.pop();
   }

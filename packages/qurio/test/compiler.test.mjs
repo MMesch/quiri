@@ -936,3 +936,14 @@ test('offline sessions load vendored packages only, and say so for any other', a
   assert.equal(refused.status, 'error');
   assert.match(refused.evalue, /left-pad.*not one of the packages that come with qurio.*network is turned off/);
 });
+
+test('fused loops and the compiled stats library also take dual numbers (derivatives)', async () => {
+  const [g, v, js] = await results([
+    'import calculus (*)\ngradient (\\v -> sum (map (\\x -> x ^ 2) v)) [1, 2, 3]',
+    'import calculus (*)\nimport stats (variance)\ngradient (\\v -> variance v) [1, 2, 6]',
+    '%js\nsq xs := sum (map (\\x -> x ^ 2) xs)'
+  ]);
+  assert.match(g, /\[2, 4, 6\]/); // d/dx sum x^2 = 2x
+  assert.match(v, /\[-2, -1, 3\]/); // d/dx_i variance = 2 (x_i - mean) / (n - 1): mean 3, n - 1 = 2
+  assert.match(js, /for\(let/); // sum (map f xs): one loop
+});

@@ -17,6 +17,11 @@ First public version.
 - A GPU path for apps: a step function in plain qurio runs as WebGPU compute passes, with a CPU
   fallback that gives the same answers.
 
+### Libraries in qurio
+- Libraries can be written in qurio and are compiled to JavaScript ahead of time; a notebook
+  loads them like built-ins. stats is the first; it is faster than the JavaScript it replaces.
+- Outside built apps, `sum (map f xs)` and similar one-stage list pipelines run as one loop.
+
 ### Tools
 - `qurio run`, `qurio check`, `qurio build` (a single-page app with its third-party notices).
 - `qurio-kernel`: a kernel for any Jupyter server and a JupyterLab extension (editor features,

@@ -1,3 +1,4 @@
+import { COMPILED_LIBS } from './libs/compiled.js';
 // One line about each library function, for %help MODULE, %find TYPE and completion. A key "module.name"
 // is that module's name; a plain key is a core name. The type comes from the checker, so a line here says
 // only what the function does, not what it takes.
@@ -86,13 +87,6 @@ export const DOCS: Record<string, string> = {
   phase: 'the angle of a complex number (radians)',
   cis: 'cos t + i sin t, e to the i t',
   toComplex: 'a real number as a complex one',
-
-  'stats.mean': 'the average',
-  'stats.median': 'the middle value',
-  'stats.variance': 'the sample variance',
-  'stats.sd': 'the sample standard deviation',
-  'stats.quantile': 'the value below which a fraction q of the data lie',
-  'stats.correlation': "Pearson's correlation of two lists",
 
   'frames.readCsv': 'read a CSV file into rows, typed from its values',
   'frames.parseCsv': 'rows from CSV text',
@@ -301,6 +295,9 @@ export const DOCS: Record<string, string> = {
   'gpu.processor': 'what runs gpu.run and gpu.repeat, to wait for: "GPU: …" or "CPU: …"',
   'gpu.status': 'what runs gpu.repeat: "GPU: …" or "CPU: …", as a message'
 };
+
+// the help lines of the libraries written in qurio: the comment above each signature
+for (const lib of COMPILED_LIBS) for (const it of lib.items) if (it.doc) DOCS[`${lib.module}.${it.name}`] = it.doc;
 
 /** The line for a name as written (stats.mean, or mean). */
 export function docOf(name: string): string | undefined {

@@ -23,7 +23,9 @@
     "bin/*.mjs",
     "dist/qurio-app.js",
     "dist/qurio-app.LICENSES.txt",
-    "assets/qurio/**"
+    "assets/qurio/**",
+    "src/libs/**/*.qr",
+    "src/libs/**/lib.json"
   ],
   "exports": {
     "./lib/*": {
@@ -40,7 +42,7 @@
     "build:app": "esbuild src/app-main.ts --bundle --format=esm --minify --target=es2020 --outfile=dist/qurio-app.js --metafile=dist/qurio-app.meta.json --log-level=warning && node build-licenses.mjs",
     "vendor": "node build-vendor.mjs",
     "test": "npm run tsc && node --test test/*.test.mjs",
-    "tsc": "node embed-runtime.mjs && tsc"
+    "tsc": "node embed-runtime.mjs && node compile-libs.mjs --stub && tsc && node compile-libs.mjs"
   },
   "dependencies": {
     "@codemirror/language": "^6.13.1",

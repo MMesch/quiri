@@ -70,6 +70,12 @@ and `npm run check:examples`. Notebooks or apps that draw: build and look at the
 - `runtime/*.js` the runtimes (core `rt`, ad, gpu, ui, space, bayes, lazy, tables, grids): plain
   JavaScript, one expression per file, evaluated in the session's realm. `embed-runtime.mjs` turns
   them into the string constants in `runtime/text.ts` (generated, not committed). Edit the .js files.
+- `libs/<name>/` the libraries written in qurio: `*.qr` source and `lib.json` (`module`, `about`,
+  optional `after: [...]`). `compile-libs.mjs` (part of `npm run tsc`) compiles them after tsc into
+  `libs/compiled.ts` / `lib/libs/compiled.js` (generated): each definition's JavaScript, plus the
+  exported names' signatures as written and the comment above each as its help. A session loads them
+  like built-ins (`loadLibrary`), so nothing is compiled when a notebook starts. Exported = has a
+  written signature; definitions without one are helpers. So far: stats.
 - `generators.ts` random values for testing laws; `help.ts` the help texts; `errors.ts` reading
   thrown values (`messageOf`, `stackOf`, `atOf`): use these instead of `catch (e: any)`.
 - `modules.ts` library modules (what `import` brings in); `names.ts` free names per cell;
@@ -117,6 +123,16 @@ UI_BUILTINS/GPU_BUILTINS and the session's UI_RUNTIME/GPU_RUNTIME.
   --use-angle=swiftshader --use-webgpu-adapter=swiftshader` on an http://127.0.0.1 page.
   `globalThis.$quriogpu` exposes `check(k)` and `stats`. See `examples/test/probe-gpu.mjs`.
   Known agreement GPU vs CPU: double slit ~1e-8, wind tunnel 7e-7, apartment 2.8e-7.
+
+## Moving a library from JavaScript to qurio
+
+Write it in `src/libs/<name>/`, remove its BUILTINS entries, runtime code and DOCS lines, check that
+`npm test` and the notebooks pass, and compare speed with the old version (a session timing each
+function on a million values). Code generation outside built apps: a one-stage list pipeline
+(`sum (map f xs)`, also over `zip xs ys`) becomes one loop, with plain-number arithmetic inlined in the
+loop body and everything else through `$ar` (so derivatives still work). Write library code so the
+pipeline is visible (`sum (map f (zip xs ys))`, not a `let` for the zip). stats went from slower to
+faster than its old JavaScript this way (variance 28 -> 8 ms, correlation 59 -> 37 ms on 1e6 values).
 
 ## Pitfalls
 

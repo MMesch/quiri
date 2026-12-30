@@ -12,6 +12,7 @@ export default tseslint.config(
       'packages/qurio/assets/',
       'packages/qurio/vendor/',
       'packages/qurio/src/runtime/text.ts',
+      'packages/qurio/src/libs/compiled.ts',
       '**/labextension/',
       'packages/jupyter/qurio_kernel/server/',
       'site/_build/',
