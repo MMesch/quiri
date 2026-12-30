@@ -19,6 +19,15 @@ export interface CompiledLibrary {
   module: string;
   about: string;
   items: LibraryItem[];
+  /** the library's own primitives (lib.json): name -> JavaScript over $rt. Their values are loaded with the
+   *  library, but their types are known only while it compiles, so no notebook can call them. */
+  primitives?: Record<string, string>;
+}
+
+/** A primitive as lib.json declares it. */
+export interface Primitive {
+  type: string;
+  js: string;
 }
 
 /** The library's help texts and signatures, read from its source: the comment lines just above each

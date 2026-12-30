@@ -1729,6 +1729,89 @@ interface Tail {
   name: string;
   k: number;
   vars: string[];
+  /** parameters that only build a list (see builders): their index -> name */
+  builders: Map<number, string>;
+}
+
+/** Every use of a name in e, and whether anything in e binds it again (a let, a pattern, a lambda). */
+function uses(e: unknown, name: string): { n: number; rebound: boolean } {
+  let n = 0,
+    rebound = false;
+  const go = (x: unknown): void => {
+    if (!x || typeof x !== 'object') return;
+    const r = x as { k?: string; name?: string };
+    if (r.k === 'var' && r.name === name) n++;
+    if (r.k === 'pvar' && r.name === name) rebound = true;
+    for (const v of Object.values(x)) if (v && typeof v === 'object') go(v);
+  };
+  go(e);
+  return { n, rebound };
+}
+
+const isAppend = (e: Expr, c: Ctx): { xs: Expr; ys: Expr } | undefined => {
+  const { head, args } = spine(e);
+  const g = global(head, c);
+  return (g === 'append' || g === 'lists.append') && args.length === 2 ? { xs: args[0], ys: args[1] } : undefined;
+};
+
+/** The parameters of a tail loop that only build a list: used just as `append p ys` (ys without p) in the
+ *  call of itself, in their own place, or returned as they are. Nothing else ever sees the list, so the loop
+ *  copies it once and then adds to it in place: n steps cost n, not n^2. */
+function builders(it: Extract<Item, { k: 'def' }>, c: Ctx): Map<number, string> {
+  const out = new Map<number, string>();
+  const k = it.params.length;
+  it.params.forEach((p, i) => {
+    if (p.k !== 'pvar') return;
+    const name = p.name;
+    const all = uses(it.body, name);
+    if (all.rebound || all.n === 0) return;
+    let allowed = 0,
+      ok = true;
+    const walk = (e: Expr): void => {
+      switch (e.k) {
+        case 'var':
+          if (e.name === name) allowed++;
+          return;
+        case 'app': {
+          const { head, args } = spine(e);
+          if (head.k === 'var' && head.name === it.name && args.length === k) {
+            // the list itself, append p ys, or an if choosing between those (the test without p)
+            const arg = (a: Expr): number | undefined => {
+              if (a.k === 'var' && a.name === name) return 1;
+              const ap = isAppend(a, c);
+              if (ap && ap.xs.k === 'var' && ap.xs.name === name && uses(ap.ys, name).n === 0) return 1;
+              if (a.k === 'if' && uses(a.c, name).n === 0) {
+                const t = arg(a.t),
+                  f = arg(a.e);
+                return t !== undefined && f !== undefined ? t + f : undefined;
+              }
+              return uses(a, name).n === 0 ? 0 : undefined;
+            };
+            const got = arg(args[i]);
+            if (got === undefined) ok = false;
+            else allowed += got;
+          }
+          return;
+        }
+        case 'if':
+          walk(e.t);
+          walk(e.e);
+          return;
+        case 'let':
+          walk(e.body);
+          return;
+        case 'match':
+          e.arms.forEach(a => walk(a.body));
+          return;
+        case 'ann':
+          walk(e.e);
+          return;
+      }
+    };
+    walk(it.body);
+    if (ok && allowed === all.n) out.set(i, name);
+  });
+  return out;
 }
 
 /** Does f call itself with all k arguments in a tail position of e (not where a local of the same name hides it)? */
@@ -1764,7 +1847,15 @@ function tailStmt(e: Expr, c: Ctx, t: Tail): string {
     case 'app': {
       const { head, args } = spine(e);
       if (head.k === 'var' && head.name === t.name && args.length === t.k && !shadowed(c, t.name)) {
-        const vals = args.map(a => gen(a, c));
+        const built = (a: Expr, v: string): string => {
+          if (a.k === 'if') return `(${gen(a.c, c)}?${built(a.t, v)}:${built(a.e, v)})`;
+          const ap = isAppend(a, c);
+          if (!ap) return v; // the list itself, unchanged
+          const ys = ap.ys;
+          const items = ys.k === 'list' && !ys.rest ? ys.items.map(y => gen(y, c)).join(',') : `...${gen(ys, c)}`;
+          return `(${v}.push(${items}),${v})`;
+        };
+        const vals = args.map((a, i) => (t.builders.has(i) ? built(a, t.vars[i]) : gen(a, c)));
         return `{${t.vars.map((v, i) => `${v}=${vals[i]}`).join(';')};continue}`;
       }
       break;
@@ -1826,11 +1917,14 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
   c.push();
   const vars = it.params.map((_, i) => `$t${i}`);
   const ps = it.params.map((p, i) => (p.k === 'pvar' ? c.bind(p.name) : `_${i}`));
-  const body = tailStmt(it.body, c, { name: it.name, k, vars });
+  const bs = builders(it, c);
+  const body = tailStmt(it.body, c, { name: it.name, k, vars, builders: bs });
   c.pop();
   c.pop();
   const env = [...c.env];
-  const loop = `(${vars.join(',')})=>{for(;;){const ${ps.map((p, i) => `${p}=${vars[i]}`).join(',')};${body}}}`;
+  // a list being built: copied once (the caller may still hold it), then added to in place
+  const copies = [...bs.keys()].map(i => `${vars[i]}=${vars[i]}.slice();`).join('');
+  const loop = `(${vars.join(',')})=>{${copies}for(;;){const ${ps.map((p, i) => `${p}=${vars[i]}`).join(',')};${body}}}`;
   const as = vars.map((_, i) => `$a${i}`);
   const cur = as.map(a => `${a}=>`).join('') + `${self}$u(${as.join(',')})`;
   return {

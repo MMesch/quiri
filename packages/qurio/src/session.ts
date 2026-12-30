@@ -35,7 +35,7 @@ import { Provenance, traceable, traceLines } from './why.js';
 import { QurioError, lex, parseItem, parseType, splitItems, type Expr, type Item, type Tok } from './syntax.js';
 import { atOf, messageOf } from './errors.js';
 import { COMPILED_LIBS } from './libs/compiled.js';
-import { signaturesOf, type CompiledLibrary } from './library.js';
+import { signaturesOf, type CompiledLibrary, type Primitive } from './library.js';
 import { generator, numBounds, within } from './generators.js';
 import { HELP, KEYWORD_HELP, OPERATOR_HELP } from './help.js';
 
@@ -1325,7 +1325,18 @@ export class Session {
 
   /** Compile a library's qurio source (compile-libs.mjs): check and compile it in this session, and keep
    *  what loading it needs: each definition's JavaScript, and the exported names' signatures and help. */
-  async compileLibrary(module: string, about: string, src: string): Promise<CompiledLibrary> {
+  async compileLibrary(
+    module: string,
+    about: string,
+    src: string,
+    primitives: Record<string, Primitive> = {}
+  ): Promise<CompiledLibrary> {
+    for (const [name, p] of Object.entries(primitives)) {
+      this.env[name] = this.realm.fn(['$rt'], `return ${p.js}`)(this.rt);
+      const ast = parseType(p.type);
+      this.checker.define(name, this.checker.schemeOf(ast));
+      this.verifier.addSig(name, ast);
+    }
     const sigs = signaturesOf(src);
     const bodies = new Map<string, string>();
     this.captureGen = (name, body) => bodies.set(name, body);
@@ -1335,12 +1346,15 @@ export class Session {
       const s = sigs.get(name);
       return { name, body, ...(s ? { sig: s.sig, doc: s.doc } : {}), ast: this.inlineAsts.get(name) };
     });
-    return { module, about, items };
+    const prims = Object.fromEntries(Object.entries(primitives).map(([n, p]) => [n, p.js]));
+    return { module, about, items, ...(Object.keys(prims).length ? { primitives: prims } : {}) };
   }
 
   /** Load a compiled library: each definition's value from its JavaScript; the exported names' types
    *  from their signatures, as for built-ins. */
   loadLibrary(lib: CompiledLibrary): void {
+    for (const [name, js] of Object.entries(lib.primitives ?? {}))
+      this.env[name] = this.realm.fn(['$rt'], `return ${js}`)(this.rt);
     for (const it of lib.items) {
       this.env[it.name] = this.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + it.body)(this.env, this.rt);
       if (it.ast) this.inlineAsts.set(it.name, it.ast);

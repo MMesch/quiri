@@ -41,7 +41,7 @@ names.forEach(visit);
 
 const compiled = [];
 for (const name of order) {
-  const { module, about } = meta[name];
+  const { module, about, primitives = {} } = meta[name];
   const src = readdirSync(join(libsDir, name))
     .filter(f => f.endsWith('.qr'))
     .sort()
@@ -54,7 +54,7 @@ for (const name of order) {
   await session.init();
   for (const lib of compiled) session.loadLibrary(lib);
   const t0 = performance.now();
-  const lib = await session.compileLibrary(module, about, src);
+  const lib = await session.compileLibrary(module, about, src, primitives);
   const exported = lib.items.filter(it => it.sig).length;
   console.error(
     `library ${module}: ${exported} names, ${lib.items.length - exported} helpers, compiled in ${(performance.now() - t0).toFixed(0)} ms`
