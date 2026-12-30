@@ -20,6 +20,7 @@ const usage = `qurio: a small typed functional language for data and science
   qurio check program.qr            check types, units, proofs and laws; print only problems
   qurio build program.qr [-o dir]   make a web page of the program's app (main := ui.app {…})
   --general                        compile without whole-program specialisation (as a notebook does)
+  --sourcemap                      build: source maps, so the browser's debugger shows the qurio code
 
 A program imports its own files with  import name  (name.qr next to it).`;
 
@@ -180,7 +181,7 @@ writeFileSync(
     .filter(f => f.endsWith('.qr'))
     .map(f => ` · <a href="${esc(f)}">${esc(f)}</a>`)
     .join('')}</footer>
-<script>window.QURIO = { main: "main.qr" };</script>
+<script>window.QURIO = ${JSON.stringify({ main: 'main.qr', ...(rest.includes('--general') ? { general: true } : {}), ...(rest.includes('--sourcemap') ? { sourceMaps: true } : {}) })};</script>
 <script type="module" src="qurio-app.js"></script>
 </body>
 </html>

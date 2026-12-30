@@ -563,10 +563,11 @@ export class Session {
   async run(code: string, out: Output): Promise<ExecuteResult> {
     this.out = out;
     let first = code.split('\n', 1)[0].trim();
-    const ts = /^%(types|units|values|notes)\s+(on|off)$/.exec(first);
+    const ts = /^%(types|units|values|notes|sourcemaps)\s+(on|off)$/.exec(first);
     if (ts) {
       // a setting, then the rest of the cell runs as usual
       if (ts[1] === 'types') this.showTypes = ts[2] === 'on';
+      else if (ts[1] === 'sourcemaps') this.sourceMaps = ts[2] === 'on';
       else if (ts[1] === 'values') this.showValues = ts[2] === 'on';
       else if (ts[1] === 'notes') this.showNotes = ts[2] === 'on';
       else unitsMode.forced = ts[2] === 'on';
@@ -574,6 +575,7 @@ export class Session {
       first = code.split('\n', 1)[0].trim();
       if (!code.trim()) return { status: 'ok' } as ExecuteResult;
     }
+    this.runCode = code; // the source a source map shows (its lines are the items' lines)
     try {
       if (first.startsWith('%')) return await this.magic(first, code.slice(code.indexOf('\n') + 1 || code.length), out);
       const items: [Item, string, number, 0 | 1 | 2][] = [];
@@ -758,7 +760,10 @@ export class Session {
       else if (it.k === 'def' || it.k === 'bind') this.arities.delete(it.name);
       st.genMs += performance.now() - tg;
       st.jsBytes += g.body.length;
-      value = this.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + g.body)(this.env, this.rt);
+      let fnBody = 'const $ar=$rt.ar;' + g.body;
+      if (this.sourceMaps && !this.captureGen)
+        fnBody = (await import('./sourcemap.js')).withSourceMap(fnBody, this.sourceFile(), this.runCode);
+      value = this.realm.fn(['$env', '$rt'], fnBody)(this.env, this.rt);
       if (it.k === 'def') {
         if (memoKey !== undefined) this.memo.computed(it.name, memoKey, performance.now() - t2);
         else this.memo.forget(it.name);
@@ -860,6 +865,7 @@ export class Session {
       effOf: op => this.checker.opEffect.get(op),
       ctorArity: name => this.checker.ctors.get(name)?.arity,
       fastNumbers: this.captureGen !== undefined,
+      marks: this.sourceMaps && !this.captureGen,
       arity: name => this.arities.get(name),
       builtin: name => !this.definedAt.has(name) && !this.arities.has(name),
       valueOp: n => (this.checker.valueOps.has(n) ? this.checker.opEffect.get(n) : undefined),
@@ -902,6 +908,18 @@ export class Session {
     }
     imports.exposeLibrary(this, module, entry.names);
   }
+
+  /** %sourcemaps on (or qurio build --sourcemap): each definition's JavaScript carries a source map to its cell,
+   *  so the browser's debugger shows qurio code (sourcemap.ts, loaded only then) */
+  sourceMaps = false;
+  /** the code being run: what the source map shows */
+  runCode = '';
+  /** the name a cell's code has in the browser's debugger */
+  sourceFile(): string {
+    return `qurio/${this.sourceName ?? (this.current ? `cell-${this.current.slice(0, 8)}.qr` : 'code.qr')}`;
+  }
+  /** the file name a source map gives the code (a built app: main.qr); otherwise the cell's */
+  sourceName?: string;
 
   /** the module runtimes loaded so far (RUNTIME_FILES) */
   loadedRuntimes = new Set<string>();

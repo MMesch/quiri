@@ -151,7 +151,13 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   `model-render.ts` (`ui.model`), space (3D views, three.js).
 - `gpu.ts` the GPU built-ins; its runtime (`rt.gpu`: device, buffer pool, resident results, error
   scope) is `runtime/gpu.js`.
-- `bin/qurio.mjs` the command line: run, check, build.
+- `bin/qurio.mjs` the command line: run, check, build (`--sourcemap`, `--general` reach the page as
+  `window.QURIO`).
+- Source maps (opt-in: `%sourcemaps on` in a notebook, `qurio build --sourcemap`): codegen writes a comment
+  `/*@line:col*/` before each call, name and operator (GenEnv `marks`; never before code that starts with `{`),
+  and `sourcemap.ts` (a dynamic import, loaded only then) replaces them with an inline version 3 map and a
+  `sourceURL` (`qurio/cell-<id>.qr`, a module file by its name, a built app's `main.qr`). The engine puts two
+  lines before a `new Function` body; the map skips them. Off, nothing of this is in the generated code.
 
 A possible further split
 of `packages/qurio`: compiler (syntax…inline, no DOM), runtime, ui (ui, gpu,

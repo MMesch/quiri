@@ -26,6 +26,8 @@ const prop = (o: string, l: string) =>
 
 export interface GenEnv {
   gpu?: Spec;
+  /** source maps: a position comment (\/*@line:col*\/) before each call, name and operator (sourcemap.ts) */
+  marks?: boolean;
   /** how many fields a constructor takes (Some: 1), so a full application is built in place */
   ctorArity?: (name: string) => number | undefined;
   /** how many parameters a global definition takes when it has an uncurried form (.u), outside built apps */
@@ -94,6 +96,7 @@ class Ctx {
   effOf: (op: string) => string | undefined;
   valueOp: (name: string) => string | undefined;
   trace?: Map<Expr, number>;
+  marks?: boolean;
   spec?: Spec;
   /** kinds and definitions for gpuPlan, in a notebook too */
   gpu?: Spec;
@@ -135,6 +138,7 @@ class Ctx {
     this.effOf = g.effOf ?? (() => undefined);
     this.valueOp = g.valueOp ?? (() => undefined);
     this.trace = g.trace;
+    this.marks = g.marks;
     this.spec = g.spec;
     this.gpu = g.gpu;
     this.ctorArity = g.ctorArity ?? (() => undefined);
@@ -235,8 +239,12 @@ function arrow(p: Pat, c: Ctx, body: () => string, stmts = false): string {
 
 function gen(e: Expr, c: Ctx): string {
   const id = c.trace?.get(e);
-  return id === undefined ? genNode(e, c) : `$tr(${id},${genNode(e, c)})`;
+  const out = id === undefined ? genNode(e, c) : `$tr(${id},${genNode(e, c)})`;
+  // never before code that starts with { (a comment there would make an arrow's object body a block)
+  return c.marks && MARKED.has(e.k) && e.at && out[0] !== '{' ? `/*@${e.at.line}:${e.at.col}*/${out}` : out;
 }
+/** where a source map points: calls, names and operators */
+const MARKED = new Set(['app', 'var', 'bin']);
 function genNode(e: Expr, c: Ctx): string {
   // a branch of an answer-or-stop clause that does not resume (markStops)
   if ((e as { k: string }).k === 'stops') return `$rt.stops(${gen((e as unknown as { e: Expr }).e, c)})`;

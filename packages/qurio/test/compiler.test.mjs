@@ -1006,6 +1006,34 @@ test('a tail loop over plain numbers runs a plain copy; dual numbers (derivative
   assert.match(js, /\$t1=\(acc\+n\)/);
 });
 
+test('%sourcemaps on: each definition carries a source map to its qurio lines; off, nothing changes', async () => {
+  const { newSession, run } = await import('./node-session.mjs');
+  const { decodeMappings } = await import('../lib/sourcemap.js');
+  const s = await newSession();
+  const bodies = [];
+  const fn = s.realm.fn;
+  s.realm.fn = (ps, body) => (bodies.push(body), fn(ps, body));
+  const code = '%sourcemaps on\ndouble x := x * 2\n\nquad x :=\n  double (double x)\nquad 5';
+  const [{ r, out }] = await run(s, [code]);
+  assert.equal(r.status, 'ok');
+  assert.match(out.join(' '), /20/);
+  const quad = bodies.find(b => b.includes('const quad'));
+  assert.match(quad, /\/\/# sourceURL=qurio\/code\.qr/);
+  assert.doesNotMatch(quad, /\/\*@/); // the position comments are gone
+  const map = JSON.parse(Buffer.from(quad.match(/base64,(.*)$/)[1], 'base64').toString());
+  assert.equal(map.sourcesContent[0], code.slice(code.indexOf('\n') + 1));
+  // the calls of double in quad's body: line 4 of the cell (0-based 3), where `double (double x)` is
+  const lines = new Set(decodeMappings(map.mappings).map(m => m[2]));
+  assert.ok(lines.has(3), JSON.stringify([...lines]));
+  // and each mapped place in the generated code is where a call or name starts
+  const gen = quad.split('\n');
+  for (const [gl, gc] of decodeMappings(map.mappings)) assert.match(gen[gl - 2]?.[gc] ?? '', /[\w$(]/);
+  // off: no map, no comments
+  bodies.length = 0;
+  await run(s, ['%sourcemaps off\ntriple x := x * 3']);
+  assert.ok(bodies.every(b => !b.includes('sourceMappingURL') && !b.includes('/*@')));
+});
+
 test("a handler's state list that only grows is added to in place, fresh for each use", async () => {
   const [twice, big] = await results([
     `effect Log = Note : Str -> Unit

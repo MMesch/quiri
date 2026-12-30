@@ -41,6 +41,11 @@ async function start(): Promise<void> {
       chartWidth: () => 600
     });
     await session.init();
+    // qurio build --sourcemap: the browser's debugger shows main.qr (sourcemap.ts)
+    if (cfg.sourceMaps) {
+      session.sourceMaps = true;
+      session.sourceName = mainFile;
+    }
     const code = await fetchText(mainFile);
     // the whole program is here: unless it takes derivatives or samples, compile its numbers as plain JS (codegen.ts, spec)
     if (!cfg.general) await session.wholeProgram(code);

@@ -103,20 +103,28 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
   ses.moduleFiles.add(it.module);
   FILE_MODULES.add(it.module); // also stops a file that imports itself
   const names: string[] = [];
-  for (const [line0, text] of splitItems(code)) {
-    if (/^\s*%/.test(text)) continue;
-    try {
-      const sub = parseItem(text, line0);
-      await ses.item(sub, SILENT);
-      if (sub.k === 'def' || sub.k === 'bind') names.push(sub.name);
-      else if (sub.k === 'sig') {
-        /* its def follows */
+  // source maps of its definitions show this file (session.sourceFile)
+  const was = [ses.runCode, ses.sourceName] as const;
+  ses.runCode = code;
+  ses.sourceName = file;
+  try {
+    for (const [line0, text] of splitItems(code)) {
+      if (/^\s*%/.test(text)) continue;
+      try {
+        const sub = parseItem(text, line0);
+        await ses.item(sub, SILENT);
+        if (sub.k === 'def' || sub.k === 'bind') names.push(sub.name);
+        else if (sub.k === 'sig') {
+          /* its def follows */
+        }
+      } catch (e) {
+        if (e instanceof QurioError)
+          throw new QurioError(`in ${file}, line ${e.at?.line ?? 1}: ${e.message}`, it.at, e.kind);
+        throw e;
       }
-    } catch (e) {
-      if (e instanceof QurioError)
-        throw new QurioError(`in ${file}, line ${e.at?.line ?? 1}: ${e.message}`, it.at, e.kind);
-      throw e;
     }
+  } finally {
+    [ses.runCode, ses.sourceName] = was;
   }
   for (const n of new Set(names)) {
     const q = qualified(it.module, n);
@@ -209,7 +217,8 @@ export function loadLibrary(ses: Session, lib: CompiledLibrary): void {
 /** A compiled library's definitions, evaluated into scope (the session's libScope): its helpers stay there,
  *  apart from the notebook's names. Types and inlining are set up per exported name by exposeLibrary. */
 export function loadLibraryInto(ses: Session, lib: CompiledLibrary, scope: Record<string, unknown>): void {
-  for (const [name, js] of Object.entries(lib.primitives ?? {})) scope[name] = ses.realm.fn(['$rt'], `return ${js}`)(ses.rt);
+  for (const [name, js] of Object.entries(lib.primitives ?? {}))
+    scope[name] = ses.realm.fn(['$rt'], `return ${js}`)(ses.rt);
   for (const it of lib.items) {
     scope[it.name] = ses.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + it.body)(scope, ses.rt);
     if (it.sig) ses.librarySigs.set(qualified(lib.module, it.name), it);
