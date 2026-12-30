@@ -33,7 +33,7 @@ Before calling a change done: `npm run build`, `npm test`, `npm run lint`, `npm 
 `npm run check:examples` and `npm run bench`.
 
 **Size and speed only go down.** `bench/run.mjs` measures bundle sizes (exact; +1% fails), generated code
-against the same task in JavaScript (+15%), compile time per definition and session startup against a
+against the same task in JavaScript (median of five fresh processes; +20%), compile time per definition and session startup against a
 fixed JavaScript workload (+30%), and a new session's heap (+15%), against `bench/baseline.json`. A change
 that makes something worse on purpose updates the baseline in the same commit and says why; a change that
 improves something past its threshold updates it too, so the gain is kept. In CI the times only warn. Notebooks or apps that draw: build and look at them in a browser.

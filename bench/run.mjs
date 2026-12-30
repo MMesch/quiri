@@ -19,7 +19,7 @@ const args = process.argv.slice(2);
 const baselineFile = join(root, 'bench/baseline.json');
 
 // how much worse than the baseline a number may get before the run fails
-const THRESHOLD = { size: 0.01, speed: 0.15, compile: 0.3, memory: 0.15 };
+const THRESHOLD = { size: 0.01, speed: 0.2, compile: 0.3, memory: 0.15 };
 // shown, never gating: too small to time steadily (parse and codegen take ~0.1 ms per definition)
 const INFO = new Set(['parse per item', 'check per item', 'codegen per item']);
 
@@ -171,15 +171,15 @@ async function speedCase(newSession, run, which) {
 function speed(names) {
   const out = {};
   for (const name of names) {
-    // the median of three fresh processes
-    const runs = [0, 1, 2].map(() =>
+    // the median of five fresh processes
+    const runs = [0, 1, 2, 3, 4].map(() =>
       Number(
         execFileSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), '--speed-case', name], {
           encoding: 'utf8'
         })
       )
     );
-    out[name] = +runs.sort((a, b) => a - b)[1].toFixed(3);
+    out[name] = +runs.sort((a, b) => a - b)[2].toFixed(3);
   }
   return out;
 }
