@@ -5,6 +5,8 @@ before 1.0, a minor version may change the language.
 
 ## Unreleased
 
+- Faster arithmetic outside loops too: recursive functions such as fib run at 1.2x hand-written JavaScript
+  (was 2.3x), a match inside a fold at 0.7x (was 2.0x), record updates at 1.0x (was 1.3x).
 - The notebook site no longer carries a prebuilt jupyterlab-mobile: its build downloads the companion
   extensions (jupyterlab-mobile, jupyterlab-reactive) from PyPI once they are published, and works without them.
 - JupyterLab's own debugger works with quiri (JupyterLite 0.10 and the server kernel): both kernelspecs say

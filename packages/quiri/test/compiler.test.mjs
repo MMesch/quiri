@@ -85,7 +85,7 @@ test('staged types from data, and a typed TypeScript library', async () => {
 test('generated JS is compact and values are computed once', async () => {
   const s = await allSession();
   const [js] = await run(s, ['%js\nscale k := map (\\x -> x * k)']);
-  assert.match(js.out[0], /const\{map\}=\$env;const scale=\(k=>map\(x=>\$ar\.mul\(x,k\)\)\);return scale/);
+  assert.match(js.out[0], /const\{map\}=\$env;const scale=\(k=>map\(x=>\$ar\.nmul\(x,k\)\)\);return scale/);
   const rs = await run(s, ['n := (print "computing"; 42)', 'n + n']);
   assert.equal(rs[0].out.filter(o => o === 'computing').length, 1);
   assert.equal(rs[1].out.filter(o => o === 'computing').length, 0);

@@ -497,7 +497,7 @@ rt => {
     return x;
   };
   // small enough for the engine to inline: plain numbers in place, anything else (dual numbers, vectors,
-  // units' values) through ar. Generated code calls these in loops (codegen INLINE_NUM).
+  // units' values) through ar. Generated code calls these for every operator (codegen INLINE_NUM).
   ar.nadd = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a + b : ar.add(a, b));
   ar.nsub = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : ar.sub(a, b));
   ar.nmul = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a * b : ar.mul(a, b));

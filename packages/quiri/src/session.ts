@@ -861,7 +861,6 @@ export class Session {
     return {
       effOf: op => this.checker.opEffect.get(op),
       ctorArity: name => this.checker.ctors.get(name)?.arity,
-      fastNumbers: this.captureGen !== undefined,
       marks: this.sourceMaps && !this.captureGen,
       arity: name => this.arities.get(name),
       builtin: name => !this.definedAt.has(name) && !this.arities.has(name),

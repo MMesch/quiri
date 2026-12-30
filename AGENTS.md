@@ -239,9 +239,11 @@ What made compiled quiri fast (all outside built apps too):
   session passes `ctorArity`, since effect operations are capitalised too)
 - a definition with two or more simple parameters has one uncurried body (`f$u`) and a curried
   wrapper; its calls of itself with every argument go to `f$u` (no partial application per call)
-- in fused loops and tail loops, + - * / < > <= >= == go through small runtime helpers (`$ar.nadd` …, ad.js):
-  plain numbers in place, anything else on to `$ar`; the engine inlines them, and the code stays short
-  (an arrow function written out at each use was 3x slower and 23% larger)
+- everywhere, + - * / < > <= >= == go through small runtime helpers (`$ar.nadd` …, ad.js): plain numbers in
+  place, anything else on to `$ar`; the engine inlines them (not the general `$ar.add`), and the code stays
+  short (an arrow function written out at each use was 3x slower and 23% larger). First only in loops; using
+  them in every function took recursion (fib) from 2.3x to 1.2x JavaScript and a match in a fold from 2.0x
+  to 0.7x
 - a tail loop whose parameters stay plain numbers (built from literals and themselves with + - * /, and used
   in arithmetic) gets a plain copy, entered when one check before the loop finds them numbers (codegen
   `plainParams`): within 1.0-1.4x of hand-written JavaScript. Dual numbers take the general loop. Only made
@@ -250,10 +252,9 @@ What made compiled quiri fast (all outside built apps too):
 - a call of another definition with every argument uses its uncurried form (`f.u(a, b)`; the session
   keeps `arities`); `length`, `nth` and checks the prover left are done in place unless the user
   defined the name again (GenEnv `builtin`)
-- handler clauses count as loops (numbers in place, also `==`); a clause that resumes in some branches
+- a handler clause that resumes in some branches
   and stops in others is mode 3 (the stopping branches return `$rt.stops(v)`), not a replayed general
   clause; a state list that starts as `[]` and is only ever `append`ed to in updates is pushed to
-- compiled libraries do plain-number arithmetic in place everywhere (GenEnv `fastNumbers`)
 - `sum` over a list or range whose map stages are plain arithmetic on the element (+ - * /, ^ with a
   number written in the code) gets a plain copy of its loop with its own total (`plainSum`), run while each
   element is a plain number (checked before any stage runs); at the first that is not, the general loop takes

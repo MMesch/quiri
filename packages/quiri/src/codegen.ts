@@ -32,8 +32,6 @@ export interface GenEnv {
   ctorArity?: (name: string) => number | undefined;
   /** how many parameters a global definition takes when it has an uncurried form (.u), outside built apps */
   arity?: (name: string) => number | undefined;
-  /** plain-number arithmetic in place everywhere, not only in loops (compiled libraries: no one reads their code) */
-  fastNumbers?: boolean;
   /** is this global name the built-in (not defined again by the user)? */
   builtin?: (name: string) => boolean;
   effOf?: (op: string) => string | undefined;
@@ -429,9 +427,9 @@ function genNode(e: Expr, c: Ctx): string {
         const lit = (x: Expr) => x.k === 'num';
         if ((e.op === '==' || e.op === '!=') && (lit(e.l) || lit(e.r))) return `(${l}${e.op}=${r})`;
       }
-      // in loops and handler clauses: small helpers that do plain numbers in place and pass anything else on
-      // (runtime/ad.js nadd …; the engine inlines them, and they keep the code short)
-      if ((e.op === '==' || e.op === '!=') && hotLoop.depth > 0) {
+      // small helpers that do plain numbers in place and pass anything else on (runtime/ad.js nadd …; the engine
+      // inlines them, where it does not inline the general $ar.add): in every function, not only in loops
+      if (e.op === '==' || e.op === '!=') {
         // no literal is NaN, so === is equality when one side is one
         if ((e.l.k === 'num' && !e.l.imag) || (e.r.k === 'num' && !e.r.imag)) {
           const other = e.l.k === 'num' ? e.r : e.l;
@@ -446,8 +444,8 @@ function genNode(e: Expr, c: Ctx): string {
       const op = AD_OPS[e.op]; // arithmetic and comparisons go through $ar (plain numbers take the fast path; ad.ts)
       // x ^ 2: one multiplication for a plain number (anything else, a dual number or a vector, through $ar.pow)
       if (e.op === '^' && e.r.k === 'num' && !e.r.imag && e.r.v === 2) return `$ar.nsq(${l})`;
-      // + - * / on two plain numbers: done in place; anything else through $ar (dual numbers, vectors, units' values)
-      if (op && INLINE_NUM[e.op] && hotLoop.depth > 0) return `$ar.n${op}(${l},${r})`;
+      // + - * / < <= > >= on two plain numbers: done in place; anything else through $ar (dual numbers, vectors, units' values)
+      if (op && INLINE_NUM[e.op]) return `$ar.n${op}(${l},${r})`;
       if (op) return `$ar.${op}(${l},${r})`;
       return `(${l}${e.op === '++' ? '+' : e.op}${r})`;
     }
@@ -497,13 +495,7 @@ function genNode(e: Expr, c: Ctx): string {
         const k = c.tmp();
         c.push(names);
         c.clauses.push({ mode: mode === 2 ? 2 : 1, k, ps, inPlace });
-        hotLoop.depth++; // a clause runs once per operation: plain-number arithmetic in place, as in a loop
-        let fn: string;
-        try {
-          fn = arrow(pt, c, () => gen(body, c));
-        } finally {
-          hotLoop.depth--;
-        }
+        const fn = arrow(pt, c, () => gen(body, c));
         c.clauses.pop();
         c.pop();
         const x = c.tmp();
@@ -1286,16 +1278,8 @@ function findVar(e: Expr, name: string): Expr | undefined {
 
 /** A pipeline as statements that leave its value in r (declared by the caller). The stages' bodies are written
  *  into the loop: no function is made or called. undefined: a lambda whose body cannot go in. */
-/** inside the body of a fused loop (emitPipe): arithmetic there is inlined for plain numbers */
-const hotLoop = { depth: 0 };
-
 function emitPipe(p: Pipe, c: Ctx, r: string): string | undefined {
-  hotLoop.depth++;
-  try {
-    return emitPipeIn(p, c, r);
-  } finally {
-    hotLoop.depth--;
-  }
+  return emitPipeIn(p, c, r);
 }
 
 function emitPipeIn(p: Pipe, c: Ctx, r: string): string | undefined {
@@ -1911,14 +1895,6 @@ export interface GenResult {
 
 /** The JS function body (over $env, $rt) computing an item's value. */
 export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
-  if (g.fastNumbers) {
-    hotLoop.depth++;
-    try {
-      return genItem(it, { ...g, fastNumbers: false });
-    } finally {
-      hotLoop.depth--;
-    }
-  }
   const c = new Ctx(g);
   let expr: string;
   switch (it.k) {
@@ -2311,11 +2287,10 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
   const vars = it.params.map((_, i) => `$t${i}`);
   const ps = it.params.map((p, i) => (p.k === 'pvar' ? c.bind(p.name) : `_${i}`));
   const bs = builders(it, c);
-  hotLoop.depth++; // a loop: plain-number arithmetic in place, as in a fused one
   let body: string;
   let fast = '';
   const plain = plainParams(it);
-  try {
+  {
     body = tailStmt(it.body, c, { name: it.name, k, vars, builders: bs });
     // parameters that stay plain numbers: a copy of the loop for when they are (checked once, before it), where
     // their arithmetic is plain JavaScript; dual numbers (derivatives) and anything else take the general loop
@@ -2335,8 +2310,6 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
         plainLoop.scope = saved.scope;
       }
     }
-  } finally {
-    hotLoop.depth--;
   }
   c.pop();
   c.pop();
