@@ -75,7 +75,7 @@ export function complete(
         fit.splice(
           0,
           fit.length,
-          ...fit.filter(f => !f.n.includes('.') || !plain.has(f.n.slice(f.n.lastIndexOf('.') + 1))).slice(0, 60)
+          ...fit.filter(f => !f.n.includes('.') || !plain.has(f.n.slice(f.n.lastIndexOf('.') + 1))).slice(0, 80)
         );
         if (fit.length) {
           const details: Record<string, string> = {};
