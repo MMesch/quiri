@@ -9,7 +9,7 @@ def md(s): cells.append(("markdown", s.strip("\n"), []))
 md("""
 # A tour of qurio
 
-qurio is a small ML-style language: strongly typed, purely functional, with **row-typed records** and **effects**. Its compiler is about 20 KB (gzipped), runs in this page and turns each cell into JavaScript in well under a millisecond.
+qurio is a small ML-style language: strongly typed, purely functional, with **row-typed records** and **effects**. Its compiler is about 50 KB (gzipped), runs in this page and turns each cell into JavaScript in a few milliseconds.
 
 Tap **Run** on each cell, from top to bottom (with a keyboard, Shift+Enter). Tap the code to change it, then Run again.
 

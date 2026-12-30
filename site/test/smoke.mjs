@@ -56,7 +56,8 @@ for (let i = 0; i < Number(secs) * 2; i++) {
   await sleep(500);
   const s =
     await ev(`(()=>{const a=window.jupyterapp;if(!a)return null;const w=[...a.shell.widgets('main')].find(w=>w.context?.path===${JSON.stringify(nb)});
-    if(!w){if(!window.__op){window.__op=1;a.commands.execute('docmanager:open',{path:${JSON.stringify(nb)},factory:'Notebook',kernel:{name:'qurio'}})}return null}if(!w.sessionContext.session?.kernel)return null;const t=Date.now();if(!window.__ran||(t-window.__ran>15000&&!w.content.node.querySelector('.jp-CodeCell .jp-InputPrompt')?.textContent.match(/\\[[\\d*]+\\]/))){window.__ran=t;a.shell.activateById(w.id);a.commands.execute('notebook:run-all-cells');return null}
+    if(!w){if(!window.__op){window.__op=1;a.commands.execute('docmanager:open',{path:${JSON.stringify(nb)},factory:'Notebook',kernel:{name:'qurio'}})}return null}if(!w.sessionContext.session?.kernel)return null;const t=Date.now();const started=[...w.content.model.cells].some(c=>c.type==='code'&&c.executionCount!=null)||!!w.content.node.querySelector('.jp-InputPrompt')?.textContent.includes('*');
+    if(!window.__ran||(t-window.__ran>15000&&!started)){if(a.shell.currentWidget!==w){a.shell.activateById(w.id);w.content.activeCellIndex=0;w.content.activeCell?.node.focus();return null}window.__ran=t;a.commands.execute('notebook:run-all-cells');return null}
     const d=w.content.node;const cs=[...w.content.model.cells].filter(c=>c.type==='code');
     const outs=c=>{const o=c.outputs;return Array.from({length:o.length},(_,i)=>o.get(i).toJSON())};
     const busy=[...d.querySelectorAll('.jp-CodeCell .jp-InputPrompt')].filter(x=>x.textContent.includes('*')).length;

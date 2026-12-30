@@ -30,8 +30,22 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/_build/app
+  # deploy only once Pages is switched on (Settings > Pages > Source: GitHub Actions); until then the site is
+  # still built (and checked) on every push, and the deploy is skipped instead of failing
+  enabled:
+    runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.check.outputs.pages }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" --silent 2>/dev/null; then echo "pages=true" >> "$GITHUB_OUTPUT"
+          else echo "pages=false" >> "$GITHUB_OUTPUT"; echo "::notice::GitHub Pages is not enabled: the site was built, not deployed"; fi
   deploy:
-    needs: build
+    needs: [build, enabled]
+    if: needs.enabled.outputs.pages == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
