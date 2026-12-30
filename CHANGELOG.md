@@ -7,6 +7,8 @@ before 1.0, a minor version may change the language.
 
 - JupyterLab's own debugger works with qurio (JupyterLite 0.10 and the server kernel): both kernelspecs say
   `debugger: true`, and variables show their values in its tree.
+- Smaller compiled libraries (301 to 100 KB; the browser kernel 714 to 506 KB): syntax trees are kept only
+  for definitions that can be inlined. The test for a recursive definition, which never fired, now does.
 
 First public version.
 

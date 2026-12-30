@@ -509,7 +509,7 @@ export class Session {
           at = this.definedAt.get(n);
         if (!d || at === undefined || !d.params.length || !d.params.every(p => p.k === 'pvar')) return undefined;
         const params = d.params.map(p => (p as { name: string }).name);
-        const fv = freeVars(d.body, new Set([...params, d.name]));
+        const fv = freeVars(d.body, new Set(params));
         if (!fv || fv.has(d.name)) return undefined; // it calls itself
         for (const v of fv) if ((this.definedAt.get(v) ?? 0) > at) return undefined; // a name it uses was defined again later
         return { params, body: d.body };
@@ -724,6 +724,7 @@ export class Session {
           'stdout'
         );
     } else {
+      const tg = performance.now();
       const g = genItem(it, this.genEnv())!;
       if (it.k === 'def') this.captureGen?.(it.name, g.body);
       if (it.k === 'def' || it.k === 'bind') {
@@ -734,7 +735,7 @@ export class Session {
       if (it.k === 'def' && /\.u=/.test(g.body) && g.body.includes(`${jsName(it.name)}$u=`))
         this.arities.set(it.name, it.params.length);
       else if (it.k === 'def' || it.k === 'bind') this.arities.delete(it.name);
-      st.genMs += performance.now() - t1;
+      st.genMs += performance.now() - tg;
       st.jsBytes += g.body.length;
       value = this.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + g.body)(this.env, this.rt);
       if (it.k === 'def') {

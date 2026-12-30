@@ -98,7 +98,9 @@ and `npm run check:examples`. Notebooks or apps that draw: build and look at the
   `libs/compiled.ts` / `lib/libs/compiled.js` (generated): each definition's JavaScript, plus the
   exported names' signatures as written and the comment above each as its help. A session loads them
   like built-ins (`loadLibrary`), so nothing is compiled when a notebook starts. Exported = has a
-  written signature; definitions without one are helpers. So far: stats, lazy, bayes (its inference;
+  written signature; definitions without one are helpers. A compiled definition keeps its syntax tree
+  only when the session could inline it (plain parameters, not recursive, at most 30 nodes); the rest
+  carry just their JavaScript and arity (this took compiled.js from 301 to 100 KB). So far: stats, lazy, bayes (its inference;
   the distributions stay built in, and a library may add to a module that has built-in members).
 - `generators.ts` random values for testing laws; `help.ts` the help texts; `errors.ts` reading
   thrown values (`messageOf`, `stackOf`, `atOf`): use these instead of `catch (e: any)`.

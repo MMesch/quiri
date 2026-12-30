@@ -12,7 +12,10 @@ export interface LibraryItem {
   /** the generated JavaScript: evaluated with ($env, $rt), it returns the value */
   body: string;
   /** the definition, for inlining in built apps */
+  /** the definition's tree, kept only where the session could inline it (plain parameters, not recursive) */
   ast?: Extract<Item, { k: 'def' }>;
+  /** parameters of the uncurried form (f.u), when it has one */
+  arity?: number;
 }
 
 export interface CompiledLibrary {

@@ -1,6 +1,7 @@
 // Imports: library modules, qurio files, compiled libraries and JavaScript packages.
 // These are Session methods kept in their own file; the session delegates to the ones others call.
 import { jsName } from './codegen.js';
+import { freeVars } from './inline.js';
 import { readDts, type Loader } from './dts.js';
 import { MODULES, qualified } from './modules.js';
 import { QurioError, parseItem, parseType, splitItems, type Item } from './syntax.js';
@@ -154,10 +155,36 @@ export async function compileLibrary(
   if (r.status === 'error') throw new Error(`library ${module}: ${r.traceback.join('\n')}`);
   const items = [...bodies].map(([name, body]) => {
     const s = sigs.get(name);
-    return { name, body, ...(s ? { sig: s.sig, doc: s.doc } : {}), ast: ses.inlineAsts.get(name) };
+    const d = ses.inlineAsts.get(name);
+    const arity = ses.arities.get(name);
+    return {
+      name,
+      body,
+      ...(s ? { sig: s.sig, doc: s.doc } : {}),
+      ...(d && inlinable(d) ? { ast: d } : {}),
+      ...(arity !== undefined ? { arity } : {})
+    };
   });
   const prims = Object.fromEntries(Object.entries(primitives).map(([n, p]) => [n, p.js]));
   return { module, about, items, ...(Object.keys(prims).length ? { primitives: prims } : {}) };
+}
+
+/** What the session's `inline` could ever use (the same static tests) and is worth it (small): the
+ *  rest need no tree in the compiled library */
+function inlinable(d: Extract<Item, { k: 'def' }>): boolean {
+  if (nodes(d.body) > 30) return false;
+  if (!d.params.length || !d.params.every(p => p.k === 'pvar')) return false;
+  const params = d.params.map(p => (p as { name: string }).name);
+  const fv = freeVars(d.body, new Set(params));
+  return !!fv && !fv.has(d.name);
+}
+
+function nodes(v: unknown): number {
+  if (Array.isArray(v)) return v.reduce((n: number, x) => n + nodes(x), 0);
+  if (!v || typeof v !== 'object') return 0;
+  let n = 'k' in v ? 1 : 0;
+  for (const [k, x] of Object.entries(v)) if (k !== 'at') n += nodes(x);
+  return n;
 }
 
 /** Load a compiled library: each definition's value from its JavaScript; the exported names' types
@@ -168,7 +195,7 @@ export function loadLibrary(ses: Session, lib: CompiledLibrary): void {
   for (const it of lib.items) {
     ses.env[it.name] = ses.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + it.body)(ses.env, ses.rt);
     if (it.ast) ses.inlineAsts.set(it.name, it.ast);
-    if (it.ast && it.body.includes(`${jsName(it.name)}$u=`)) ses.arities.set(it.name, it.ast.params.length);
+    if (it.arity !== undefined) ses.arities.set(it.name, it.arity);
     if (!it.sig) continue;
     const ast = parseType(it.sig);
     ses.checker.define(it.name, ses.checker.schemeOf(ast));
