@@ -273,3 +273,8 @@ What made compiled qurio fast (all outside built apps too):
   512 (currently 433). Module runtimes, libraries and help texts are files of their own in the kernel.
 - `jupyterlab-mobile` comes as a wheel in `site/third_party` (0.6.0, BSD-3). Its source is a
   separate project.
+- The site is built with JupyterLite 0.10 (alpha, pinned exactly: `jupyterlite-core==0.10.0a1`), which routes
+  debug requests, ships JupyterLab's debugger and gives xeus-python real pauses. Its JupyterLab renders only
+  the cells on screen, so `site/test/smoke.mjs` counts cells, runs and errors from the notebook model, not
+  the page; and like every headless test here it needs focus emulation, or `notebook:run-all-cells` may find
+  no current notebook.

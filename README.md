@@ -49,7 +49,7 @@ Build the same site locally with `bash site/build.sh --apps` (into `site/_build/
 
 ## Getting started
 
-Needs Node 22 and Python 3.11+ with JupyterLab 4.6 (`pip install "jupyterlab>=4.6,<4.7" "jupyterlite-core==0.8.*"`).
+Needs Node 22 and Python 3.11+ with JupyterLab 4.6 (`pip install "jupyterlab>=4.6,<4.7" "jupyterlite-core==0.10.0a1"`; JupyterLite 0.10 is what lets debuggers work in the browser).
 
 ```sh
 npm install

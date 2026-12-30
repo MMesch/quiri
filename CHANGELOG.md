@@ -10,6 +10,7 @@ before 1.0, a minor version may change the language.
 - Faster arithmetic in loops: a tail loop over plain numbers runs as fast as hand-written JavaScript (was 10x
   slower), fused loops 10% faster, and compiled libraries 23% smaller (small runtime helpers instead of a
   function written out at each use).
+- The notebook site runs on JupyterLite 0.10 (alpha): JupyterLab's own debugger works there with qurio.
 - Source maps, opt-in: `%sourcemaps on` in a notebook or `qurio build --sourcemap` for an app, and the
   browser's debugger shows the qurio code (breakpoints, stepping, the cell or file by name). Off, they cost
   nothing at run time and 0.3 KB of download. `qurio build --general` now also reaches the built page.

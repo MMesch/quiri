@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install "jupyterlab>=4.6,<4.7" "jupyterlite-core==0.8.*" ipykernel pytest
+      - run: pip install "jupyterlab>=4.6,<4.7" "jupyterlite-core==0.10.0a1" ipykernel pytest
       - run: npm ci
       - run: npm run check:core
       - run: npm run lint
