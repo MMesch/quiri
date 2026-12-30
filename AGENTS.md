@@ -1,5 +1,8 @@
 # Working on qurio
 
+Notes for anyone changing the code, people and coding assistants alike: commands, architecture,
+conventions and pitfalls.
+
 qurio is a typed functional language for notebooks and the browser. It compiles to JavaScript in the
 page. The name is always written in lowercase, also at the start of a sentence and in titles.
 
@@ -134,9 +137,28 @@ loop body and everything else through `$ar` (so derivatives still work). Write l
 pipeline is visible (`sum (map f (zip xs ys))`, not a `let` for the zip). stats went from slower to
 faster than its old JavaScript this way (variance 28 -> 8 ms, correlation 59 -> 37 ms on 1e6 values).
 
+A function that calls itself in tail position (the branches of if and match, the body of let) compiles
+to a loop outside built apps (codegen `tailLoop`): no stack overflow, and functions made in a round keep
+that round's values.
+
+Which libraries stay JavaScript, and why (checked 2026-12-30):
+- tables: reflection over field names (`r[l]`, grouping by any key, record merging); the checker types
+  these verbs by special rule.
+- optics: `lens .a.b` builds a setter from a field path; the combinators would need an exported raw
+  constructor that breaks the One/Many guarantee.
+- lazy: `prefix`, `takeWhile` build lists element by element, and a qurio list is a JavaScript array:
+  `[x, ..acc]` copies, so building n elements by recursion is quadratic (10k: 0.3 s, 40k: 8.8 s).
+- bayes: inference reruns and replays models thousands of times through effect interception (and HMC
+  pushes dual numbers through them); the distributions are numeric primitives.
+What would change this: a way to build lists without copying (a builder, or in-place append where the
+compiler can see nothing else holds the list), module-private primitives, and fast replayable handlers.
+
 ## Pitfalls
 
 - `+` on record fields defaults to Num: pin vector fields with `matchSize like`.
+- Lists are arrays: `[y, ..rest]` in a pattern and `[x, ..xs]` in an expression copy the list, so a
+  recursion that walks or builds a long list that way is quadratic. Use map, filter, foldl, sum
+  (fused into loops) or range where you can.
 - Definitions are in page order in notebooks; in apps a name must be defined before a value uses it.
 - `site/test/probe-*.mjs` are older, ad hoc probes: they assume paths and options from the old
   setup. Prefer `smoke.mjs`. Don't leave headless Chrome processes running.

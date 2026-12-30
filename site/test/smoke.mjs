@@ -53,7 +53,7 @@ for (let i = 0; i < Number(secs) * 2; i++) {
   await sleep(500);
   const s =
     await ev(`(()=>{const a=window.jupyterapp;if(!a)return null;const w=[...a.shell.widgets('main')].find(w=>w.context?.path===${JSON.stringify(nb)});
-    if(!w){if(!window.__op){window.__op=1;a.commands.execute('docmanager:open',{path:${JSON.stringify(nb)},factory:'Notebook',kernel:{name:'qurio'}})}return null}if(!w.sessionContext.session?.kernel)return null;const t=Date.now();if(!window.__ran||(t-window.__ran>15000&&!w.content.node.querySelector('.jp-InputPrompt')?.textContent.match(/\\[[\\d*]+\\]/))){window.__ran=t;a.shell.activateById(w.id);a.commands.execute('notebook:run-all-cells');return null}
+    if(!w){if(!window.__op){window.__op=1;a.commands.execute('docmanager:open',{path:${JSON.stringify(nb)},factory:'Notebook',kernel:{name:'qurio'}})}return null}if(!w.sessionContext.session?.kernel)return null;const t=Date.now();if(!window.__ran||(t-window.__ran>15000&&!w.content.node.querySelector('.jp-CodeCell .jp-InputPrompt')?.textContent.match(/\\[[\\d*]+\\]/))){window.__ran=t;a.shell.activateById(w.id);a.commands.execute('notebook:run-all-cells');return null}
     const d=w.content.node;const p=[...d.querySelectorAll('.jp-CodeCell .jp-InputPrompt')].map(x=>x.textContent);
     return {cells:p.length,ran:p.filter(x=>/\\[\\d+\\]/.test(x)).length,busy:p.filter(x=>x.includes('*')).length,errors:d.querySelectorAll('.jp-RenderedText[data-mime-type="application/vnd.jupyter.stderr"]').length,apps:d.querySelectorAll('.qurio-app-output').length,appsNotDrawn:[...d.querySelectorAll('.qurio-app-output')].filter(o=>o.textContent.includes('Run the cell to start it')).length}})()`);
   if (s) {

@@ -92,8 +92,8 @@ Curry–Howard notebooks explain what that means next to a proof assistant such 
 
 ## How it was made
 
-qurio was written with Claude, Anthropic's AI model, under the direction of its author. `CLAUDE.md`
-holds the working notes used for that.
+qurio was built with the help of AI coding assistants (mostly Claude Opus), under the direction of
+its author. `AGENTS.md` holds the working notes for anyone, person or assistant, changing the code.
 
 The simulation apps (wind tunnel, apartment ventilation, waves) and the virus models are
 illustrations at low resolution, made to show the language. They are not validated engineering or

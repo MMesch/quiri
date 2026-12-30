@@ -3,7 +3,7 @@
 # The result is site/_build/app, a static folder any web server can host.
 #   bash site/build.sh            the notebook site
 #   bash site/build.sh --apps     and the example apps under apps/ (the GitHub Pages site)
-# Needs node 22, and python with jupyterlab 4.6 and jupyterlite-core (see CLAUDE.md).
+# Needs node 22, and python with jupyterlab 4.6 and jupyterlite-core (see AGENTS.md).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 bash "$root/build.sh"

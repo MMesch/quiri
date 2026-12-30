@@ -1693,6 +1693,10 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
           env
         };
       }
+      if (!c.spec && simple && it.params.length >= 1) {
+        const loop = tailLoop(it, c);
+        if (loop) return loop;
+      }
       if (it.params.length) {
         c.push([it.name]); // recursive reference to itself
         const lam: Expr = { k: 'lam', params: it.params, body: it.body, at: it.at };
@@ -1713,6 +1717,126 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
   }
   const env = [...c.env];
   return { body: `${destructure(env)}return ${expr}`, env };
+}
+
+// ---------------------------------------------------------------- calls of itself in tail position, as a loop
+// f n acc := if n == 0 then acc else f (n - 1) (acc + n): the call of f is the last thing f does, so instead of
+// calling it (one stack frame per step, a stack overflow after some thousands) the parameters get the new
+// values and the body runs again. Each round copies them into constants, so a function made in one round keeps
+// the values it saw. Tail positions: the branches of if and match, the body of let, an annotated expression.
+
+interface Tail {
+  name: string;
+  k: number;
+  vars: string[];
+}
+
+/** Does f call itself with all k arguments in a tail position of e (not where a local of the same name hides it)? */
+function hasTailSelf(e: Expr, name: string, k: number, bound: Set<string>): boolean {
+  switch (e.k) {
+    case 'app': {
+      const { head, args } = spine(e);
+      return head.k === 'var' && head.name === name && !bound.has(name) && args.length === k;
+    }
+    case 'if':
+      return hasTailSelf(e.t, name, k, bound) || hasTailSelf(e.e, name, k, bound);
+    case 'let': {
+      const b = new Set(bound);
+      patNames(e.pat).forEach(n => b.add(n));
+      return hasTailSelf(e.body, name, k, b);
+    }
+    case 'match':
+      return e.arms.some(a => {
+        const b = new Set(bound);
+        patNames(a.pat).forEach(n => b.add(n));
+        return hasTailSelf(a.body, name, k, b);
+      });
+    case 'ann':
+      return hasTailSelf(e.e, name, k, bound);
+    default:
+      return false;
+  }
+}
+
+/** e in a tail position, as statements: return its value, or start the next round (a call of itself). */
+function tailStmt(e: Expr, c: Ctx, t: Tail): string {
+  switch (e.k) {
+    case 'app': {
+      const { head, args } = spine(e);
+      if (head.k === 'var' && head.name === t.name && args.length === t.k && !shadowed(c, t.name)) {
+        const vals = args.map(a => gen(a, c));
+        return `{${t.vars.map((v, i) => `${v}=${vals[i]}`).join(';')};continue}`;
+      }
+      break;
+    }
+    case 'if':
+      return `if(${gen(e.c, c)}){${tailStmt(e.t, c, t)}}else{${tailStmt(e.e, c, t)}}`;
+    case 'let': {
+      const v = gen(e.value, c);
+      if (e.pat.k === 'pwild') return `{${v};${tailStmt(e.body, c, t)}}`;
+      c.push();
+      let pre: string;
+      if (e.pat.k === 'pvar') pre = `const ${c.bind(e.pat.name)}=${v};`;
+      else {
+        const s = c.tmp(),
+          binds: string[] = [];
+        pat(e.pat, s, c, [], binds);
+        pre = `const ${s}=${v};` + (binds.length ? `const ${binds.join(',')};` : '');
+      }
+      const body = tailStmt(e.body, c, t);
+      c.pop();
+      return `{${pre}${body}}`;
+    }
+    case 'match': {
+      const s = c.tmp();
+      const arms = e.arms.map(a => {
+        c.push();
+        const conds: string[] = [],
+          binds: string[] = [];
+        pat(a.pat, s, c, conds, binds);
+        const pre = binds.length ? `const ${binds.join(',')};` : '';
+        const body = a.guard ? `if(${gen(a.guard, c)}){${tailStmt(a.body, c, t)}}` : tailStmt(a.body, c, t);
+        c.pop();
+        return conds.length ? `if(${conds.join('&&')}){${pre}${body}}` : `{${pre}${body}}`;
+      });
+      return `{const ${s}=${gen(e.scrut, c)};${arms.join('')}return $rt.nm(${e.at.line})}`;
+    }
+    case 'ann':
+      return tailStmt(e.e, c, t);
+  }
+  return `return ${gen(e, c)};`;
+}
+
+/** Is name bound by a scope inside the function's own (a local that hides it)? */
+function shadowed(c: Ctx, name: string): boolean {
+  const scopes = (c as unknown as { scopes: Set<string>[] }).scopes;
+  const own = (c as unknown as { selfScope?: number }).selfScope ?? 0;
+  for (let i = scopes.length - 1; i > own; i--) if (scopes[i].has(name)) return true;
+  return false;
+}
+
+/** A definition that calls itself in a tail position: its body as a loop (outside built apps; see above). */
+function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefined {
+  const k = it.params.length;
+  const params = new Set(it.params.flatMap(p => (p.k === 'pvar' ? [p.name] : [])));
+  if (params.has(it.name) || !hasTailSelf(it.body, it.name, k, params)) return undefined;
+  const self = jsName(it.name);
+  c.push([it.name]);
+  (c as unknown as { selfScope?: number }).selfScope = (c as unknown as { scopes: unknown[] }).scopes.length - 1;
+  c.push();
+  const vars = it.params.map((_, i) => `$t${i}`);
+  const ps = it.params.map((p, i) => (p.k === 'pvar' ? c.bind(p.name) : `_${i}`));
+  const body = tailStmt(it.body, c, { name: it.name, k, vars });
+  c.pop();
+  c.pop();
+  const env = [...c.env];
+  const loop = `(${vars.join(',')})=>{for(;;){const ${ps.map((p, i) => `${p}=${vars[i]}`).join(',')};${body}}}`;
+  const as = vars.map((_, i) => `$a${i}`);
+  const cur = as.map(a => `${a}=>`).join('') + `${self}$u(${as.join(',')})`;
+  return {
+    body: `${destructure(env)}const ${self}$u=${loop};const ${self}=${cur};${k === 2 ? `${self}.u2=${self}$u;` : ''}return ${self}`,
+    env
+  };
 }
 
 function destructure(env: string[]): string {

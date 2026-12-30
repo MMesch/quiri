@@ -1,7 +1,7 @@
 # jupyterlite-qurio-kernel
 
 The qurio compiler, runtime and JupyterLite kernel, in one package for now. See the repository's
-README for what qurio is, and `CLAUDE.md` at the root for how the source is laid out.
+README for what qurio is, and `AGENTS.md` at the root for how the source is laid out.
 
 ```sh
 bash build.sh          # vendored packages, TypeScript, labextension, app bundle, assets

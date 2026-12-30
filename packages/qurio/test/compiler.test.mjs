@@ -947,3 +947,16 @@ test('fused loops and the compiled stats library also take dual numbers (derivat
   assert.match(v, /\[-2, -1, 3\]/); // d/dx_i variance = 2 (x_i - mean) / (n - 1): mean 3, n - 1 = 2
   assert.match(js, /for\(let/); // sum (map f xs): one loop
 });
+
+test('a function that calls itself in tail position runs as a loop: no stack overflow, closures keep their values', async () => {
+  const [deep, viaMatch, closures, notTail] = await results([
+    'steps n acc := if n == 0 then acc else steps (n - 1) (acc + 1)\nsteps 1000000 0',
+    'total acc ys := match ys with | [] -> acc | [y, ..rest] -> total (acc + y) rest\ntotal 0 (range 0 2000)',
+    'grab n fs := if n == 0 then fs else grab (n - 1) [\\-> n, ..fs]\nmap (\\f -> f ()) (grab 3 [])',
+    'fact n := if n <= 1 then 1 else n * fact (n - 1)\nfact 10'
+  ]);
+  assert.match(deep, /1e6/);
+  assert.match(viaMatch, /1\.999e6/);
+  assert.match(closures, /\[1, 2, 3\]/);
+  assert.match(notTail, /3\.6288e6/);
+});
