@@ -103,6 +103,11 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
   ses.moduleFiles.add(it.module);
   FILE_MODULES.add(it.module); // also stops a file that imports itself
   const names: string[] = [];
+  // the module's definitions are visible outside only under its name (geo.make): what the notebook had under
+  // the same bare names is put back afterwards, and the module's own bare names go
+  const before = ses.capture();
+  const sessionMaps = [ses.arities, ses.inlineAsts, ses.definedAt] as Map<string, unknown>[];
+  const sessionBefore = sessionMaps.map(m => new Map(m));
   // source maps of its definitions show this file (session.sourceFile)
   const was = [ses.runCode, ses.sourceName] as const;
   ses.runCode = code;
@@ -133,6 +138,7 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
     if (b.kind === 'value') ses.checker.define(q, (b as any).scheme);
     ses.checker.values.set(q, b);
     ses.env[q] = ses.env[n];
+    ses.verifier.rename(n, q, true);
     const k = ses.arities.get(n);
     if (k !== undefined) ses.arities.set(q, k);
     const d = ses.inlineAsts.get(n);
@@ -141,6 +147,19 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
       ses.definedAt.set(q, ses.definedAt.get(n)!);
     }
   }
+  // the bare names: back to what the notebook had, or gone (the module's code keeps its own references)
+  const after = ses.capture();
+  for (const n of new Set(names)) {
+    for (const k of Object.keys(after)) {
+      if (k === 'env' || k === 'pure') continue;
+      if (before[k].has(n)) after[k].set(n, before[k].get(n));
+      else after[k].delete(n);
+    }
+    if (before.env.has(n)) after.env.set(n, before.env.get(n));
+    else after.env.delete(n);
+    sessionMaps.forEach((m, i) => (sessionBefore[i].has(n) ? m.set(n, sessionBefore[i].get(n)) : m.delete(n)));
+  }
+  ses.restore(after);
   MODULES[it.module] = { about: `your file ${file}`, names: [...new Set(names)] };
 }
 

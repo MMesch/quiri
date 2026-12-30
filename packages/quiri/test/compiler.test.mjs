@@ -888,6 +888,31 @@ test('? and ?? : a type trace or a spy, at the end or after any step; loads show
   assert.match(many, /it \* 2: 5 values passed; the first 3 are shown/);
 });
 
+test('a file module: its definitions are seen only under its name; the notebook keeps its own', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'quiri-mod-'));
+  writeFileSync(
+    join(dir, 'geo.qi'),
+    'helper x := x + 1\nscale := 10\nmake x := helper x * scale\nsafe : (x : Num where it != 0) -> Num\nsafe x := 1 / x\n'
+  );
+  const s = await newSession(dir);
+  const out = [];
+  const o = { log: t => out.push(String(t)), display: d => out.push(d['text/plain']) };
+  const go = async code => {
+    out.length = 0;
+    const r = await s.execute(code, o);
+    return r.status === 'ok' ? out.join('') : r.traceback.join(' ');
+  };
+  assert.doesNotMatch(await go('scale := 3\nimport geo'), /Error/);
+  assert.match(await go('geo.make 1'), /20/); // the module's helper and its own scale
+  assert.match(await go('scale'), /^3/); // the notebook's scale is still its own
+  assert.match(await go('helper 1'), /unknown name 'helper'/);
+  assert.match(await go('make 1'), /unknown name 'make'/);
+  assert.match(await go('geo.safe 0'), /never true/); // the refinement of a module's function still holds
+});
+
 test('a % line at the top of a cell keeps the lines below it where they are', async () => {
   const { LanguageService } = await import('../lib/lsp.js');
   const s = await newSession();
