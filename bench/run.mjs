@@ -2,6 +2,10 @@
 //   npm run bench             compare; exits 1 if something got worse than its threshold
 //   npm run bench -- --update write the current numbers as the new baseline
 //   npm run bench -- --json   print the numbers as JSON
+// While working on one thing (seconds instead of a minute; never with --update):
+//   --only size|speed|compile|memory   one group (several: --only size,speed)
+//   --case TEXT                        only the speed cases whose name contains TEXT
+//   --quick                            one process per speed case, one compile pass
 // In CI (env CI set) times only warn: the baseline was measured on another machine. Sizes and memory gate.
 // Sizes are exact. Times vary between machines, so they are compared as ratios: generated code against
 // the same task written in JavaScript, compile and startup times against a fixed JavaScript workload
@@ -17,6 +21,15 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Q = join(root, 'packages/qurio');
 const args = process.argv.slice(2);
 const baselineFile = join(root, 'bench/baseline.json');
+const opt = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const only = opt('--only')?.split(',');
+const want = group => !only || only.includes(group);
+const quick = args.includes('--quick');
+const caseText = opt('--case');
+if ((only || quick || caseText) && args.includes('--update')) {
+  console.log('--update needs the full run (no --only, --case or --quick)');
+  process.exit(2);
+}
 
 // how much worse than the baseline a number may get before the run fails
 const THRESHOLD = { size: 0.01, speed: 0.2, compile: 0.3, memory: 0.15 };
@@ -172,14 +185,14 @@ function speed(names) {
   const out = {};
   for (const name of names) {
     // the median of five fresh processes
-    const runs = [0, 1, 2, 3, 4].map(() =>
+    const runs = (quick ? [0] : [0, 1, 2, 3, 4]).map(() =>
       Number(
         execFileSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), '--speed-case', name], {
           encoding: 'utf8'
         })
       )
     );
-    out[name] = +runs.sort((a, b) => a - b)[2].toFixed(3);
+    out[name] = +runs.sort((a, b) => a - b)[runs.length >> 1].toFixed(3);
   }
   return out;
 }
@@ -188,7 +201,8 @@ function speed(names) {
 
 async function compile(newSession, run) {
   const passes = [];
-  for (let i = 0; i < 2; i++) passes.push(await compilePass(newSession, run, Math.min(calibration(), calibration())));
+  for (let i = 0; i < (quick ? 1 : 2); i++)
+    passes.push(await compilePass(newSession, run, Math.min(calibration(), calibration())));
   const out = {};
   for (const k of Object.keys(passes[0])) out[k] = Math.min(...passes.map(p => p[k]));
   return out;
@@ -253,22 +267,26 @@ if (caseAt >= 0) {
   process.exit(0);
 }
 const cal = calibration();
-const memMB = await memory(newSession);
-const current = {
-  size: Object.fromEntries(
+const current = {};
+// the heap first, before the other measures load and warm anything
+const memMB = want('memory') ? await memory(newSession) : 0;
+if (want('size'))
+  current.size = Object.fromEntries(
     Object.entries(sizes()).flatMap(([k, v]) => [
       [`${k} (min)`, v.min],
       [`${k} (gzip)`, v.gz]
     ])
-  ),
-  speed: speed(await speedCase(newSession, run)),
-  compile: {},
-  memory: { 'new session heap (MB)': memMB }
-};
-const comp = await compile(newSession, run);
-const items = comp.items;
-delete comp.items;
-current.compile = { ...comp, 'new session': await startup(newSession, Math.min(calibration(), cal)) };
+  );
+if (want('speed'))
+  current.speed = speed((await speedCase(newSession, run)).filter(n => !caseText || n.includes(caseText)));
+let items = 0;
+if (want('compile')) {
+  const comp = await compile(newSession, run);
+  items = comp.items;
+  delete comp.items;
+  current.compile = { ...comp, 'new session': await startup(newSession, Math.min(calibration(), cal)) };
+}
+if (want('memory')) current.memory = { 'new session heap (MB)': memMB };
 
 if (args.includes('--json')) {
   console.log(JSON.stringify(current, null, 1));

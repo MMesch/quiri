@@ -496,5 +496,17 @@ rt => {
     }
     return x;
   };
+  // small enough for the engine to inline: plain numbers in place, anything else (dual numbers, vectors,
+  // units' values) through ar. Generated code calls these in loops (codegen INLINE_NUM).
+  ar.nadd = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a + b : ar.add(a, b));
+  ar.nsub = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : ar.sub(a, b));
+  ar.nmul = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a * b : ar.mul(a, b));
+  ar.ndiv = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a / b : ar.div(a, b));
+  ar.nlt = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a < b : ar.lt(a, b));
+  ar.nle = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a <= b : ar.le(a, b));
+  ar.ngt = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a > b : ar.gt(a, b));
+  ar.nge = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a >= b : ar.ge(a, b));
+  ar.neq = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a === b || (a !== a && b !== b) : rt.eq(a, b));
+  ar.nsq = t => (typeof t === 'number' ? t * t : ar.pow(t, 2));
   return ar;
 };

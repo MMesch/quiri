@@ -399,25 +399,37 @@ function genNode(e: Expr, c: Ctx): string {
       }
       const l = gen(e.l, c),
         r = gen(e.r, c);
-      // in loops and handler clauses, two plain numbers are compared in place (NaN equals NaN, as in $rt.eq)
-      if ((e.op === '==' || e.op === '!=') && hotLoop.depth > 0)
-        return `${e.op === '!=' ? '!' : ''}((a,b)=>typeof a==="number"&&typeof b==="number"?a===b||(a!==a&&b!==b):$rt.eq(a,b))(${l},${r})`;
+      // in a tail loop's fast copy, both sides known plain numbers: plain JavaScript
+      if (plainLoop.scope >= 0 && plainNum(e.l, c) && plainNum(e.r, c)) {
+        if (INLINE_NUM[e.op]) return `(${l}${e.op}${r})`;
+        const lit = (x: Expr) => x.k === 'num';
+        if ((e.op === '==' || e.op === '!=') && (lit(e.l) || lit(e.r))) return `(${l}${e.op}=${r})`;
+      }
+      // in loops and handler clauses: small helpers that do plain numbers in place and pass anything else on
+      // (runtime/ad.js nadd …; the engine inlines them, and they keep the code short)
+      if ((e.op === '==' || e.op === '!=') && hotLoop.depth > 0) {
+        // no literal is NaN, so === is equality when one side is one
+        if ((e.l.k === 'num' && !e.l.imag) || (e.r.k === 'num' && !e.r.imag)) {
+          const other = e.l.k === 'num' ? e.r : e.l;
+          if (other.k === 'var' && c.local(other.name))
+            return `${e.op === '!=' ? '!' : ''}(typeof ${gen(other, c)}==="number"?${l}===${r}:$rt.eq(${l},${r}))`;
+        }
+        return `${e.op === '!=' ? '!' : ''}$ar.neq(${l},${r})`;
+      }
       if (e.op === '==') return `$rt.eq(${l},${r})`;
       if (e.op === '!=') return `!$rt.eq(${l},${r})`;
       if (e.op === 'implies') return `(!${l}||${r})`;
       const op = AD_OPS[e.op]; // arithmetic and comparisons go through $ar (plain numbers take the fast path; ad.ts)
       // x ^ 2: one multiplication for a plain number (anything else, a dual number or a vector, through $ar.pow)
-      if (e.op === '^' && e.r.k === 'num' && !e.r.imag && e.r.v === 2)
-        return `(t=>typeof t==="number"?t*t:$ar.pow(t,2))(${l})`;
+      if (e.op === '^' && e.r.k === 'num' && !e.r.imag && e.r.v === 2) return `$ar.nsq(${l})`;
       // + - * / on two plain numbers: done in place; anything else through $ar (dual numbers, vectors, units' values)
-      if (op && INLINE_NUM[e.op] && hotLoop.depth > 0)
-        return `((a,b)=>typeof a==="number"&&typeof b==="number"?a${e.op}b:$ar.${op}(a,b))(${l},${r})`;
+      if (op && INLINE_NUM[e.op] && hotLoop.depth > 0) return `$ar.n${op}(${l},${r})`;
       if (op) return `$ar.${op}(${l},${r})`;
       return `(${l}${e.op === '++' ? '+' : e.op}${r})`;
     }
     case 'neg': {
       const k = c.spec ? (c.kind(e) ?? (c.kind(e.e) === 'num' ? 'num' : undefined)) : undefined;
-      if (k === 'num') return `(-${gen(e.e, c)})`;
+      if (k === 'num' || plainNum(e.e, c)) return `(-${gen(e.e, c)})`;
       if (k === 'vec' && !c.leaves.has(e)) return fuse(e, c);
       return `$ar.neg(${gen(e.e, c)})`;
     }
@@ -2106,6 +2118,116 @@ function shadowed(c: Ctx, name: string): boolean {
   return false;
 }
 
+/** Inside a tail loop's fast copy: parameters known to hold plain numbers (checked once before the loop),
+ *  and the scope they live in. Arithmetic between them and number literals is plain JavaScript there. */
+const plainLoop = { names: new Set<string>(), scope: -1 };
+
+/** Is e certainly a plain number in the fast copy of a tail loop? */
+function plainNum(e: Expr, c: Ctx): boolean {
+  if (plainLoop.scope < 0) return false;
+  switch (e.k) {
+    case 'num':
+      return !e.imag;
+    case 'var':
+      return plainLoop.names.has(e.name) && !!c.local(e.name) && !shadowedAbove(c, e.name, plainLoop.scope);
+    case 'neg':
+    case 'ann':
+      return plainNum(e.e, c);
+    case 'bin':
+      return PLAIN_ARITH.has(e.op) && plainNum(e.l, c) && plainNum(e.r, c);
+    default:
+      return false;
+  }
+}
+const PLAIN_ARITH = new Set(['+', '-', '*', '/']);
+const NUM_OPS = new Set(['+', '-', '*', '/', '<', '>', '<=', '>=', '==', '!=']);
+
+/** The same test without a context, for choosing the parameters: names in `ps`, literals, + - * / */
+function plainOver(e: Expr, ps: Set<string>): boolean {
+  switch (e.k) {
+    case 'num':
+      return !e.imag;
+    case 'var':
+      return ps.has(e.name);
+    case 'neg':
+    case 'ann':
+      return plainOver(e.e, ps);
+    case 'bin':
+      return PLAIN_ARITH.has(e.op) && plainOver(e.l, ps) && plainOver(e.r, ps);
+    default:
+      return false;
+  }
+}
+
+/** The argument lists of e's tail calls of itself (as hasTailSelf finds them) */
+function tailCalls(e: Expr, name: string, k: number, out: Expr[][] = []): Expr[][] {
+  switch (e.k) {
+    case 'app': {
+      const { head, args } = spine(e);
+      if (head.k === 'var' && head.name === name && args.length === k) out.push(args);
+      break;
+    }
+    case 'if':
+      tailCalls(e.t, name, k, out);
+      tailCalls(e.e, name, k, out);
+      break;
+    case 'let':
+      tailCalls(e.body, name, k, out);
+      break;
+    case 'match':
+      for (const a of e.arms) tailCalls(a.body, name, k, out);
+      break;
+    case 'ann':
+      tailCalls(e.e, name, k, out);
+      break;
+  }
+  return out;
+}
+
+/** Does anything inside e bind one of these names again (a let, a match arm, a lambda)? */
+function rebinds(e: unknown, names: Set<string>): boolean {
+  if (!e || typeof e !== 'object') return false;
+  if (Array.isArray(e)) return e.some(x => rebinds(x, names));
+  const o = e as Record<string, unknown>;
+  const pats = [o.pat, ...(Array.isArray(o.params) ? o.params : [])].filter(Boolean) as Pat[];
+  for (const p of pats) if (patNames(p).some(n => names.has(n))) return true;
+  for (const [key, v] of Object.entries(o)) if (key !== 'at' && key !== 'pat' && key !== 'params' && rebinds(v, names)) return true;
+  return false;
+}
+
+/** The parameters that stay plain numbers round after round: in every call of itself, the new value is made
+ *  of literals and such parameters with + - * / (a fixpoint: drop the ones that fail until none do). */
+function plainParams(it: Extract<Item, { k: 'def' }>): number[] {
+  const names = it.params.map(p => (p.k === 'pvar' ? p.name : undefined));
+  const calls = tailCalls(it.body, it.name, it.params.length);
+  // evidence that it is a number at all: an operand of arithmetic or a comparison somewhere in the body
+  // (a function or a list passed along unchanged would pass the fixpoint below without it)
+  const operands = new Set<string>();
+  const scan = (e: unknown): void => {
+    if (!e || typeof e !== 'object') return;
+    if (Array.isArray(e)) return e.forEach(scan);
+    const o = e as Record<string, unknown>;
+    if (o.k === 'bin' && NUM_OPS.has(o.op as string))
+      for (const side of [o.l, o.r] as Expr[]) if (side.k === 'var') operands.add(side.name);
+    for (const [key, v] of Object.entries(o)) if (key !== 'at') scan(v);
+  };
+  scan(it.body);
+  let keep = new Set(names.flatMap((n, i) => (n && operands.has(n) ? [i] : [])));
+  for (;;) {
+    const ps = new Set([...keep].map(i => names[i]!));
+    const next = new Set([...keep].filter(i => calls.every(args => plainOver(args[i], ps))));
+    if (next.size === keep.size) break;
+    keep = next;
+  }
+  if (!keep.size || rebinds(it.body, new Set([...keep].map(i => names[i]!)))) return [];
+  return [...keep];
+}
+
+/** Fast copies of a tail loop's body above this many characters are not made: size matters too */
+const PLAIN_COPY_MAX = 3000;
+/** …and the copy must come out at most this fraction of the general body */
+const PLAIN_COPY_RATIO = 0.75;
+
 /** A definition that calls itself in a tail position: its body as a loop (outside built apps; see above). */
 function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefined {
   const k = it.params.length;
@@ -2120,8 +2242,28 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
   const bs = builders(it, c);
   hotLoop.depth++; // a loop: plain-number arithmetic in place, as in a fused one
   let body: string;
+  let fast = '';
+  const plain = plainParams(it);
   try {
     body = tailStmt(it.body, c, { name: it.name, k, vars, builders: bs });
+    // parameters that stay plain numbers: a copy of the loop for when they are (checked once, before it), where
+    // their arithmetic is plain JavaScript; dual numbers (derivatives) and anything else take the general loop
+    if (plain.length && body.length <= PLAIN_COPY_MAX) {
+      const saved = { names: plainLoop.names, scope: plainLoop.scope };
+      plainLoop.names = new Set(plain.map(i => (it.params[i] as { name: string }).name));
+      plainLoop.scope = (c as unknown as { scopes: unknown[] }).scopes.length - 1;
+      try {
+        const fbody = tailStmt(it.body, c, { name: it.name, k, vars, builders: bs });
+        const guard = plain.map(i => `typeof ${vars[i]}==="number"`).join('&&');
+        // worth its size only where much of the body is arithmetic that became plain (it then comes out shorter);
+        // a loop that mostly calls other functions gains little
+        if (fbody.length <= body.length * PLAIN_COPY_RATIO)
+          fast = `if(${guard})for(;;){const ${ps.map((p, i) => `${p}=${vars[i]}`).join(',')};${fbody}}`;
+      } finally {
+        plainLoop.names = saved.names;
+        plainLoop.scope = saved.scope;
+      }
+    }
   } finally {
     hotLoop.depth--;
   }
@@ -2130,7 +2272,7 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
   const env = [...c.env];
   // a list being built: copied once (the caller may still hold it), then added to in place
   const copies = [...bs.keys()].map(i => `${vars[i]}=${vars[i]}.slice();`).join('');
-  const loop = `(${vars.join(',')})=>{${copies}for(;;){const ${ps.map((p, i) => `${p}=${vars[i]}`).join(',')};${body}}}`;
+  const loop = `(${vars.join(',')})=>{${copies}${fast}for(;;){const ${ps.map((p, i) => `${p}=${vars[i]}`).join(',')};${body}}}`;
   const as = vars.map((_, i) => `$a${i}`);
   const cur = as.map(a => `${a}=>`).join('') + `${self}$u(${as.join(',')})`;
   return {

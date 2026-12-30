@@ -990,6 +990,22 @@ go _ := Obs 1; Obs 2; Obs 3; 0
   assert.match(both, /\[\{ done = false, sum = 3 \}, \{ done = true, sum = 6 \}\]/);
 });
 
+test('a tail loop over plain numbers runs a plain copy; dual numbers (derivatives) still take the general loop', async () => {
+  const [plain, d, mixed, js] = await results([
+    'osc n x v := if n == 0 then x else osc (n - 1) (x + v * 0.5) (v - x * 0.5)\nosc 3 1 0',
+    'import calculus (*)\nosc2 n x v := if n == 0 then x else osc2 (n - 1) (x + v * 0.5) (v - x * 0.5)\nderivative (\\x -> osc2 3 x 0) 1',
+    // acc is a list: only n is plain, and the list still grows in place
+    'collect n acc := if n == 0 then acc else collect (n - 1) (append acc [n * 2])\ncollect 3 []',
+    '%js\ncountDown n acc := if n == 0 then acc else countDown (n - 1) (acc + n)'
+  ]);
+  // x: 1 -> 1 -> 0.75 -> 0.25 (v: 0 -> -0.5 -> -1 -> -1.375); linear in x, so the derivative is the value at x = 1
+  assert.match(plain, /0\.25/);
+  assert.match(d, /0\.25/);
+  assert.match(mixed, /\[6, 4, 2\]/);
+  assert.match(js, /if\(typeof \$t0==="number"&&typeof \$t1==="number"\)for\(;;\)/);
+  assert.match(js, /\$t1=\(acc\+n\)/);
+});
+
 test("a handler's state list that only grows is added to in place, fresh for each use", async () => {
   const [twice, big] = await results([
     `effect Log = Note : Str -> Unit

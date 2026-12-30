@@ -29,8 +29,18 @@ All from the repository root unless noted.
 | Smoke-test a notebook in headless Chrome | `node site/test/smoke.mjs 8771 units.ipynb` |
 | Size and speed against the baseline (after a build) / write a new baseline | `npm run bench` / `npm run bench -- --update` |
 
-Before calling a change done: `npm run build`, `npm test`, `npm run lint`, `npm run check:notebooks`,
-`npm run check:examples` and `npm run bench`.
+While working, run only what the change touches (seconds, not minutes):
+
+| Changed | Quick check |
+|---|---|
+| compiler or runtime (`packages/qurio/src`) | `npm run tsc -w qurio`, then `npm test -w qurio -- --test-name-pattern 'tail loop'` |
+| generated code speed | `npm run bench -- --only speed --case 'tail' --quick` |
+| sizes | `npm run bench -- --only size` (sizes of the browser kernel need `npm run build`) |
+| one notebook | `node notebooks/check.mjs notebooks/content/units.ipynb` |
+| the kernels (`packages/jupyter`, `packages/jupyterlite`) | `npm run build`, then `python3 -m pytest -q packages/jupyter/test -k debugger` |
+
+Before calling a change done, the full set: `npm run build`, `npm test`, `npm run lint`,
+`npm run check:notebooks`, `npm run check:examples` and `npm run bench` (`--update` only on a full run).
 
 **Size and speed only go down.** `bench/run.mjs` measures bundle sizes (exact; +1% fails), generated code
 against the same task in JavaScript (median of five fresh processes; +20%), compile time per definition and session startup against a
@@ -207,7 +217,13 @@ What made compiled qurio fast (all outside built apps too):
   session passes `ctorArity`, since effect operations are capitalised too)
 - a definition with two or more simple parameters has one uncurried body (`f$u`) and a curried
   wrapper; its calls of itself with every argument go to `f$u` (no partial application per call)
-- in fused loops and tail loops, + - * / < > <= >= on two plain numbers are done in place
+- in fused loops and tail loops, + - * / < > <= >= == go through small runtime helpers (`$ar.nadd` …, ad.js):
+  plain numbers in place, anything else on to `$ar`; the engine inlines them, and the code stays short
+  (an arrow function written out at each use was 3x slower and 23% larger)
+- a tail loop whose parameters stay plain numbers (built from literals and themselves with + - * /, and used
+  in arithmetic) gets a plain copy, entered when one check before the loop finds them numbers (codegen
+  `plainParams`): within 1.0-1.4x of hand-written JavaScript. Dual numbers take the general loop. Only made
+  when the copy is under 3000 characters and at most 75% of the general body (arithmetic dominates)
 - runtime code that reads constructor fields uses `v._0`, `v._1` (or `rt.ctorArgs(v)`)
 - a call of another definition with every argument uses its uncurried form (`f.u(a, b)`; the session
   keeps `arities`); `length`, `nth` and checks the prover left are done in place unless the user

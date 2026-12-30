@@ -7,6 +7,10 @@ before 1.0, a minor version may change the language.
 
 - JupyterLab's own debugger works with qurio (JupyterLite 0.10 and the server kernel): both kernelspecs say
   `debugger: true`, and variables show their values in its tree.
+- Faster arithmetic in loops: a tail loop over plain numbers runs as fast as hand-written JavaScript (was 10x
+  slower), fused loops 10% faster, and compiled libraries 23% smaller (small runtime helpers instead of a
+  function written out at each use).
+- `npm run bench` has `--only`, `--case` and `--quick` for focused runs while working.
 - Works with jupyterlab-mobile's debugger (tested on a phone viewport): values beside lines read
   `name = value`, and qurio's own value hints step aside where jupyterlab-mobile shows values.
 - Smaller compiled libraries (301 to 100 KB; the browser kernel 714 to 506 KB): syntax trees are kept only
