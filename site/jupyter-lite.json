@@ -8,7 +8,8 @@
     "settingsOverrides": {
       "jupyterlab-mobile:plugin": {
         "wrapCode": false,
-        "tapToInspect": false
+        "tapToInspect": false,
+        "autorun": true
       }
     }
   }
