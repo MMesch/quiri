@@ -196,11 +196,13 @@ refill old new f :=
     f4 = fill (1 / 9) 0 (0 - 1) f.f4, f5 = fill (1 / 36) 1 1 f.f5, f6 = fill (1 / 36) (0 - 1) 1 f.f6, f7 = fill (1 / 36) (0 - 1) (0 - 1) f.f7,
     f8 = fill (1 / 36) 1 (0 - 1) f.f8 }
 
+-- brush: what a finger paints, turned into the shape at the next frame (so that the air is refilled from the shape
+-- the flow had, solid, where cells changed: a cell erased back to air needs air in it)
 withShape name solid s := let len = heightOf solid in
-  { s with shape = name, solid = solid, flow = refill s.solid solid s.flow, len = len, world = worldOf (omegaOf s.re len) solid, gen = s.gen + 1, drag = 0, lift = 0, frames = 0, unstable = false }
+  { s with shape = name, solid = solid, brush = solid, flow = refill s.solid solid s.flow, len = len, world = worldOf (omegaOf s.re len) solid, gen = s.gen + 1, drag = 0, lift = 0, frames = 0, unstable = false }
 
 start := let solid = shapeNamed "Cylinder" in
-  { flow = puffed, m = moments calm, shape = "Cylinder", solid = solid, len = size, re = 100, world = worldOf (omegaOf 100 size) solid,
+  { flow = puffed, m = moments calm, shape = "Cylinder", solid = solid, brush = solid, len = size, re = 100, world = worldOf (omegaOf 100 size) solid,
     look = "Spin", smoke = true, erase = false, dots = [], drag = 0, lift = 0, frames = 0, gen = 0,
     perFrame = cpuSteps, processor = "", unstable = false, painted = false }
 
@@ -231,13 +233,13 @@ stepped s f :=
 update msg s := match msg with
   | Frame t ->
       -- a shape painted since the last frame: its world, now (once a frame at most)
-      let ready = if s.painted then { (withShape "Draw your own" s.solid s) with painted = false } else s in
+      let ready = if s.painted then { (withShape "Draw your own" s.brush s) with painted = false } else s in
       { state = ready, cmd = gpu.repeat ready.perFrame (step ready.world) ready.flow (\f -> Stepped ready.gen (asLists f)) }
   | Stepped g f -> { state = if g == s.gen then stepped s (asVecs f) else s, cmd = ui.nextFrame Frame }
   | Processor p -> ui.only { s with processor = p, perFrame = if head (split ":" p) == Some "GPU" then gpuSteps else cpuSteps }
   | Shape name -> ui.only { (withShape name (shapeNamed name) s) with dots = [] }
   | Picture dark -> ui.only (withShape "Your picture" (fromPicture dark) s)
-  | Touch p -> ui.only { s with solid = paint s.solid p.x p.y (if s.erase then 0 else 1), painted = true, shape = "Draw your own" }
+  | Touch p -> ui.only { s with brush = paint s.brush p.x p.y (if s.erase then 0 else 1), painted = true, shape = "Draw your own" }
   | Reynolds re -> ui.only (withShape s.shape s.solid { s with re = re })
   | Show look -> ui.only { s with look = look }
   | Smoke on -> ui.only { s with smoke = on, dots = [] }
