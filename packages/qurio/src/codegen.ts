@@ -8,17 +8,26 @@ import { freeVars, occurrences, origin, original, patNames, substitute } from '.
 import { exprTypes } from './check.js';
 import { prune } from './types.js';
 
-const RESERVED = new Set(('break case catch class const continue debugger default delete do else enum export extends false finally for ' +
-  'function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static ' +
-  'implements interface package private protected public await arguments eval undefined NaN Infinity').split(' '));
+const RESERVED = new Set(
+  (
+    'break case catch class const continue debugger default delete do else enum export extends false finally for ' +
+    'function if import in instanceof new null return super switch this throw true try typeof var void while with yield let static ' +
+    'implements interface package private protected public await arguments eval undefined NaN Infinity'
+  ).split(' ')
+);
 
-export const jsName = (n: string) => { const s = n.replace(/'/g, '$q').replace(/\./g, '$$').replace(/@/g, '$at$'); return RESERVED.has(s) ? s + '$' : s; }; // stats.mean -> stats$mean
-const key = (l: string) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(l) ? l : JSON.stringify(l);
-const prop = (o: string, l: string) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(l) ? `${o}.${l}` : `${o}[${JSON.stringify(l)}]`;
+export const jsName = (n: string) => {
+  const s = n.replace(/'/g, '$q').replace(/\./g, '$$').replace(/@/g, '$at$');
+  return RESERVED.has(s) ? s + '$' : s;
+}; // stats.mean -> stats$mean
+const key = (l: string) => (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(l) ? l : JSON.stringify(l));
+const prop = (o: string, l: string) =>
+  /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(l) ? `${o}.${l}` : `${o}[${JSON.stringify(l)}]`;
 
 export interface GenEnv {
   gpu?: Spec;
-  effOf?: (op: string) => string | undefined; valueOp?: (name: string) => string | undefined;
+  effOf?: (op: string) => string | undefined;
+  valueOp?: (name: string) => string | undefined;
   /** %why: record the first value of each of these expressions, by its number, through $tr (why.ts) */
   trace?: Map<Expr, number>;
   /** a whole program that no derivative or sampler reaches (a built app): numbers are plain JS numbers there */
@@ -38,13 +47,40 @@ export interface Spec {
 }
 
 /** builtins with no effects whose vector results fusion takes as they are */
-const PURE_VEC = new Set(['mulSparse', 'linalg.mulSparse', 'mulVec', 'linalg.mulVec', 'matchSize', 'linalg.matchSize', 'vec']);
+const PURE_VEC = new Set([
+  'mulSparse',
+  'linalg.mulSparse',
+  'mulVec',
+  'linalg.mulVec',
+  'matchSize',
+  'linalg.matchSize',
+  'vec'
+]);
 
 /** core math on one number: Math's own function, when the argument is a plain number */
-const MATH1: Record<string, string> = { sqrt: 'sqrt', abs: 'abs', floor: 'floor', ceil: 'ceil', round: 'round', log: 'log', exp: 'exp',
-  sin: 'sin', cos: 'cos', tan: 'tan', atan: 'atan', asin: 'asin', acos: 'acos', sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', log10: 'log10' };
-const VZIP = new Set(['vzip', 'linalg.vzip']), VMAP = new Set(['vmap', 'linalg.vmap']);
-const VZIP3 = new Set(['vzip3', 'linalg.vzip3']), VZIP4 = new Set(['vzip4', 'linalg.vzip4']);
+const MATH1: Record<string, string> = {
+  sqrt: 'sqrt',
+  abs: 'abs',
+  floor: 'floor',
+  ceil: 'ceil',
+  round: 'round',
+  log: 'log',
+  exp: 'exp',
+  sin: 'sin',
+  cos: 'cos',
+  tan: 'tan',
+  atan: 'atan',
+  asin: 'asin',
+  acos: 'acos',
+  sinh: 'sinh',
+  cosh: 'cosh',
+  tanh: 'tanh',
+  log10: 'log10'
+};
+const VZIP = new Set(['vzip', 'linalg.vzip']),
+  VMAP = new Set(['vmap', 'linalg.vmap']);
+const VZIP3 = new Set(['vzip3', 'linalg.vzip3']),
+  VZIP4 = new Set(['vzip4', 'linalg.vzip4']);
 
 class Ctx {
   effOf: (op: string) => string | undefined;
@@ -61,8 +97,21 @@ class Ctx {
     if (k || !this.spec) return k;
     if (e.k === 'num') return e.imag ? undefined : 'num';
     if (e.k === 'var' && e.name.startsWith('$')) return this.madeKinds.get(e.name);
-    if (e.k === 'bin' && AD_OPS[e.op] && !['<', '<=', '>', '>='].includes(e.op) && this.kind(e.l) === 'num' && this.kind(e.r) === 'num') return 'num';
-    if (e.k === 'app' && e.fn.k === 'var' && (e.fn.name === 'length' || e.fn.name === 'lists.length') && !this.local(e.fn.name)) return 'num';
+    if (
+      e.k === 'bin' &&
+      AD_OPS[e.op] &&
+      !['<', '<=', '>', '>='].includes(e.op) &&
+      this.kind(e.l) === 'num' &&
+      this.kind(e.r) === 'num'
+    )
+      return 'num';
+    if (
+      e.k === 'app' &&
+      e.fn.k === 'var' &&
+      (e.fn.name === 'length' || e.fn.name === 'lists.length') &&
+      !this.local(e.fn.name)
+    )
+      return 'num';
     return undefined;
   }
   /** how deep definitions are being put where they are called (fuse): a limit, for ones that call themselves */
@@ -74,43 +123,76 @@ class Ctx {
   leaves = new WeakSet<Expr>();
   /** the definition being compiled, when it has an uncurried form: its own recursive calls use that */
   self?: { name: string; arity: number };
-  constructor(g: GenEnv = {}) { this.effOf = g.effOf ?? (() => undefined); this.valueOp = g.valueOp ?? (() => undefined); this.trace = g.trace; this.spec = g.spec; this.gpu = g.gpu; }
+  constructor(g: GenEnv = {}) {
+    this.effOf = g.effOf ?? (() => undefined);
+    this.valueOp = g.valueOp ?? (() => undefined);
+    this.trace = g.trace;
+    this.spec = g.spec;
+    this.gpu = g.gpu;
+  }
   scopes: Set<string>[] = [new Set()];
   env = new Set<string>();
   n = 0;
   /** the handler clauses being generated, innermost last: how their resume compiles */
   clauses: { mode: 1 | 2; k: string; ps: string }[] = [];
-  local(name: string): boolean { return this.scopes.some(s => s.has(name)); }
-  push(names: string[] = []): void { this.scopes.push(new Set(names)); }
-  pop(): void { this.scopes.pop(); }
-  bind(name: string): string { this.scopes[this.scopes.length - 1].add(name); return jsName(name); }
-  tmp(): string { return `$${this.n++}`; }
+  local(name: string): boolean {
+    return this.scopes.some(s => s.has(name));
+  }
+  push(names: string[] = []): void {
+    this.scopes.push(new Set(names));
+  }
+  pop(): void {
+    this.scopes.pop();
+  }
+  bind(name: string): string {
+    this.scopes[this.scopes.length - 1].add(name);
+    return jsName(name);
+  }
+  tmp(): string {
+    return `$${this.n++}`;
+  }
 }
 
 /** Conditions and bindings that match pattern p against the JS expression s. */
 function pat(p: Pat, s: string, c: Ctx, conds: string[], binds: string[]): void {
   switch (p.k) {
-    case 'pwild': return;
-    case 'pvar': binds.push(`${c.bind(p.name)}=${s}`); return;
-    case 'plit': conds.push(`${s}===${JSON.stringify(p.v)}`); return;
-    case 'pcon': conds.push(`${s}.$===${JSON.stringify(p.name)}`); p.args.forEach((a, i) => pat(a, `${s}._[${i}]`, c, conds, binds)); return;
+    case 'pwild':
+      return;
+    case 'pvar':
+      binds.push(`${c.bind(p.name)}=${s}`);
+      return;
+    case 'plit':
+      conds.push(`${s}===${JSON.stringify(p.v)}`);
+      return;
+    case 'pcon':
+      conds.push(`${s}.$===${JSON.stringify(p.name)}`);
+      p.args.forEach((a, i) => pat(a, `${s}._[${i}]`, c, conds, binds));
+      return;
     case 'plist':
       conds.push(`${s}.length${p.rest ? '>=' : '==='}${p.items.length}`);
       p.items.forEach((a, i) => pat(a, `${s}[${i}]`, c, conds, binds));
       if (p.rest) binds.push(`${c.bind(p.rest)}=${s}.slice(${p.items.length})`);
       return;
-    case 'prec': for (const [l, fp] of p.fields) pat(fp, prop(s, l), c, conds, binds);
+    case 'prec':
+      for (const [l, fp] of p.fields) pat(fp, prop(s, l), c, conds, binds);
   }
 }
 
 /** A one-parameter arrow function for pattern p and a body (generated inside its scope). */
 function arrow(p: Pat, c: Ctx, body: () => string): string {
   c.push();
-  let head: string, pre = '';
+  let head: string,
+    pre = '';
   if (p.k === 'pvar') head = c.bind(p.name);
   else if (p.k === 'pwild') head = '_';
   else if (p.k === 'prec' && p.fields.every(([, fp]) => fp.k === 'pvar' || fp.k === 'pwild')) {
-    head = `({${p.fields.filter(([, fp]) => fp.k === 'pvar').map(([l, fp]) => { const n = c.bind((fp as any).name); return n === l ? n : `${key(l)}:${n}`; }).join(',')}})`;
+    head = `({${p.fields
+      .filter(([, fp]) => fp.k === 'pvar')
+      .map(([l, fp]) => {
+        const n = c.bind((fp as any).name);
+        return n === l ? n : `${key(l)}:${n}`;
+      })
+      .join(',')}})`;
   } else {
     head = c.tmp();
     const binds: string[] = [];
@@ -128,33 +210,51 @@ function gen(e: Expr, c: Ctx): string {
 }
 function genNode(e: Expr, c: Ctx): string {
   switch (e.k) {
-    case 'num': return e.imag ? `$rt.ar.cx(0,${e.v})` : e.v < 0 ? `(${e.v})` : String(e.v);
-    case 'str': return JSON.stringify(e.v);
-    case 'bool': return String(e.v);
-    case 'unit': return 'void 0';
-    case 'var': case 'con': {
+    case 'num':
+      return e.imag ? `$rt.ar.cx(0,${e.v})` : e.v < 0 ? `(${e.v})` : String(e.v);
+    case 'str':
+      return JSON.stringify(e.v);
+    case 'bool':
+      return String(e.v);
+    case 'unit':
+      return 'void 0';
+    case 'var':
+    case 'con': {
       const E = e.k === 'var' && !c.local(e.name) ? c.valueOp(e.name) : undefined;
       if (E) return `$rt.p(${JSON.stringify(E)},${JSON.stringify(e.name)})`; // ask the nearest handler
       // a class method whose instance the checker found from the types (check.ts): that instance's own definition
       const inst = e.k === 'var' && !c.local(e.name) ? (e as { inst?: string }).inst : undefined;
-      if (inst) { c.env.add(`${e.name}@${inst}`); return jsName(`${e.name}@${inst}`); }
+      if (inst) {
+        c.env.add(`${e.name}@${inst}`);
+        return jsName(`${e.name}@${inst}`);
+      }
       if (!c.local(e.name)) c.env.add(e.name);
       return jsName(e.name);
     }
     case 'lam': {
-      const go = (i: number): string => i === e.params.length ? gen(e.body, c) : arrow(e.params[i], c, () => go(i + 1));
+      const go = (i: number): string =>
+        i === e.params.length ? gen(e.body, c) : arrow(e.params[i], c, () => go(i + 1));
       // an accessor (.mass) keeps its field name, which charts use as an axis title
       if (e.acc) return `$rt.named(${go(0)},${JSON.stringify(e.acc)})`;
       const curried = go(0);
       // a function of two simple parameters also carries an uncurried form (u2), which map-like builtins call
       // directly: no closure made for each element (vzip, zipWith, foldl, scanl)
-      const m = e.params.length >= 2 && e.params.slice(0, 2).every(p => p.k === 'pvar' || p.k === 'pwild') ? /^([\w$]+)=>([\w$]+)=>/.exec(curried) : null;
-      if (m) return `$rt.fn2(${curried},(${m[1]},${m[2] === m[1] ? m[2] + '$2' : m[2]})=>${curried.slice(m[0].length)})`;
+      const m =
+        e.params.length >= 2 && e.params.slice(0, 2).every(p => p.k === 'pvar' || p.k === 'pwild')
+          ? /^([\w$]+)=>([\w$]+)=>/.exec(curried)
+          : null;
+      if (m)
+        return `$rt.fn2(${curried},(${m[1]},${m[2] === m[1] ? m[2] + '$2' : m[2]})=>${curried.slice(m[0].length)})`;
       return `(${curried})`;
     }
     case 'app': {
-      if (c.spec) { const s = specApp(e, c); if (s !== undefined) return s; }
-      else if (c.gpu) { const s = gpuCall(e, c); if (s !== undefined) return s; }
+      if (c.spec) {
+        const s = specApp(e, c);
+        if (s !== undefined) return s;
+      } else if (c.gpu) {
+        const s = gpuCall(e, c);
+        if (s !== undefined) return s;
+      }
       const f = gen(e.fn, c);
       const a = gen(e.arg, c);
       return `${f}(${e.arg.k === 'lam' && !e.arg.acc && !a.startsWith('$rt.fn2(') ? a.slice(1, -1) : a})`;
@@ -162,25 +262,46 @@ function genNode(e: Expr, c: Ctx): string {
     case 'let': {
       if (c.spec && e.pat.k === 'pvar') {
         // a name for a name, a number or a field (the checks verify.ts adds make many): no binding at all
-        const v = e.value, atom = v.k === 'var' || (v.k === 'num' && !v.imag) || v.k === 'str' || v.k === 'bool' || (v.k === 'field' && v.obj.k === 'var');
-        if (atom) { const b = substitute(e.body, e.pat.name, v); if (b) { const k = c.kind(v); if (k && e.pat.name.startsWith('$')) c.madeKinds.set(e.pat.name, k); return gen(b, c); } }
+        const v = e.value,
+          atom =
+            v.k === 'var' ||
+            (v.k === 'num' && !v.imag) ||
+            v.k === 'str' ||
+            v.k === 'bool' ||
+            (v.k === 'field' && v.obj.k === 'var');
+        if (atom) {
+          const b = substitute(e.body, e.pat.name, v);
+          if (b) {
+            const k = c.kind(v);
+            if (k && e.pat.name.startsWith('$')) c.madeKinds.set(e.pat.name, k);
+            return gen(b, c);
+          }
+        }
       }
       if (c.spec && e.pat.k === 'pvar' && c.kind(e.value) === 'vec' && pure(e.value, c)) {
         // a vector computed once and used once, not inside a lambda or a branch: put where it is used, so it fuses
         const o = occurrences(e.body, e.pat.name);
-        if (o && o.n === 1 && !o.inLambda) { const b = substitute(e.body, e.pat.name, e.value); if (b) return gen(b, c); }
+        if (o && o.n === 1 && !o.inLambda) {
+          const b = substitute(e.body, e.pat.name, e.value);
+          if (b) return gen(b, c);
+        }
       }
       const v = gen(e.value, c);
-      if (c.spec && e.pat.k === 'pvar' && e.pat.name.startsWith('$')) { const k = c.kind(e.value); if (k) c.madeKinds.set(e.pat.name, k); }
+      if (c.spec && e.pat.k === 'pvar' && e.pat.name.startsWith('$')) {
+        const k = c.kind(e.value);
+        if (k) c.madeKinds.set(e.pat.name, k);
+      }
       if (e.pat.k === 'pwild') return `(${v},${gen(e.body, c)})`;
       return `(${arrow(e.pat, c, () => gen(e.body, c))})(${v})`;
     }
-    case 'if': return `(${gen(e.c, c)}?${gen(e.t, c)}:${gen(e.e, c)})`;
+    case 'if':
+      return `(${gen(e.c, c)}?${gen(e.t, c)}:${gen(e.e, c)})`;
     case 'match': {
       const s = c.tmp();
       const arms = e.arms.map(a => {
         c.push();
-        const conds: string[] = [], binds: string[] = [];
+        const conds: string[] = [],
+          binds: string[] = [];
         pat(a.pat, s, c, conds, binds);
         const pre = binds.length ? `const ${binds.join(',')};` : '';
         const ret = a.guard ? `if(${gen(a.guard, c)})return ${gen(a.body, c)}` : `return ${gen(a.body, c)}`;
@@ -190,24 +311,35 @@ function genNode(e: Expr, c: Ctx): string {
       });
       return `(${s}=>{${arms.join(';')};return $rt.nm(${e.at.line})})(${gen(e.scrut, c)})`;
     }
-    case 'rec': return `{${e.fields.map(([l, v]) => `${key(l)}:${gen(v, c)}`).join(',')}}`;
-    case 'with': return `{...${gen(e.base, c)},${e.fields.map(f => `${key(f.label)}:${gen(f.value, c)}`).join(',')}}`;
-    case 'without': return `(({${e.labels.map((l, i) => `${key(l)}:$w${i}`).join(',')},...$r})=>$r)(${gen(e.base, c)})`;
-    case 'field': return (e as { col?: boolean }).col ? `${gen(e.obj, c)}.map(r=>${prop('r', e.label)})` : prop(gen(e.obj, c), e.label); // a column of a table
-    case 'list': return `[${[...e.items.map(i => gen(i, c)), ...(e.rest ? [`...${gen(e.rest, c)}`] : [])].join(',')}]`;
+    case 'rec':
+      return `{${e.fields.map(([l, v]) => `${key(l)}:${gen(v, c)}`).join(',')}}`;
+    case 'with':
+      return `{...${gen(e.base, c)},${e.fields.map(f => `${key(f.label)}:${gen(f.value, c)}`).join(',')}}`;
+    case 'without':
+      return `(({${e.labels.map((l, i) => `${key(l)}:$w${i}`).join(',')},...$r})=>$r)(${gen(e.base, c)})`;
+    case 'field':
+      return (e as { col?: boolean }).col
+        ? `${gen(e.obj, c)}.map(r=>${prop('r', e.label)})`
+        : prop(gen(e.obj, c), e.label); // a column of a table
+    case 'list':
+      return `[${[...e.items.map(i => gen(i, c)), ...(e.rest ? [`...${gen(e.rest, c)}`] : [])].join(',')}]`;
     case 'bin': {
       const sp = c.spec;
       if (sp) {
         if (c.kind(e) === 'vec' && ['+', '-', '*', '/'].includes(e.op) && !c.leaves.has(e)) return fuse(e, c);
-        const kl = c.kind(e.l), kr = c.kind(e.r);
-        if (kl === 'num' && kr === 'num' && (AD_OPS[e.op] || e.op === '%')) return `(${gen(e.l, c)}${e.op === '^' ? '**' : e.op}${gen(e.r, c)})`;
+        const kl = c.kind(e.l),
+          kr = c.kind(e.r);
+        if (kl === 'num' && kr === 'num' && (AD_OPS[e.op] || e.op === '%'))
+          return `(${gen(e.l, c)}${e.op === '^' ? '**' : e.op}${gen(e.r, c)})`;
         // a number compared with a number written in the code: === (equality differs from it only for NaN, which no literal is)
         // (a number literal makes the other side a number too: in a whole program, a plain one)
         const lit = (x: Expr) => x.k === 'num' && !x.imag;
         if ((e.op === '==' || e.op === '!=') && (lit(e.l) || lit(e.r))) return `(${gen(e.l, c)}${e.op}=${gen(e.r, c)})`;
-        if (kl === 'prim' && kr === 'prim' && (e.op === '==' || e.op === '!=')) return `(${gen(e.l, c)}${e.op}=${gen(e.r, c)})`;
+        if (kl === 'prim' && kr === 'prim' && (e.op === '==' || e.op === '!='))
+          return `(${gen(e.l, c)}${e.op}=${gen(e.r, c)})`;
       }
-      const l = gen(e.l, c), r = gen(e.r, c);
+      const l = gen(e.l, c),
+        r = gen(e.r, c);
       if (e.op === '==') return `$rt.eq(${l},${r})`;
       if (e.op === '!=') return `!$rt.eq(${l},${r})`;
       if (e.op === 'implies') return `(!${l}||${r})`;
@@ -216,18 +348,21 @@ function genNode(e: Expr, c: Ctx): string {
       return `(${l}${e.op === '++' ? '+' : e.op}${r})`;
     }
     case 'neg': {
-      const k = c.spec ? c.kind(e) ?? (c.kind(e.e) === 'num' ? 'num' : undefined) : undefined;
+      const k = c.spec ? (c.kind(e) ?? (c.kind(e.e) === 'num' ? 'num' : undefined)) : undefined;
       if (k === 'num') return `(-${gen(e.e, c)})`;
       if (k === 'vec' && !c.leaves.has(e)) return fuse(e, c);
       return `$ar.neg(${gen(e.e, c)})`;
     }
-    case 'ann': return gen(e.e, c);
-    case 'trace': return e.mode === 'value' ? `$rt.spy(${JSON.stringify(e.span.join(':'))},${gen(e.e, c)})` : gen(e.e, c); // ?? shows the value as it passes
+    case 'ann':
+      return gen(e.e, c);
+    case 'trace':
+      return e.mode === 'value' ? `$rt.spy(${JSON.stringify(e.span.join(':'))},${gen(e.e, c)})` : gen(e.e, c); // ?? shows the value as it passes
     case 'resume': {
       const cl = c.clauses[c.clauses.length - 1];
       const v = gen(e.e, c);
       const ups = (e.updates ?? []).map(u => [u.name, gen(u.value, c)] as const);
-      if (cl.mode === 2) return `${cl.k}(${v}${ups.length ? `,{${ups.map(([n, x]) => `${key(n)}:${x}`).join(',')}}` : ''})`;
+      if (cl.mode === 2)
+        return `${cl.k}(${v}${ups.length ? `,{${ups.map(([n, x]) => `${key(n)}:${x}`).join(',')}}` : ''})`;
       if (!ups.length) return v; // the clause's last step: its value is the answer
       const t = c.tmp(); // new state, computed from the old, then stored
       return `((${t},${ups.map((_, i) => `${t}_${i}`).join(',')})=>(${ups.map(([n], i) => `${prop(cl.ps, n)}=${t}_${i}`).join(',')},${t}))(${v},${ups.map(([, x]) => x).join(',')})`;
@@ -240,13 +375,23 @@ function genNode(e: Expr, c: Ctx): string {
       const unpack = names.length ? `const {${names.map(n => `${key(n)}:${jsName(n)}`).join(',')}}=${ps};` : '';
       const clause = (pt: Pat, body: Expr, mode: 0 | 1 | 2) => {
         const k = c.tmp();
-        c.push(names); c.clauses.push({ mode: mode === 2 ? 2 : 1, k, ps });
+        c.push(names);
+        c.clauses.push({ mode: mode === 2 ? 2 : 1, k, ps });
         const fn = arrow(pt, c, () => gen(body, c));
-        c.clauses.pop(); c.pop();
+        c.clauses.pop();
+        c.pop();
         const x = c.tmp();
         return `(${x},${k},${ps})=>{${unpack}return (${fn})(${x})}`;
       };
-      const ret = e.ret ? (() => { c.push(names); const fn = arrow(e.ret!.pat, c, () => gen(e.ret!.body, c)); c.pop(); const x = c.tmp(); return `(${x},${ps})=>{${unpack}return (${fn})(${x})}`; })() : '0';
+      const ret = e.ret
+        ? (() => {
+            c.push(names);
+            const fn = arrow(e.ret!.pat, c, () => gen(e.ret!.body, c));
+            c.pop();
+            const x = c.tmp();
+            return `(${x},${ps})=>{${unpack}return (${fn})(${x})}`;
+          })()
+        : '0';
       const ops = e.ops.map(o => {
         const mode = o.general ? 2 : mentions(o.body) && endsInResume(o.body) ? 1 : mentions(o.body) ? 2 : 0;
         return `${key(o.op)}:[${mode},${clause(o.pat, o.body, mode)}]`;
@@ -264,16 +409,23 @@ function genNode(e: Expr, c: Ctx): string {
   }
 }
 
-const wrap = (s: string) => s.startsWith('{') ? `(${s})` : s;
-function mentions(e: Expr): boolean { return JSON.stringify(e).includes('"k":"resume"'); }
+const wrap = (s: string) => (s.startsWith('{') ? `(${s})` : s);
+function mentions(e: Expr): boolean {
+  return JSON.stringify(e).includes('"k":"resume"');
+}
 /** Does every branch of a clause end in resume? (Then it just answers; otherwise some branch stops the computation.) */
 function endsInResume(e: Expr): boolean {
   switch (e.k) {
-    case 'resume': return true;
-    case 'if': return endsInResume(e.t) && endsInResume(e.e);
-    case 'match': return e.arms.every(a => endsInResume(a.body));
-    case 'let': return endsInResume(e.body);
-    default: return false;
+    case 'resume':
+      return true;
+    case 'if':
+      return endsInResume(e.t) && endsInResume(e.e);
+    case 'match':
+      return e.arms.every(a => endsInResume(a.body));
+    case 'let':
+      return endsInResume(e.body);
+    default:
+      return false;
   }
 }
 
@@ -282,10 +434,14 @@ function endsInResume(e: Expr): boolean {
 /** f a b c as its head and arguments */
 function spine(e: Expr): { head: Expr; args: Expr[] } {
   const args: Expr[] = [];
-  while (e.k === 'app') { args.unshift(e.arg); e = e.fn; }
+  while (e.k === 'app') {
+    args.unshift(e.arg);
+    e = e.fn;
+  }
   return { head: e, args };
 }
-const global = (e: Expr, c: Ctx): string | undefined => e.k === 'var' && !c.local(e.name) && !(e as { inst?: string }).inst && !c.valueOp(e.name) ? e.name : undefined;
+const global = (e: Expr, c: Ctx): string | undefined =>
+  e.k === 'var' && !c.local(e.name) && !(e as { inst?: string }).inst && !c.valueOp(e.name) ? e.name : undefined;
 
 /** An application in a built app: a vector map fused into one loop, Math on a number, or a call of a
  *  definition with all its arguments at once (its uncurried form). undefined: the general way. */
@@ -302,7 +458,8 @@ function specApp(e: Extract<Expr, { k: 'app' }>, c: Ctx): string | undefined {
   if (g && (g === 'append' || g === 'lists.append') && args.length === 2 && c.linear) {
     const a0 = args[0];
     if (a0.k === 'field' && a0.obj.k === 'var' && a0.obj.name === c.linear.name && c.linear.fields.has(a0.label)) {
-      const arr = prop(jsName(a0.obj.name), a0.label), x = args[1];
+      const arr = prop(jsName(a0.obj.name), a0.label),
+        x = args[1];
       const items = x.k === 'list' && !x.rest ? x.items.map(i => gen(i, c)).join(',') : `...${gen(x, c)}`;
       return `(${arr}.push(${items}),${arr})`;
     }
@@ -317,15 +474,30 @@ function specApp(e: Extract<Expr, { k: 'app' }>, c: Ctx): string | undefined {
   if (g === 'require' && args.length === 2) return `(${gen(args[0], c)}||$rt.fail(${gen(args[1], c)}),void 0)`;
   if (g && args.length === 1 && MATH1[g] && c.kind(args[0]) === 'num') return `Math.${MATH1[g]}(${gen(args[0], c)})`;
   if (g && c.kind(e) === 'vec' && !c.leaves.has(e) && fusable(e, c)) return fuse(e, c);
-  if (g) { const l = loop(e, c); if (l !== undefined) return l; }
+  if (g) {
+    const l = loop(e, c);
+    if (l !== undefined) return l;
+  }
   const self = head.k === 'var' && c.self?.name === head.name && c.local(head.name) ? c.self : undefined;
   const k = self?.arity ?? (g ? sp.arity(g) : undefined);
   if (k === undefined || args.length < k) return undefined;
   let f: string;
   if (self) f = `${jsName(self.name)}$u`;
-  else { c.env.add(g!); f = `${jsName(g!)}.u`; }
-  const now = args.slice(0, k).map(a => gen(a, c)).join(',');
-  return `${f}(${now})` + args.slice(k).map(a => `(${gen(a, c)})`).join('');
+  else {
+    c.env.add(g!);
+    f = `${jsName(g!)}.u`;
+  }
+  const now = args
+    .slice(0, k)
+    .map(a => gen(a, c))
+    .join(',');
+  return (
+    `${f}(${now})` +
+    args
+      .slice(k)
+      .map(a => `(${gen(a, c)})`)
+      .join('')
+  );
 }
 
 /** vzip f u v and vmap f v with f a lambda of simple parameters: one element at a time, inside a fused loop */
@@ -336,29 +508,45 @@ function mapForm(e: Expr, c: Ctx): { lam: Extract<Expr, { k: 'lam' }>; vs: Expr[
   const n = VZIP.has(g) ? 2 : VMAP.has(g) ? 1 : VZIP3.has(g) ? 3 : VZIP4.has(g) ? 4 : 0;
   if (!n || args.length !== n + 1) return undefined;
   const lam = args[0];
-  if (lam.k !== 'lam' || lam.acc || lam.params.length !== n || !lam.params.every(p => p.k === 'pvar' || p.k === 'pwild')) return undefined;
+  if (
+    lam.k !== 'lam' ||
+    lam.acc ||
+    lam.params.length !== n ||
+    !lam.params.every(p => p.k === 'pvar' || p.k === 'pwild')
+  )
+    return undefined;
   return { lam, vs: args.slice(1) };
 }
 function fusable(e: Expr, c: Ctx): boolean {
   if (mapForm(e, c)) return true;
   const { head, args } = spine(e);
-  const g = global(head, c), d = g ? c.spec!.inline(g) : undefined;
+  const g = global(head, c),
+    d = g ? c.spec!.inline(g) : undefined;
   return !!d && d.params.length === args.length && c.kind(d.body) === 'vec';
 }
 
 /** Vector arithmetic in one loop, with no vector in between: 2 * u - v + w, vzip (\a b -> a * b) s (u + v), …
  *  The operands that are not part of it (other vectors, numbers) are computed once, first, in order. */
 function fuse(top: Expr, c: Ctx): string {
-  const pre: string[] = [], each: string[] = [];
+  const pre: string[] = [],
+    each: string[] = [];
   /** the condition under which the code being generated runs (inside an if's branch), or '' */
   let guard = '';
   /** the lengths of the vectors found so far, in the branch being generated */
   let lens: string[] = [];
   const once = (name: string, js: string) => pre.push(guard ? `${name}=${guard}?(${js}):void 0` : `${name}=${js}`);
   const inside = <T>(g: string, f: () => T): { r: T; len?: string } => {
-    const g0 = guard, l0 = lens;
-    guard = g0 ? `(${g0}&&${g})` : g; lens = [];
-    try { const r = f(); return { r, len: lens[0] }; } finally { guard = g0; lens = l0; }
+    const g0 = guard,
+      l0 = lens;
+    guard = g0 ? `(${g0}&&${g})` : g;
+    lens = [];
+    try {
+      const r = f();
+      return { r, len: lens[0] };
+    } finally {
+      guard = g0;
+      lens = l0;
+    }
   };
   /** names that change from element to element (positions, and the names bound inside the code at hand) */
   const varying = new Set<string>();
@@ -374,7 +562,15 @@ function fuse(top: Expr, c: Ctx): string {
     };
     collect(x);
     const invariant = (e: Expr): boolean => {
-      if (e.k === 'var' || e.k === 'num' || e.k === 'str' || e.k === 'bool' || e.k === 'lam' || (e.k === 'field' && e.obj.k === 'var')) return false; // nothing to gain
+      if (
+        e.k === 'var' ||
+        e.k === 'num' ||
+        e.k === 'str' ||
+        e.k === 'bool' ||
+        e.k === 'lam' ||
+        (e.k === 'field' && e.obj.k === 'var')
+      )
+        return false; // nothing to gain
       if (!['bin', 'app', 'neg', 'if', 'field'].includes(e.k) || !pure(e, c)) return false;
       if (e.k === 'app' && spine(e).args.length < (c.spec!.arity(global(spine(e).head, c) ?? '') ?? 1)) return false; // a partial application
       const fv = freeVars(e);
@@ -403,14 +599,21 @@ function fuse(top: Expr, c: Ctx): string {
     const ts = [...hoisted.values()];
     hoisted.clear();
     c.push(ts);
-    try { return scalarIn(x); } finally { c.pop(); }
+    try {
+      return scalarIn(x);
+    } finally {
+      c.pop();
+    }
   };
   const scalarIn = (x: Expr): string => {
     const p = parsePipe(x, c);
     if (p) {
       const r = c.tmp();
       const code = emitPipe(p, c, r);
-      if (code !== undefined) { each.push(`let ${r};` + (guard ? `if(${guard}){${code}}` : code)); return r; }
+      if (code !== undefined) {
+        each.push(`let ${r};` + (guard ? `if(${guard}){${code}}` : code));
+        return r;
+      }
     }
     return `(${gen(x, c)})`;
   };
@@ -428,14 +631,22 @@ function fuse(top: Expr, c: Ctx): string {
         const kv = c.kind(x.value);
         if (kv) c.madeKinds.set(t, kv);
         const b = substitute(x.body, x.pat.name, { k: 'var', name: t, at: x.at } as Expr);
-        if (b) { c.push([t]); try { return el(b); } finally { c.pop(); } }
+        if (b) {
+          c.push([t]);
+          try {
+            return el(b);
+          } finally {
+            c.pop();
+          }
+        }
       }
       // if c then u else v: c once, first; each branch's vectors only when it is taken
       if (x.k === 'if' && pure(x.c, c)) {
         const t = c.tmp();
         once(t, gen(x.c, c));
-        const a = inside(t, () => el(x.t)), b = inside(`!${t}`, () => el(x.e));
-        const len = a.len && b.len ? `(${t}?${a.len}:${b.len})` : a.len ?? b.len;
+        const a = inside(t, () => el(x.t)),
+          b = inside(`!${t}`, () => el(x.e));
+        const len = a.len && b.len ? `(${t}?${a.len}:${b.len})` : (a.len ?? b.len);
         if (len) lens.push(len);
         return `(${t}?${a.r}:${b.r})`;
       }
@@ -443,17 +654,21 @@ function fuse(top: Expr, c: Ctx): string {
       if (m) {
         const f = c.tmp();
         c.push();
-        const ps = m.lam.params.map((p, i) => p.k === 'pvar' ? c.bind(p.name) : `_${i}`);
+        const ps = m.lam.params.map((p, i) => (p.k === 'pvar' ? c.bind(p.name) : `_${i}`));
         const b = gen(m.lam.body, c);
         c.pop();
         pre.push(`${f}=(${ps.join(',')})=>${wrap(b)}`);
         return `${f}(${m.vs.map(el).join(',')})`;
       }
-      const sp2 = x.k === 'app' ? spine(x) : undefined, sg = sp2 && global(sp2.head, c);
+      const sp2 = x.k === 'app' ? spine(x) : undefined,
+        sg = sp2 && global(sp2.head, c);
       // a sparse matrix times a vector: each row's sum, in the same loop
       if (sp2 && (sg === 'mulSparse' || sg === 'linalg.mulSparse') && sp2.args.length === 2) {
-        const m = c.tmp(), v = c.tmp(), r = c.tmp();
-        once(m, gen(sp2.args[0], c)); once(v, gen(sp2.args[1], c));
+        const m = c.tmp(),
+          v = c.tmp(),
+          r = c.tmp();
+        once(m, gen(sp2.args[0], c));
+        once(v, gen(sp2.args[1], c));
         once(r, `${v}.length!==${m}.n?$rt.spMul(${m},${v}):0`); // a size that does not fit: mulSparse's own message
         const row = `let ${r}s=0;for(let $k=${m}.ptr[$i],$e=${m}.ptr[$i+1];$k<$e;$k++)${r}s+=${m}.val[$k]*${v}[${m}.idx[$k]];`;
         each.push(guard ? `let ${r}s=0;if(${guard}){${row.slice(row.indexOf(';') + 1)}}` : row);
@@ -465,31 +680,61 @@ function fuse(top: Expr, c: Ctx): string {
         const u = c.tmp();
         once(u, gen(sp2.args[0], c));
         const v = inside('true', () => el(sp2.args[1]));
-        if (v.len) once(c.tmp(), `${u}.length===${v.len}||$rt.fail("matchSize: the sizes "+${u}.length+" and "+${v.len}+" differ")`);
+        if (v.len)
+          once(
+            c.tmp(),
+            `${u}.length===${v.len}||$rt.fail("matchSize: the sizes "+${u}.length+" and "+${v.len}+" differ")`
+          );
         lens.push(`${u}.length`);
         return v.r;
       }
       // vec (range a b |> map f): f of each position, in the same loop
       if (sp2 && sg === 'vec' && sp2.args.length === 1) {
-        const q = spine(sp2.args[0]), qg = global(q.head, c);
+        const q = spine(sp2.args[0]),
+          qg = global(q.head, c);
         const r = q.args.length === 2 ? spine(q.args[1]) : undefined;
-        if (oneOf(qg, L.map) && r && oneOf(global(r.head, c), L.range) && r.args.length === 2 && q.args[0].k === 'lam'
-            && q.args[0].params.length === 1 && (q.args[0].params[0].k === 'pvar' || q.args[0].params[0].k === 'pwild')) {
-          const lam = q.args[0], a = c.tmp(), b = c.tmp(), p = c.tmp();
-          once(a, gen(r.args[0], c)); once(b, gen(r.args[1], c));
+        if (
+          oneOf(qg, L.map) &&
+          r &&
+          oneOf(global(r.head, c), L.range) &&
+          r.args.length === 2 &&
+          q.args[0].k === 'lam' &&
+          q.args[0].params.length === 1 &&
+          (q.args[0].params[0].k === 'pvar' || q.args[0].params[0].k === 'pwild')
+        ) {
+          const lam = q.args[0],
+            a = c.tmp(),
+            b = c.tmp(),
+            p = c.tmp();
+          once(a, gen(r.args[0], c));
+          once(b, gen(r.args[1], c));
           lens.push(`Math.floor(Math.max(0,${b}-${a}))`);
           each.push(`let ${p}=${a}+$i;`);
           c.madeKinds.set(p, 'num');
           varying.add(p);
           const pp = lam.params[0];
-          const body = pp.k === 'pvar' ? substitute(lam.body, pp.name, { k: 'var', name: p, at: lam.at } as Expr) : lam.body;
-          if (body) { c.push([p]); try { return scalar(body); } finally { c.pop(); } }
+          const body =
+            pp.k === 'pvar' ? substitute(lam.body, pp.name, { k: 'var', name: p, at: lam.at } as Expr) : lam.body;
+          if (body) {
+            c.push([p]);
+            try {
+              return scalar(body);
+            } finally {
+              c.pop();
+            }
+          }
         }
       }
       const inl = x.k === 'app' ? inlineCall(x, c, pre, guard) : undefined;
       if (inl) {
-        c.inlining++; c.push(inl.locals);
-        try { return el(inl.body); } finally { c.pop(); c.inlining--; }
+        c.inlining++;
+        c.push(inl.locals);
+        try {
+          return el(inl.body);
+        } finally {
+          c.pop();
+          c.inlining--;
+        }
       }
       const v = c.tmp();
       c.leaves.add(x);
@@ -502,19 +747,37 @@ function fuse(top: Expr, c: Ctx): string {
     return s;
   };
   const body = el(top);
-  if (!lens.length) { const sp0 = c.spec; c.spec = undefined; const r = genNode(top, c); c.spec = sp0; return r; } // not reached: a vector expression has a vector in it
+  if (!lens.length) {
+    const sp0 = c.spec;
+    c.spec = undefined;
+    const r = genNode(top, c);
+    c.spec = sp0;
+    return r;
+  } // not reached: a vector expression has a vector in it
   return `(()=>{const ${pre.join(',')}${pre.length ? ',' : ''}$n=${lens[0]},$o=new Array($n);for(let $i=0;$i<$n;$i++){${each.join('')}$o[$i]=${body}}return $o})()`;
 }
 
 /** Code with no effects, made of arithmetic, vector forms that fuse, fields, and calls with no effects */
 function pure(e: Expr, c: Ctx): boolean {
   switch (e.k) {
-    case 'num': case 'str': case 'bool': case 'unit': case 'var': case 'lam': return true; // making a function does nothing yet
-    case 'field': return pure(e.obj, c);
-    case 'bin': return pure(e.l, c) && pure(e.r, c);
-    case 'neg': case 'ann': return pure(e.e, c);
-    case 'if': return pure(e.c, c) && pure(e.t, c) && pure(e.e, c);
-    case 'let': return pure(e.value, c) && pure(e.body, c);
+    case 'num':
+    case 'str':
+    case 'bool':
+    case 'unit':
+    case 'var':
+    case 'lam':
+      return true; // making a function does nothing yet
+    case 'field':
+      return pure(e.obj, c);
+    case 'bin':
+      return pure(e.l, c) && pure(e.r, c);
+    case 'neg':
+    case 'ann':
+      return pure(e.e, c);
+    case 'if':
+      return pure(e.c, c) && pure(e.t, c) && pure(e.e, c);
+    case 'let':
+      return pure(e.value, c) && pure(e.body, c);
     case 'app': {
       const m = mapForm(e, c);
       if (m) return m.vs.every(v => pure(v, c)) && pure(m.lam.body, c);
@@ -523,7 +786,8 @@ function pure(e: Expr, c: Ctx): boolean {
       if (!g || !args.every(a => pure(a, c))) return false;
       return PURE_VEC.has(g) || g === 'require' || (!!MATH1[g] && args.length === 1) || c.spec!.pureCall(original(e));
     }
-    default: return false;
+    default:
+      return false;
   }
 }
 
@@ -538,9 +802,11 @@ function inlineCall(x: Expr, c: Ctx, pre: string[], guard = ''): { body: Expr; l
   const fv = freeVars(d.body, new Set(d.params));
   if (!fv || [...fv].some(n => c.local(n))) return undefined; // a name of the body would mean something else here
   let body = d.body;
-  const locals: string[] = [], first: string[] = [];
+  const locals: string[] = [],
+    first: string[] = [];
   for (let i = 0; i < args.length; i++) {
-    const a = args[i], o = occurrences(body, d.params[i]);
+    const a = args[i],
+      o = occurrences(body, d.params[i]);
     if (!o) return undefined;
     let b: Expr | undefined;
     const atom = a.k === 'var' || (a.k === 'num' && !a.imag) || (a.k === 'field' && a.obj.k === 'var');
@@ -561,25 +827,26 @@ function inlineCall(x: Expr, c: Ctx, pre: string[], guard = ''): { body: Expr; l
 }
 
 const LIST = (n: string) => new Set([n, `lists.${n}`]);
-const L = { map: LIST('map'), filter: LIST('filter'), foldl: LIST('foldl'), sum: new Set(['sum', 'stats.sum']), length: LIST('length'), range: LIST('range') };
+const L = {
+  map: LIST('map'),
+  filter: LIST('filter'),
+  foldl: LIST('foldl'),
+  sum: new Set(['sum', 'stats.sum']),
+  length: LIST('length'),
+  range: LIST('range')
+};
 const oneOf = (g: string | undefined, set: Set<string>) => !!g && set.has(g);
 
 /** A lambda of simple parameters, as an uncurried arrow function defined once */
-function arrowOf(lam: Expr, n: number, c: Ctx): string | undefined {
-  if (lam.k !== 'lam' || lam.acc || lam.params.length !== n || !lam.params.every(p => p.k === 'pvar' || p.k === 'pwild')) return undefined;
-  c.push();
-  const ps = lam.params.map((p, i) => p.k === 'pvar' ? c.bind(p.name) : `_${i}`);
-  const b = gen(lam.body, c);
-  c.pop();
-  return `(${ps.join(',')})=>${wrap(b)}`;
-}
 
 /** A list pipeline: range a b |> filter p |> map f |> foldl g z, sum (map f xs), length (filter p xs), map f xs, … */
 interface Pipe {
   consumer: 'foldl' | 'sum' | 'length' | 'list';
-  fold?: Extract<Expr, { k: 'lam' }>; z?: Expr;
+  fold?: Extract<Expr, { k: 'lam' }>;
+  z?: Expr;
   stages: { kind: 'map' | 'filter'; lam: Extract<Expr, { k: 'lam' }> }[];
-  src: Expr; range?: [Expr, Expr];
+  src: Expr;
+  range?: [Expr, Expr];
 }
 const simpleLam = (e: Expr, n: number): e is Extract<Expr, { k: 'lam' }> =>
   e.k === 'lam' && !e.acc && e.params.length === n && e.params.every(p => p.k === 'pvar' || p.k === 'pwild');
@@ -592,21 +859,36 @@ function parsePipe(e: Expr, c: Ctx): Pipe | undefined {
   const asLam = (f: Expr): Extract<Expr, { k: 'lam' }> | undefined => {
     if (simpleLam(f, 2)) return f;
     // a definition of two parameters, by name: its body, as if written here
-    const fg = global(f, c), d = fg ? c.spec!.inline(fg) : undefined;
+    const fg = global(f, c),
+      d = fg ? c.spec!.inline(fg) : undefined;
     if (!d || d.params.length !== 2) return undefined;
     const fv = freeVars(d.body, new Set(d.params));
     if (!fv || [...fv].some(n => c.local(n))) return undefined;
-    return { k: 'lam', params: d.params.map(n => ({ k: 'pvar', name: n, at: f.at }) as Pat), body: d.body, at: f.at } as Extract<Expr, { k: 'lam' }>;
+    return {
+      k: 'lam',
+      params: d.params.map(n => ({ k: 'pvar', name: n, at: f.at }) as Pat),
+      body: d.body,
+      at: f.at
+    } as Extract<Expr, { k: 'lam' }>;
   };
   const fl = oneOf(g, L.foldl) && args.length === 3 ? asLam(args[0]) : undefined;
-  if (fl) { p = { consumer: 'foldl', fold: fl, z: args[1], stages: [], src: args[2] }; xs = args[2]; }
-  else if (oneOf(g, L.sum) && args.length === 1 && c.kind(e) === 'num') { p = { consumer: 'sum', stages: [], src: args[0] }; xs = args[0]; }
-  else if (oneOf(g, L.length) && args.length === 1) { p = { consumer: 'length', stages: [], src: args[0] }; xs = args[0]; }
-  else if ((oneOf(g, L.map) || oneOf(g, L.filter)) && args.length === 2) { p = { consumer: 'list', stages: [], src: e }; xs = e; }
-  else return undefined;
+  if (fl) {
+    p = { consumer: 'foldl', fold: fl, z: args[1], stages: [], src: args[2] };
+    xs = args[2];
+  } else if (oneOf(g, L.sum) && args.length === 1 && c.kind(e) === 'num') {
+    p = { consumer: 'sum', stages: [], src: args[0] };
+    xs = args[0];
+  } else if (oneOf(g, L.length) && args.length === 1) {
+    p = { consumer: 'length', stages: [], src: args[0] };
+    xs = args[0];
+  } else if ((oneOf(g, L.map) || oneOf(g, L.filter)) && args.length === 2) {
+    p = { consumer: 'list', stages: [], src: e };
+    xs = e;
+  } else return undefined;
   let src = xs;
   for (;;) {
-    const s = spine(src), h = global(s.head, c);
+    const s = spine(src),
+      h = global(s.head, c);
     if ((oneOf(h, L.map) || oneOf(h, L.filter)) && s.args.length === 2 && simpleLam(s.args[0], 1)) {
       p.stages.unshift({ kind: oneOf(h, L.map) ? 'map' : 'filter', lam: s.args[0] });
       src = s.args[1];
@@ -637,15 +919,28 @@ function bodyWith(lam: Extract<Expr, { k: 'lam' }>, names: string[], c: Ctx): st
   }
   if (!b) return undefined;
   c.push(names);
-  try { return gen(b, c); } finally { c.pop(); }
+  try {
+    return gen(b, c);
+  } finally {
+    c.pop();
+  }
 }
 const exprTypesKnown = (e: Expr) => exprTypes.has(original(e));
-const isAtom = (v: Expr) => v.k === 'var' || (v.k === 'num' && !v.imag) || v.k === 'str' || v.k === 'bool' || (v.k === 'field' && v.obj.k === 'var');
+const isAtom = (v: Expr) =>
+  v.k === 'var' ||
+  (v.k === 'num' && !v.imag) ||
+  v.k === 'str' ||
+  v.k === 'bool' ||
+  (v.k === 'field' && v.obj.k === 'var');
 /** let n = (a name, number or field) in …: the value put in for the name, everywhere in e (gen does the same) */
 function atomsIn(e: Expr): Expr {
   if (e.k === 'let' && e.pat.k === 'pvar' && isAtom(e.value)) {
     const b = substitute(e.body, e.pat.name, e.value);
-    if (b) { const r = atomsIn(b); if (!exprTypesKnown(r)) origin.set(r, original(e)); return r; } // the same value, and type, as the let
+    if (b) {
+      const r = atomsIn(b);
+      if (!exprTypesKnown(r)) origin.set(r, original(e));
+      return r;
+    } // the same value, and type, as the let
   }
   return mapKids(e, atomsIn);
 }
@@ -653,21 +948,59 @@ function atomsIn(e: Expr): Expr {
 function mapKids(x: Expr, f: (e: Expr) => Expr): Expr {
   const y: any = { ...x };
   let changed = false;
-  const m = (e: Expr) => { const r = f(e); if (r !== e) changed = true; return r; };
+  const m = (e: Expr) => {
+    const r = f(e);
+    if (r !== e) changed = true;
+    return r;
+  };
   switch (x.k) {
-    case 'app': y.fn = m(x.fn); y.arg = m(x.arg); break;
-    case 'if': y.c = m(x.c); y.t = m(x.t); y.e = m(x.e); break;
-    case 'rec': y.fields = x.fields.map(([l, v]) => [l, m(v)]); break;
-    case 'with': y.base = m(x.base); y.fields = x.fields.map(fl => ({ ...fl, value: m(fl.value) })); break;
-    case 'without': y.base = m(x.base); break;
-    case 'field': y.obj = m(x.obj); break;
-    case 'list': y.items = x.items.map(m); if (x.rest) y.rest = m(x.rest); break;
-    case 'bin': y.l = m(x.l); y.r = m(x.r); break;
-    case 'neg': case 'ann': y.e = m(x.e); break;
-    case 'lam': y.body = m(x.body); break;
-    case 'let': y.value = m(x.value); y.body = m(x.body); break;
-    case 'match': y.scrut = m(x.scrut); y.arms = x.arms.map(a => ({ ...a, guard: a.guard && m(a.guard), body: m(a.body) })); break;
-    default: return x;
+    case 'app':
+      y.fn = m(x.fn);
+      y.arg = m(x.arg);
+      break;
+    case 'if':
+      y.c = m(x.c);
+      y.t = m(x.t);
+      y.e = m(x.e);
+      break;
+    case 'rec':
+      y.fields = x.fields.map(([l, v]) => [l, m(v)]);
+      break;
+    case 'with':
+      y.base = m(x.base);
+      y.fields = x.fields.map(fl => ({ ...fl, value: m(fl.value) }));
+      break;
+    case 'without':
+      y.base = m(x.base);
+      break;
+    case 'field':
+      y.obj = m(x.obj);
+      break;
+    case 'list':
+      y.items = x.items.map(m);
+      if (x.rest) y.rest = m(x.rest);
+      break;
+    case 'bin':
+      y.l = m(x.l);
+      y.r = m(x.r);
+      break;
+    case 'neg':
+    case 'ann':
+      y.e = m(x.e);
+      break;
+    case 'lam':
+      y.body = m(x.body);
+      break;
+    case 'let':
+      y.value = m(x.value);
+      y.body = m(x.body);
+      break;
+    case 'match':
+      y.scrut = m(x.scrut);
+      y.arms = x.arms.map(a => ({ ...a, guard: a.guard && m(a.guard), body: m(a.body) }));
+      break;
+    default:
+      return x;
   }
   if (!changed) return x;
   origin.set(y, original(x));
@@ -677,32 +1010,52 @@ function mapKids(x: Expr, f: (e: Expr) => Expr): Expr {
 /** an expression's sub-expressions */
 function kids(e: Expr): Expr[] {
   switch (e.k) {
-    case 'app': return [e.fn, e.arg];
-    case 'if': return [e.c, e.t, e.e];
-    case 'rec': return e.fields.map(([, v]) => v);
-    case 'with': return [e.base, ...e.fields.map(f => f.value)];
-    case 'without': case 'field': return [e.k === 'field' ? e.obj : e.base];
-    case 'list': return [...e.items, ...(e.rest ? [e.rest] : [])];
-    case 'bin': return [e.l, e.r];
-    case 'neg': case 'ann': return [e.e];
-    case 'lam': return [e.body];
-    case 'let': return [e.value, e.body];
-    case 'match': return [e.scrut, ...e.arms.flatMap(a => a.guard ? [a.guard, a.body] : [a.body])];
-    default: return [];
+    case 'app':
+      return [e.fn, e.arg];
+    case 'if':
+      return [e.c, e.t, e.e];
+    case 'rec':
+      return e.fields.map(([, v]) => v);
+    case 'with':
+      return [e.base, ...e.fields.map(f => f.value)];
+    case 'without':
+    case 'field':
+      return [e.k === 'field' ? e.obj : e.base];
+    case 'list':
+      return [...e.items, ...(e.rest ? [e.rest] : [])];
+    case 'bin':
+      return [e.l, e.r];
+    case 'neg':
+    case 'ann':
+      return [e.e];
+    case 'lam':
+      return [e.body];
+    case 'let':
+      return [e.value, e.body];
+    case 'match':
+      return [e.scrut, ...e.arms.flatMap(a => (a.guard ? [a.guard, a.body] : [a.body]))];
+    default:
+      return [];
   }
 }
 /** a copy of e with the given nodes replaced by local names (linked to the originals, as substitute's copies are) */
 function replaceNodes(e: Expr, by: Map<Expr, string>): Expr | undefined {
-  const go = (x: Expr): Expr => { const t = by.get(x); return t ? { k: 'var', name: t, at: x.at } as Expr : mapKids(x, go); };
+  const go = (x: Expr): Expr => {
+    const t = by.get(x);
+    return t ? ({ k: 'var', name: t, at: x.at } as Expr) : mapKids(x, go);
+  };
   return go(e);
 }
-const isExpr = (v: unknown): v is Expr => !!v && typeof v === 'object' && 'k' in (v as object) && 'at' in (v as object) && typeof (v as { k: unknown }).k === 'string';
 
 function findVar(e: Expr, name: string): Expr | undefined {
   if (e.k === 'var') return e.name === name ? e : undefined;
   for (const v of Object.values(e)) {
     if (v && typeof v === 'object') {
-      for (const x of Array.isArray(v) ? v.flat() : [v]) if (x && typeof x === 'object' && 'k' in x && 'at' in x) { const r = findVar(x as Expr, name); if (r) return r; }
+      for (const x of Array.isArray(v) ? v.flat() : [v])
+        if (x && typeof x === 'object' && 'k' in x && 'at' in x) {
+          const r = findVar(x as Expr, name);
+          if (r) return r;
+        }
     }
   }
   return undefined;
@@ -711,20 +1064,28 @@ function findVar(e: Expr, name: string): Expr | undefined {
 /** A pipeline as statements that leave its value in r (declared by the caller). The stages' bodies are written
  *  into the loop: no function is made or called. undefined: a lambda whose body cannot go in. */
 function emitPipe(p: Pipe, c: Ctx, r: string): string | undefined {
-  const i = c.tmp(), n = c.tmp(), v = c.tmp();
+  const i = c.tmp(),
+    n = c.tmp(),
+    v = c.tmp();
   let head = '';
   let z = '';
-  if (p.consumer === 'foldl') { z = c.tmp(); head += `let ${z}=${gen(p.z!, c)};`; } // foldl g z xs: z before xs
+  if (p.consumer === 'foldl') {
+    z = c.tmp();
+    head += `let ${z}=${gen(p.z!, c)};`;
+  } // foldl g z xs: z before xs
   let len: string, first: string;
   if (p.range) {
-    const a = c.tmp(), b = c.tmp();
+    const a = c.tmp(),
+      b = c.tmp();
     head += `const ${a}=${gen(p.range[0], c)},${b}=${gen(p.range[1], c)};`;
-    len = `Math.floor(Math.max(0,${b}-${a}))`; first = `${a}+${i}`;
+    len = `Math.floor(Math.max(0,${b}-${a}))`;
+    first = `${a}+${i}`;
     c.madeKinds.set(v, 'num');
   } else {
     const x = c.tmp();
     head += `const ${x}=${gen(p.src, c)};`;
-    len = `${x}.length`; first = `${x}[${i}]`;
+    len = `${x}.length`;
+    first = `${x}[${i}]`;
   }
   let body = `let ${v}=${first};`;
   c.push([v, r]);
@@ -739,7 +1100,8 @@ function emitPipe(p: Pipe, c: Ctx, r: string): string | undefined {
       if (t.kind === 'map') c.madeKinds.delete(v);
     }
     if (p.consumer === 'foldl') {
-      const qa = c.tmp(), qx = c.tmp();
+      const qa = c.tmp(),
+        qx = c.tmp();
       if (c.madeKinds.has(v)) c.madeKinds.set(qx, c.madeKinds.get(v)!);
       // the state's lists that each step only adds to, and nothing else holds: one copy before the loop, then
       // each step adds to it in place
@@ -751,11 +1113,17 @@ function emitPipe(p: Pipe, c: Ctx, r: string): string | undefined {
         head += `${z}=${z}&&typeof ${z}==="object"?{...${z},${[...lin].map(f => `${JSON.stringify(f)}:Array.isArray(${prop(z, f)})?${prop(z, f)}.slice():${prop(z, f)}`).join(',')}}:${z};`;
       }
       let e: string | undefined;
-      try { e = bodyWith(p.fold!, [qa, qx], c); } finally { c.linear = l0; }
+      try {
+        e = bodyWith(p.fold!, [qa, qx], c);
+      } finally {
+        c.linear = l0;
+      }
       if (e === undefined) return undefined;
       body += `const ${qa}=${r},${qx}=${v};${r}=${e};`;
     } else body += p.consumer === 'sum' ? `${r}+=${v};` : p.consumer === 'length' ? `${r}++;` : `${r}.push(${v});`;
-  } finally { c.pop(); }
+  } finally {
+    c.pop();
+  }
   const init = p.consumer === 'foldl' ? z : p.consumer === 'list' ? '[]' : '0';
   return `${head}${r}=${init};for(let ${i}=0,${n}=${len};${i}<${n};${i}++){${body}}`;
 }
@@ -765,35 +1133,87 @@ function emitPipe(p: Pipe, c: Ctx, r: string): string | undefined {
  *  any path, and s is used only through its fields. Then no other value holds those lists, and adding to them
  *  in place changes nothing anyone can see. */
 function linearFields(body: Expr, s: string): Set<string> {
-  const uses = new Map<string, number>(), bad = new Set<string>();
+  const uses = new Map<string, number>(),
+    bad = new Set<string>();
   let whole = false;
   const isS = (e: Expr) => e.k === 'var' && e.name === s;
   // returns the uses of each field on the worst path
   type U = Map<string, number>;
-  const plus = (a: U, b: U): U => { const r = new Map(a); for (const [k, v] of b) r.set(k, (r.get(k) ?? 0) + v); return r; };
-  const most = (a: U, b: U): U => { const r = new Map(a); for (const [k, v] of b) r.set(k, Math.max(r.get(k) ?? 0, v)); return r; };
+  const plus = (a: U, b: U): U => {
+    const r = new Map(a);
+    for (const [k, v] of b) r.set(k, (r.get(k) ?? 0) + v);
+    return r;
+  };
+  const most = (a: U, b: U): U => {
+    const r = new Map(a);
+    for (const [k, v] of b) r.set(k, Math.max(r.get(k) ?? 0, v));
+    return r;
+  };
   const none: U = new Map();
   const walk = (e: Expr, tail: boolean, field?: string): U => {
-    if (isS(e)) { whole = true; return none; }
+    if (isS(e)) {
+      whole = true;
+      return none;
+    }
     if (e.k === 'field' && isS(e.obj)) {
       if (field !== e.label) bad.add(e.label);
       return new Map([[e.label, 1]]);
     }
     if (field && e.k === 'app') {
       const { head, args } = spine(e);
-      if (head.k === 'var' && (head.name === 'append' || head.name === 'lists.append') && args.length === 2 && args[0].k === 'field' && isS(args[0].obj) && args[0].label === field) {
+      if (
+        head.k === 'var' &&
+        (head.name === 'append' || head.name === 'lists.append') &&
+        args.length === 2 &&
+        args[0].k === 'field' &&
+        isS(args[0].obj) &&
+        args[0].label === field
+      ) {
         uses.set(field, 1);
         return plus(new Map([[field, 1]]), walk(args[1], false));
       }
     }
     if (field && e.k === 'if') return plus(walk(e.c, false), most(walk(e.t, false, field), walk(e.e, false, field)));
     if (tail && e.k === 'rec') return e.fields.reduce((u, [l, v]) => plus(u, walk(v, false, l)), none);
-    if (tail && e.k === 'let') return plus(walk(e.value, false), patNames(e.pat).includes(s) ? none : walk(e.body, true));
+    if (tail && e.k === 'let')
+      return plus(walk(e.value, false), patNames(e.pat).includes(s) ? none : walk(e.body, true));
     if (tail && e.k === 'if') return plus(walk(e.c, false), most(walk(e.t, true), walk(e.e, true)));
-    if (e.k === 'lam') { if (e.params.some(p => patNames(p).includes(s))) return none; const u = walk(e.body, false); for (const k of u.keys()) bad.add(k); return u; }
+    if (e.k === 'lam') {
+      if (e.params.some(p => patNames(p).includes(s))) return none;
+      const u = walk(e.body, false);
+      for (const k of u.keys()) bad.add(k);
+      return u;
+    }
     if (e.k === 'let' && patNames(e.pat).includes(s)) return walk(e.value, false);
-    if (e.k === 'match' && e.arms.some(a => patNames(a.pat).includes(s))) { whole = true; return none; }
-    if (!['app', 'if', 'rec', 'with', 'without', 'field', 'list', 'bin', 'neg', 'ann', 'let', 'match', 'num', 'str', 'bool', 'unit', 'var', 'con'].includes(e.k)) { whole = true; return none; }
+    if (e.k === 'match' && e.arms.some(a => patNames(a.pat).includes(s))) {
+      whole = true;
+      return none;
+    }
+    if (
+      ![
+        'app',
+        'if',
+        'rec',
+        'with',
+        'without',
+        'field',
+        'list',
+        'bin',
+        'neg',
+        'ann',
+        'let',
+        'match',
+        'num',
+        'str',
+        'bool',
+        'unit',
+        'var',
+        'con'
+      ].includes(e.k)
+    ) {
+      whole = true;
+      return none;
+    }
     let u = none;
     if (e.k === 'if') return plus(walk(e.c, false), most(walk(e.t, false), walk(e.e, false)));
     for (const k of kids(e)) u = plus(u, walk(k, false));
@@ -818,19 +1238,47 @@ function loop(e: Expr, c: Ctx): string | undefined {
 // ---------------------------------------------------------------- the GPU: a step function as WGSL shaders
 
 class NoGpu extends Error {}
-const isSparse = (e: Expr): boolean => { const t0 = exprTypes.get(original(e)); if (!t0) return false; const t = prune(t0); return t.t === 'con' && t.name === 'Sparse'; };
-const WGSL_MATH: Record<string, string> = { sqrt: 'sqrt', abs: 'abs', floor: 'floor', ceil: 'ceil', round: 'round', log: 'log', exp: 'exp', sin: 'sin', cos: 'cos', tan: 'tan', atan: 'atan', asin: 'asin', acos: 'acos', sinh: 'sinh', cosh: 'cosh', tanh: 'tanh' };
-const wnum = (v: number) => { if (!isFinite(v)) throw new NoGpu('number'); const s = String(v); return /[.e]/.test(s) ? (s.includes('e') && !s.includes('.') ? s.replace('e', '.0e') : s) : s + '.0'; };
+const isSparse = (e: Expr): boolean => {
+  const t0 = exprTypes.get(original(e));
+  if (!t0) return false;
+  const t = prune(t0);
+  return t.t === 'con' && t.name === 'Sparse';
+};
+const WGSL_MATH: Record<string, string> = {
+  sqrt: 'sqrt',
+  abs: 'abs',
+  floor: 'floor',
+  ceil: 'ceil',
+  round: 'round',
+  log: 'log',
+  exp: 'exp',
+  sin: 'sin',
+  cos: 'cos',
+  tan: 'tan',
+  atan: 'atan',
+  asin: 'asin',
+  acos: 'acos',
+  sinh: 'sinh',
+  cosh: 'cosh',
+  tanh: 'tanh'
+};
+const wnum = (v: number) => {
+  if (!isFinite(v)) throw new NoGpu('number');
+  const s = String(v);
+  return /[.e]/.test(s) ? (s.includes('e') && !s.includes('.') ? s.replace('e', '.0e') : s) : s + '.0';
+};
 
 /** A step function (a lambda of one parameter, a definition of one, or a definition given all but its last
  *  argument) as a plan for rt.gpu.repeat: one compute pass per vector it computes, with the vectors and sparse
  *  matrices it reads from outside (inputs) and the numbers (uniforms), both computed here, on the CPU, once per
  *  call. undefined: the step does something a shader cannot (then gpu.repeat runs it in JavaScript). */
 function gpuCall(e: Expr, c: Ctx): string | undefined {
-  const { head, args } = spine(e), g = global(head, c);
+  const { head, args } = spine(e),
+    g = global(head, c);
   if (g === 'gpu.repeat' && args.length === 4) {
     const plan = gpuPlan(args[1], c);
-    if (plan) return `$rt.gpu.repeat(${plan},${gen(args[0], c)},${gen(args[2], c)},${gen(args[3], c)},${gen(args[1], c)})`;
+    if (plan)
+      return `$rt.gpu.repeat(${plan},${gen(args[0], c)},${gen(args[2], c)},${gen(args[3], c)},${gen(args[1], c)})`;
   }
   if ((g === 'gpu.run' || g === 'gpu.benchmark') && args.length === 3) {
     const plan = gpuPlan(args[1], c);
@@ -842,29 +1290,63 @@ function gpuPlan(f: Expr, c: Ctx): string | undefined {
   // in a notebook, the planner reads kinds and definitions from c.gpu, but the code that computes the inputs
   // and numbers is the notebook's own (plain), so the vectors it gives are what the cell would have
   const notebook = !c.spec;
-  if (notebook) { if (!c.gpu) return undefined; c.spec = c.gpu; }
-  try { return gpuPlanOf(f, c, notebook); } catch (e) { if (e instanceof NoGpu) { if (typeof process !== 'undefined' && process.env?.QURIO_GPU_DEBUG) console.error('gpu plan: ' + e.message); return undefined; } throw e; } finally { if (notebook) c.spec = undefined; }
+  if (notebook) {
+    if (!c.gpu) return undefined;
+    c.spec = c.gpu;
+  }
+  try {
+    return gpuPlanOf(f, c, notebook);
+  } catch (e) {
+    if (e instanceof NoGpu) {
+      if (typeof process !== 'undefined' && process.env?.QURIO_GPU_DEBUG) console.error('gpu plan: ' + e.message);
+      return undefined;
+    }
+    throw e;
+  } finally {
+    if (notebook) c.spec = undefined;
+  }
 }
 function gpuPlanOf(f0: Expr, c: Ctx, notebook: boolean): string {
-  const plain = (e: Expr): string => { if (!notebook) return gen(e, c); const sp = c.spec; c.spec = undefined; try { return gen(e, c); } finally { c.spec = sp; } };
+  const plain = (e: Expr): string => {
+    if (!notebook) return gen(e, c);
+    const sp = c.spec;
+    c.spec = undefined;
+    try {
+      return gen(e, c);
+    } finally {
+      c.spec = sp;
+    }
+  };
   // the step as one parameter and a body (earlier arguments put in for their parameters)
   let param: string, body: Expr;
   if (f0.k === 'lam') {
     if (f0.params.length !== 1 || f0.params[0].k !== 'pvar') throw new NoGpu('lambda');
-    param = f0.params[0].name; body = f0.body;
+    param = f0.params[0].name;
+    body = f0.body;
   } else {
     const { head, args } = spine(f0);
-    const g = global(head, c), d = g ? c.spec!.inline(g) : undefined;
+    const g = global(head, c),
+      d = g ? c.spec!.inline(g) : undefined;
     if (!d || d.params.length !== args.length + 1) throw new NoGpu('not a definition of the right size');
     const fv = freeVars(d.body, new Set(d.params));
     if (!fv || [...fv].some(n => c.local(n))) throw new NoGpu('names');
     body = d.body;
-    for (let i = 0; i < args.length; i++) { const b = substitute(body, d.params[i], args[i]); if (!b) throw new NoGpu('capture'); body = b; }
+    for (let i = 0; i < args.length; i++) {
+      const b = substitute(body, d.params[i], args[i]);
+      if (!b) throw new NoGpu('capture');
+      body = b;
+    }
     param = d.params[args.length];
   }
   type Ref = { k: 'state'; f: string } | { k: 'tmp'; t: number } | { k: 'input'; i: number };
-  type V = { t: 'vec'; ref: Ref } | { t: 'rec'; fields: Map<string, V> } | { t: 'state' } | { t: 'sparse'; i: number } | { t: 'lazy'; e: Expr; env: Map<string, V> };
-  const inputs: string[] = [], inputKeys = new Map<Expr, number>();
+  type V =
+    | { t: 'vec'; ref: Ref }
+    | { t: 'rec'; fields: Map<string, V> }
+    | { t: 'state' }
+    | { t: 'sparse'; i: number }
+    | { t: 'lazy'; e: Expr; env: Map<string, V> };
+  const inputs: string[] = [],
+    inputKeys = new Map<Expr, number>();
   const uniforms: string[] = [];
   const passes: { wgsl: string; bind: string[] }[] = [];
   const stateFields = new Set<string>();
@@ -873,7 +1355,8 @@ function gpuPlanOf(f0: Expr, c: Ctx, notebook: boolean): string {
   const inl = (x: Expr): Expr | undefined => {
     if (x.k !== 'app') return undefined;
     const { head, args } = spine(x);
-    const g = global(head, c), d = g ? c.spec!.inline(g) : undefined;
+    const g = global(head, c),
+      d = g ? c.spec!.inline(g) : undefined;
     if (!d || d.params.length !== args.length || !args.length) return undefined;
     const fv = freeVars(d.body, new Set(d.params));
     if (!fv || [...fv].some(n => c.local(n))) return undefined;
@@ -881,10 +1364,21 @@ function gpuPlanOf(f0: Expr, c: Ctx, notebook: boolean): string {
     for (let i = 0; i < args.length && b; i++) b = substitute(b, d.params[i], args[i]);
     return b;
   };
-  const inputOf = (e: Expr): number => { const code = plain(e); const j = inputs.indexOf(code); if (j >= 0) return j; inputs.push(code); return inputs.length - 1; };
-  const uniformOf = (e: Expr): string => { uniforms.push(plain(e)); const k = uniforms.length - 1; return `u[${k >> 2}][${k & 3}]`; };
+  const inputOf = (e: Expr): number => {
+    const code = plain(e);
+    const j = inputs.indexOf(code);
+    if (j >= 0) return j;
+    inputs.push(code);
+    return inputs.length - 1;
+  };
+  const uniformOf = (e: Expr): string => {
+    uniforms.push(plain(e));
+    const k = uniforms.length - 1;
+    return `u[${k >> 2}][${k & 3}]`;
+  };
   const bound = (e: Expr, env: Map<string, V>, scalars: Set<string>): boolean => {
-    const fv = freeVars(e); if (!fv) throw new NoGpu('expression');
+    const fv = freeVars(e);
+    if (!fv) throw new NoGpu('expression');
     return [...fv].some(n => n === param || env.has(n) || scalars.has(n));
   };
 
@@ -893,74 +1387,133 @@ function gpuPlanOf(f0: Expr, c: Ctx, notebook: boolean): string {
     const binds: { key: string; decl: string; b: string }[] = [];
     const bindOf = (key: string, b: string, ty = 'f32', rw = 'read'): string => {
       let x = binds.find(z => z.key === key);
-      if (!x) { const name = `b${binds.length}`; x = { key, decl: `@group(0) @binding(${binds.length + 1}) var<storage, ${rw}> ${name}: array<${ty}>;`, b }; binds.push(x); }
+      if (!x) {
+        const name = `b${binds.length}`;
+        x = { key, decl: `@group(0) @binding(${binds.length + 1}) var<storage, ${rw}> ${name}: array<${ty}>;`, b };
+        binds.push(x);
+      }
       return x.decl.match(/var<[^>]*> (\w+)/)![1];
     };
-    const refName = (r: Ref): string => r.k === 'state' ? bindOf('s:' + r.f, JSON.stringify({ k: 'state', f: r.f })) : r.k === 'tmp' ? bindOf('t:' + r.t, JSON.stringify({ k: 'tmp', t: r.t })) : bindOf('i:' + r.i, JSON.stringify({ k: 'input', i: r.i }));
+    const refName = (r: Ref): string =>
+      r.k === 'state'
+        ? bindOf('s:' + r.f, JSON.stringify({ k: 'state', f: r.f }))
+        : r.k === 'tmp'
+          ? bindOf('t:' + r.t, JSON.stringify({ k: 'tmp', t: r.t }))
+          : bindOf('i:' + r.i, JSON.stringify({ k: 'input', i: r.i }));
     const pre: string[] = [];
     let tmpN = 0;
     const vecValue = (x: Expr, env: Map<string, V>, scalars: Map<string, string>): V | undefined => {
       if (x.k === 'var' && env.has(x.name)) return env.get(x.name);
       if (x.k === 'var' && x.name === param) return { t: 'state' };
-      if (x.k === 'field') { const o = vecValue(x.obj, env, scalars); if (o?.t === 'state') { if (wholeState) throw new NoGpu('state'); stateFields.add(x.label); return { t: 'vec', ref: { k: 'state', f: x.label } }; } if (o?.t === 'rec') return o.fields.get(x.label); }
+      if (x.k === 'field') {
+        const o = vecValue(x.obj, env, scalars);
+        if (o?.t === 'state') {
+          if (wholeState) throw new NoGpu('state');
+          stateFields.add(x.label);
+          return { t: 'vec', ref: { k: 'state', f: x.label } };
+        }
+        if (o?.t === 'rec') return o.fields.get(x.label);
+      }
       return undefined;
     };
     // the element of vector expression x, in WGSL
     const el = (x: Expr, env: Map<string, V>, scalars: Map<string, string>): string => {
       const k = c.kind(x);
       if (k === 'vec') {
-        if (!bound(x, env, new Set(scalars.keys()))) { const i = inputKeys.get(original(x)) ?? inputOf(x); inputKeys.set(original(x), i); return `${refName({ k: 'input', i })}[i]`; }
+        if (!bound(x, env, new Set(scalars.keys()))) {
+          const i = inputKeys.get(original(x)) ?? inputOf(x);
+          inputKeys.set(original(x), i);
+          return `${refName({ k: 'input', i })}[i]`;
+        }
         const v = vecValue(x, env, scalars);
         if (v?.t === 'vec') return `${refName(v.ref)}[i]`;
-        if (v?.t === 'state') { wholeState = true; if (stateFields.size) throw new NoGpu('state'); return `${refName({ k: 'state', f: '' })}[i]`; }
+        if (v?.t === 'state') {
+          wholeState = true;
+          if (stateFields.size) throw new NoGpu('state');
+          return `${refName({ k: 'state', f: '' })}[i]`;
+        }
         if (v?.t === 'lazy') return el(v.e, v.env, scalars);
-        if (x.k === 'bin' && ['+', '-', '*', '/'].includes(x.op)) return `(${el(x.l, env, scalars)} ${x.op} ${el(x.r, env, scalars)})`;
+        if (x.k === 'bin' && ['+', '-', '*', '/'].includes(x.op))
+          return `(${el(x.l, env, scalars)} ${x.op} ${el(x.r, env, scalars)})`;
         if (x.k === 'neg') return `(-${el(x.e, env, scalars)})`;
         if (x.k === 'ann') return el(x.e, env, scalars);
         const m = x.k === 'app' ? mapForm(x, c) : undefined;
         if (m) {
           const sc = new Map(scalars);
-          m.lam.params.forEach((p, j) => { const t = `t${tmpN++}`; pre.push(`let ${t} = ${el(m.vs[j], env, scalars)};`); if (p.k === 'pvar') sc.set(p.name, t); });
+          m.lam.params.forEach((p, j) => {
+            const t = `t${tmpN++}`;
+            pre.push(`let ${t} = ${el(m.vs[j], env, scalars)};`);
+            if (p.k === 'pvar') sc.set(p.name, t);
+          });
           return `(${el(m.lam.body, env, sc)})`;
         }
-        const sp2 = x.k === 'app' ? spine(x) : undefined, sg = sp2 && global(sp2.head, c);
+        const sp2 = x.k === 'app' ? spine(x) : undefined,
+          sg = sp2 && global(sp2.head, c);
         if (sp2 && (sg === 'mulSparse' || sg === 'linalg.mulSparse') && sp2.args.length === 2) {
           const A = sp2.args[0];
           if (!isSparse(A) || bound(A, env, new Set(scalars.keys()))) throw new NoGpu('sparse');
-          const ai = inputKeys.get(original(A)) ?? inputOf(A); inputKeys.set(original(A), ai);
+          const ai = inputKeys.get(original(A)) ?? inputOf(A);
+          inputKeys.set(original(A), ai);
           const vv = sp2.args[1];
           let vref: Ref;
           const known = vecValue(vv, env, scalars);
           if (known?.t === 'vec') vref = known.ref;
-          else if (known?.t === 'state') { if (stateFields.size) throw new NoGpu('state'); wholeState = true; vref = { k: 'state', f: '' }; }
-          else if (!bound(vv, env, new Set(scalars.keys()))) { const i = inputKeys.get(original(vv)) ?? inputOf(vv); inputKeys.set(original(vv), i); vref = { k: 'input', i }; }
-          else throw new NoGpu('a product with a vector computed in the same step');
+          else if (known?.t === 'state') {
+            if (stateFields.size) throw new NoGpu('state');
+            wholeState = true;
+            vref = { k: 'state', f: '' };
+          } else if (!bound(vv, env, new Set(scalars.keys()))) {
+            const i = inputKeys.get(original(vv)) ?? inputOf(vv);
+            inputKeys.set(original(vv), i);
+            vref = { k: 'input', i };
+          } else throw new NoGpu('a product with a vector computed in the same step');
           // the matrix in one buffer (a GPU program may read only a few): where the columns and the values start,
           // then each row's start, then the columns, then the values (their bits)
           const M = bindOf(`m:${ai}`, JSON.stringify({ k: 'input', i: ai }), 'u32');
-          const vn = refName(vref), acc = `a${tmpN++}`;
-          pre.push(`var ${acc} = 0.0; for (var q = ${M}[i + 2u]; q < ${M}[i + 3u]; q = q + 1u) { ${acc} = ${acc} + bitcast<f32>(${M}[${M}[1] + q]) * ${vn}[${M}[${M}[0] + q]]; }`);
+          const vn = refName(vref),
+            acc = `a${tmpN++}`;
+          pre.push(
+            `var ${acc} = 0.0; for (var q = ${M}[i + 2u]; q < ${M}[i + 3u]; q = q + 1u) { ${acc} = ${acc} + bitcast<f32>(${M}[${M}[1] + q]) * ${vn}[${M}[${M}[0] + q]]; }`
+          );
           return acc;
         }
         // matchSize like v: v (the sizes were checked when the program was)
-        if (sp2 && (sg === 'matchSize' || sg === 'linalg.matchSize') && sp2.args.length === 2) return el(sp2.args[1], env, scalars);
+        if (sp2 && (sg === 'matchSize' || sg === 'linalg.matchSize') && sp2.args.length === 2)
+          return el(sp2.args[1], env, scalars);
         const ib = inl(x);
         if (ib) return el(ib, env, scalars);
         throw new NoGpu('vector form');
       }
       // a number: from a lambda's parameters (per element), or the same for all (a uniform)
       if (x.k === 'var' && scalars.has(x.name)) return scalars.get(x.name)!;
-      if (x.k === 'num') { if (x.imag) throw new NoGpu('complex'); return wnum(x.v); }
+      if (x.k === 'num') {
+        if (x.imag) throw new NoGpu('complex');
+        return wnum(x.v);
+      }
       if (x.k === 'bool') return x.v ? 'true' : 'false';
       const sb = new Set(scalars.keys());
-      if (!bound(x, env, sb)) { if (k !== 'num' && k !== 'prim') throw new NoGpu('value'); if (k === 'prim') throw new NoGpu('text'); return uniformOf(x); }
+      if (!bound(x, env, sb)) {
+        if (k !== 'num' && k !== 'prim') throw new NoGpu('value');
+        if (k === 'prim') throw new NoGpu('text');
+        return uniformOf(x);
+      }
       if (x.k === 'bin') {
         if (x.op === '^') {
-          if (x.r.k === 'num' && x.r.v === 2) { const a = el(x.l, env, scalars); const t = `t${tmpN++}`; pre.push(`let ${t} = ${a};`); return `(${t} * ${t})`; }
+          if (x.r.k === 'num' && x.r.v === 2) {
+            const a = el(x.l, env, scalars);
+            const t = `t${tmpN++}`;
+            pre.push(`let ${t} = ${a};`);
+            return `(${t} * ${t})`;
+          }
           return `pow(${el(x.l, env, scalars)}, ${el(x.r, env, scalars)})`;
         }
-        if (x.op === '%') { const a = el(x.l, env, scalars), b = el(x.r, env, scalars); return `(${a} - ${b} * trunc(${a} / ${b}))`; }
-        if (['+', '-', '*', '/', '<', '<=', '>', '>=', '&&', '||'].includes(x.op)) return `(${el(x.l, env, scalars)} ${x.op} ${el(x.r, env, scalars)})`;
+        if (x.op === '%') {
+          const a = el(x.l, env, scalars),
+            b = el(x.r, env, scalars);
+          return `(${a} - ${b} * trunc(${a} / ${b}))`;
+        }
+        if (['+', '-', '*', '/', '<', '<=', '>', '>=', '&&', '||'].includes(x.op))
+          return `(${el(x.l, env, scalars)} ${x.op} ${el(x.r, env, scalars)})`;
         if (x.op === '==' || x.op === '!=') return `(${el(x.l, env, scalars)} ${x.op} ${el(x.r, env, scalars)})`;
         throw new NoGpu('operator ' + x.op);
       }
@@ -968,13 +1521,18 @@ function gpuPlanOf(f0: Expr, c: Ctx, notebook: boolean): string {
       if (x.k === 'ann') return el(x.e, env, scalars);
       if (x.k === 'if') return `select(${el(x.e, env, scalars)}, ${el(x.t, env, scalars)}, ${el(x.c, env, scalars)})`;
       if (x.k === 'let' && x.pat.k === 'pvar') {
-        const t = `t${tmpN++}`; pre.push(`let ${t} = ${el(x.value, env, scalars)};`);
-        const sc = new Map(scalars); sc.set(x.pat.name, t); return el(x.body, env, sc);
+        const t = `t${tmpN++}`;
+        pre.push(`let ${t} = ${el(x.value, env, scalars)};`);
+        const sc = new Map(scalars);
+        sc.set(x.pat.name, t);
+        return el(x.body, env, sc);
       }
       if (x.k === 'app') {
-        const { head, args } = spine(x), g = global(head, c);
+        const { head, args } = spine(x),
+          g = global(head, c);
         if (g && WGSL_MATH[g] && args.length === 1) return `${WGSL_MATH[g]}(${el(args[0], env, scalars)})`;
-        if (g && (g === 'min' || g === 'max') && args.length === 2) return `${g}(${el(args[0], env, scalars)}, ${el(args[1], env, scalars)})`;
+        if (g && (g === 'min' || g === 'max') && args.length === 2)
+          return `${g}(${el(args[0], env, scalars)}, ${el(args[1], env, scalars)})`;
         if (g === 'not' && args.length === 1) return `(!${el(args[0], env, scalars)})`;
         const ib = inl(x);
         if (ib) return el(ib, env, scalars);
@@ -993,7 +1551,8 @@ function gpuPlanOf(f0: Expr, c: Ctx, notebook: boolean): string {
       '  _ = u[0];', // counts as a use, so the layout always has the numbers at binding 0
       ...pre.map(p => '  ' + p),
       `  out[i] = ${expr};`,
-      '}'].join('\n');
+      '}'
+    ].join('\n');
     passes.push({ wgsl, bind: ['{"k":"u"}', ...binds.map(b => b.b)] });
     return { k: 'tmp', t: passes.length - 1 };
   };
@@ -1002,13 +1561,25 @@ function gpuPlanOf(f0: Expr, c: Ctx, notebook: boolean): string {
   const value = (e: Expr, env: Map<string, V>): V => {
     if (e.k === 'let' && e.pat.k === 'pvar') {
       const v = value(e.value, env);
-      const env2 = new Map(env); env2.set(e.pat.name, v.t === 'lazy' ? { t: 'vec', ref: materialize(v.e, v.env) } : v);
+      const env2 = new Map(env);
+      env2.set(e.pat.name, v.t === 'lazy' ? { t: 'vec', ref: materialize(v.e, v.env) } : v);
       return value(e.body, env2);
     }
-    if (e.k === 'rec') { const m = new Map<string, V>(); for (const [l, x] of e.fields) m.set(l, value(x, env)); return { t: 'rec', fields: m }; }
+    if (e.k === 'rec') {
+      const m = new Map<string, V>();
+      for (const [l, x] of e.fields) m.set(l, value(x, env));
+      return { t: 'rec', fields: m };
+    }
     if (e.k === 'var' && env.has(e.name)) return env.get(e.name)!;
     if (e.k === 'var' && e.name === param) return { t: 'state' };
-    if (e.k === 'field') { const o = value(e.obj, env); if (o.t === 'state') { stateFields.add(e.label); return { t: 'vec', ref: { k: 'state', f: e.label } }; } if (o.t === 'rec' && o.fields.has(e.label)) return o.fields.get(e.label)!; }
+    if (e.k === 'field') {
+      const o = value(e.obj, env);
+      if (o.t === 'state') {
+        stateFields.add(e.label);
+        return { t: 'vec', ref: { k: 'state', f: e.label } };
+      }
+      if (o.t === 'rec' && o.fields.has(e.label)) return o.fields.get(e.label)!;
+    }
     if (c.kind(e) === 'vec') return { t: 'lazy', e, env };
     const ib = inl(e);
     if (ib) return value(ib, env);
@@ -1018,22 +1589,35 @@ function gpuPlanOf(f0: Expr, c: Ctx, notebook: boolean): string {
   // the result has the state's shape: one vector, or a record of them
   const result: Record<string, number> = {};
   const done = (v: V): number => {
-    if (v.t === 'lazy') { const r = materialize(v.e, v.env); return (r as { t: number }).t; }
+    if (v.t === 'lazy') {
+      const r = materialize(v.e, v.env);
+      return (r as { t: number }).t;
+    }
     if (v.t === 'vec' && v.ref.k === 'tmp') return v.ref.t;
-    if (v.t === 'vec') { const r = materialize({ k: 'var', name: '$copy', at: body.at } as Expr, new Map([['$copy', v]])); return (r as { t: number }).t; }
+    if (v.t === 'vec') {
+      const r = materialize({ k: 'var', name: '$copy', at: body.at } as Expr, new Map([['$copy', v]]));
+      return (r as { t: number }).t;
+    }
     throw new NoGpu('result');
   };
   let state: string;
   if (out.t === 'rec') {
     for (const [l, v] of out.fields) result[l] = done(v);
-    for (const f of stateFields) if (!(f in result)) throw new NoGpu('a field of the state the step does not give back');
+    for (const f of stateFields)
+      if (!(f in result)) throw new NoGpu('a field of the state the step does not give back');
     state = JSON.stringify([...out.fields.keys()]);
-  } else { result[''] = done(out); state = 'null'; }
+  } else {
+    result[''] = done(out);
+    state = 'null';
+  }
   const key = passes.map(p => p.wgsl).join('\n//\n');
   return `{key:${JSON.stringify(key)},state:${state},result:${JSON.stringify(result)},passes:[${passes.map(p => `{wgsl:${JSON.stringify(p.wgsl)},bind:[${p.bind.join(',')}]}`).join(',')}],inputs:()=>[${inputs.join(',')}],uniforms:()=>[${uniforms.join(',')}]}`;
 }
 
-export interface GenResult { body: string; env: string[] }
+export interface GenResult {
+  body: string;
+  env: string[];
+}
 
 /** The JS function body (over $env, $rt) computing an item's value. */
 export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
@@ -1045,17 +1629,21 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
       if (c.spec && it.params.length >= 2 && simple) {
         // a built app: the definition's own function takes all its parameters at once (self$u); the curried one,
         // which partial applications and builtins use, calls it. Calls with every argument go straight to .u
-        const self = jsName(it.name), k = it.params.length;
+        const self = jsName(it.name),
+          k = it.params.length;
         c.push([it.name]);
         c.self = { name: it.name, arity: k };
         c.push();
-        const ps = it.params.map((p, i) => p.k === 'pvar' ? c.bind(p.name) : `_${i}`);
+        const ps = it.params.map((p, i) => (p.k === 'pvar' ? c.bind(p.name) : `_${i}`));
         const body = gen(it.body, c);
         c.pop();
         const env = [...c.env];
         const as = ps.map((_, i) => `$a${i}`);
         const cur = as.map(a => `${a}=>`).join('') + `${self}$u(${as.join(',')})`;
-        return { body: `${destructure(env)}const ${self}$u=(${ps.join(',')})=>${wrap(body)};const ${self}=${cur};${self}.u=${self}$u;${k === 2 ? `${self}.u2=${self}$u;` : ''}return ${self}`, env };
+        return {
+          body: `${destructure(env)}const ${self}$u=(${ps.join(',')})=>${wrap(body)};const ${self}=${cur};${self}.u=${self}$u;${k === 2 ? `${self}.u2=${self}$u;` : ''}return ${self}`,
+          env
+        };
       }
       if (it.params.length) {
         c.push([it.name]); // recursive reference to itself
@@ -1068,8 +1656,12 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
       expr = gen(it.body, c);
       break;
     }
-    case 'bind': case 'expr': expr = gen(it.expr, c); break;
-    default: return undefined;
+    case 'bind':
+    case 'expr':
+      expr = gen(it.expr, c);
+      break;
+    default:
+      return undefined;
   }
   const env = [...c.env];
   return { body: `${destructure(env)}return ${expr}`, env };
@@ -1077,5 +1669,5 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
 
 function destructure(env: string[]): string {
   if (!env.length) return '';
-  return `const{${env.map(n => jsName(n) === n ? n : `${key(n)}:${jsName(n)}`).join(',')}}=$env;`;
+  return `const{${env.map(n => (jsName(n) === n ? n : `${key(n)}:${jsName(n)}`)).join(',')}}=$env;`;
 }

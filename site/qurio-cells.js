@@ -40,7 +40,11 @@ body.jpm-mod-nowrap .qurio-wide.jpm-more-left.jpm-more-right { -webkit-mask-imag
     app.restored.then(() => {
       const seen = new WeakSet();
       const scan = () => {
-        for (const w of app.shell.widgets('main')) if (w.content && w.content.widgets && w.sessionContext && !seen.has(w)) { seen.add(w); qurioPage(app, w); }
+        for (const w of app.shell.widgets('main'))
+          if (w.content && w.content.widgets && w.sessionContext && !seen.has(w)) {
+            seen.add(w);
+            qurioPage(app, w);
+          }
       };
       scan();
       app.shell.layoutModified.connect(scan);
@@ -54,64 +58,112 @@ body.jpm-mod-nowrap .qurio-wide.jpm-more-left.jpm-more-right { -webkit-mask-imag
   // never taken from something that wants it (an editor, a field or slider in an output, an open panel, sheet,
   // menu or dialog).
   function keepNotebookFocused(app) {
-    const OPEN = '.jpm-sheet-backdrop, .jpm-viewer, .lm-Menu, .jp-Dialog, .jp-Completer:not(.lm-mod-hidden), .qurio-type .qurio-goto';
-    const WANTS = 'input, textarea, select, [contenteditable="true"], .cm-editor, .jp-Notebook, .jpm-keybar, .jpm-sheet, .lm-Menu, .jp-Dialog, .jp-SidePanel, .jp-FileBrowser, .jp-TableOfContents';
+    const OPEN =
+      '.jpm-sheet-backdrop, .jpm-viewer, .lm-Menu, .jp-Dialog, .jp-Completer:not(.lm-mod-hidden), .qurio-type .qurio-goto';
+    const WANTS =
+      'input, textarea, select, [contenteditable="true"], .cm-editor, .jp-Notebook, .jpm-keybar, .jpm-sheet, .lm-Menu, .jp-Dialog, .jp-SidePanel, .jp-FileBrowser, .jp-TableOfContents';
     let timer = 0;
     const keep = () => {
       timer = 0;
-      const w = app.shell.currentWidget, nb = w && w.content;
+      const w = app.shell.currentWidget,
+        nb = w && w.content;
       if (!nb || !nb.widgets || !nb.node.isConnected || w.isHidden) return;
-      if (!app.shell.leftCollapsed || !app.shell.rightCollapsed) return;   // a panel (files, outline) is open
+      if (!app.shell.leftCollapsed || !app.shell.rightCollapsed) return; // a panel (files, outline) is open
       if (document.querySelector(OPEN)) return;
       const a = document.activeElement;
       if (a && a !== document.body && a.closest && a.closest(WANTS)) return;
-      if (nb.widgets.length && (nb.activeCellIndex < 0 || nb.activeCellIndex >= nb.widgets.length)) nb.activeCellIndex = 0;
-      if (nb.mode === 'edit') return;   // an editor is opening (its focus may come a moment later): leave it be
+      if (nb.widgets.length && (nb.activeCellIndex < 0 || nb.activeCellIndex >= nb.widgets.length))
+        nb.activeCellIndex = 0;
+      if (nb.mode === 'edit') return; // an editor is opening (its focus may come a moment later): leave it be
       // (the notebook's own node takes no focus in JupyterLab 4; its active cell does, and stands for it)
       const target = nb.activeCell ? nb.activeCell.node : nb.node;
       if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1;
       target.focus({ preventScroll: true });
     };
-    const soon = (ms = 30) => { clearTimeout(timer); timer = setTimeout(keep, ms); };
+    const soon = (ms = 30) => {
+      clearTimeout(timer);
+      timer = setTimeout(keep, ms);
+    };
     app.shell.currentChanged.connect(() => soon(60));
     app.shell.activeChanged.connect(() => soon(60));
     app.shell.layoutModified.connect(() => soon(60));
     app.commands.commandExecuted.connect(() => soon());
     document.addEventListener('focusout', () => soon(), true);
     document.addEventListener('pointerup', () => soon(60), true);
-    document.addEventListener('keyup', e => { if (e.key === 'Escape') soon(); }, true);
+    document.addEventListener(
+      'keyup',
+      e => {
+        if (e.key === 'Escape') soon();
+      },
+      true
+    );
     soon(300);
   }
 
   function qurioPage(app, panel) {
-    const nb = panel.content, ctx = panel.sessionContext;
+    const nb = panel.content,
+      ctx = panel.sessionContext;
     // jupyterlab-mobile hides the notebook toolbar, but the panel keeps its 32px until something else
     // relayouts it, so the first tap moved the whole notebook up: re-fit when the toolbar changes
     const refit = () => {
       try {
         const tb = panel.toolbar;
-        if (tb && !tb.isHidden && document.body.classList.contains('jp-mod-mobile') && getComputedStyle(tb.node).display === 'none') tb.hide();
+        if (
+          tb &&
+          !tb.isHidden &&
+          document.body.classList.contains('jp-mod-mobile') &&
+          getComputedStyle(tb.node).display === 'none'
+        )
+          tb.hide();
         panel.fit();
       } catch (e) {}
     };
-    if (panel.toolbar && panel.toolbar.node) new MutationObserver(refit).observe(panel.toolbar.node, { attributes: true, attributeFilter: ['class', 'style'] });
-    panel.revealed.then(() => { refit(); setTimeout(refit, 400); setTimeout(refit, 1500); });
+    if (panel.toolbar && panel.toolbar.node)
+      new MutationObserver(refit).observe(panel.toolbar.node, {
+        attributes: true,
+        attributeFilter: ['class', 'style']
+      });
+    panel.revealed.then(() => {
+      refit();
+      setTimeout(refit, 400);
+      setTimeout(refit, 1500);
+    });
     const kernel = () => ctx.session && ctx.session.kernel;
     const isProbe = () => kernel() && kernel().name === 'qurio';
 
     // Tap a name in a code cell to see its type: the kernel's answer to an inspect request, in a bubble
     // above the tap, until the next tap or scroll.
-    const bubble = () => { let t = document.querySelector('.qurio-type'); if (!t) { t = document.createElement('div'); t.className = 'qurio-type'; document.body.appendChild(t); } return t; };
-    const hide = () => { const t = document.querySelector('.qurio-type'); if (t) t.remove(); };
+    const bubble = () => {
+      let t = document.querySelector('.qurio-type');
+      if (!t) {
+        t = document.createElement('div');
+        t.className = 'qurio-type';
+        document.body.appendChild(t);
+      }
+      return t;
+    };
+    const hide = () => {
+      const t = document.querySelector('.qurio-type');
+      if (t) t.remove();
+    };
     let downOn = null; // where the tap began: the click may land elsewhere once the cell bar appears
-    nb.node.addEventListener('pointerdown', e => { hide(); downOn = e.target; }, true);
+    nb.node.addEventListener(
+      'pointerdown',
+      e => {
+        hide();
+        downOn = e.target;
+      },
+      true
+    );
     nb.node.addEventListener('scroll', hide, true);
     nb.node.addEventListener('click', e => {
       const at = downOn && downOn.closest ? downOn : e.target;
       if (!isProbe() || !at.closest || !at.closest('.jp-CodeCell .cm-content')) return;
       const cell = nb.widgets.find(c => c.node.contains(at));
-      const x = e.clientX, y = e.clientY;
-      setTimeout(async () => { // after the editor has moved its cursor to the tap
+      const x = e.clientX,
+        y = e.clientY;
+      setTimeout(async () => {
+        // after the editor has moved its cursor to the tap
         try {
           const ed = cell && cell.editor;
           if (!ed) return;
@@ -126,7 +178,12 @@ body.jpm-mod-nowrap .qurio-wide.jpm-more-left.jpm-more-right { -webkit-mask-imag
           const t = bubble();
           const lines = String(text).split('\n').slice(0, 12);
           t.textContent = '';
-          lines.forEach((l, i) => { const d = document.createElement('div'); d.textContent = l; if (i === 0 && /^error: /.test(l)) d.className = 'qurio-error-line'; t.appendChild(d); });
+          lines.forEach((l, i) => {
+            const d = document.createElement('div');
+            d.textContent = l;
+            if (i === 0 && /^error: /.test(l)) d.className = 'qurio-error-line';
+            t.appendChild(d);
+          });
           // go to definition: the kernel names the cell that defines the tapped name
           const def = reply.content.data['application/vnd.qurio.definition+json'];
           const target = def && nb.widgets.find(c => c.model.id === def.cellId);
@@ -134,17 +191,39 @@ body.jpm-mod-nowrap .qurio-wide.jpm-more-left.jpm-more-right { -webkit-mask-imag
             const b = document.createElement('div');
             b.className = 'qurio-goto';
             b.textContent = 'Go to the definition of ' + def.name;
-            b.addEventListener('pointerdown', ev => { ev.stopPropagation(); ev.preventDefault();
-              hide(); nb.activeCellIndex = nb.widgets.indexOf(target); nb.scrollToItem(nb.widgets.indexOf(target), 'smooth', 0.2).catch(() => {});
-              target.node.classList.add('qurio-updated'); setTimeout(() => target.node.classList.remove('qurio-updated'), 1300); }, true);
+            b.addEventListener(
+              'pointerdown',
+              ev => {
+                ev.stopPropagation();
+                ev.preventDefault();
+                hide();
+                nb.activeCellIndex = nb.widgets.indexOf(target);
+                nb.scrollToItem(nb.widgets.indexOf(target), 'smooth', 0.2).catch(() => {});
+                target.node.classList.add('qurio-updated');
+                setTimeout(() => target.node.classList.remove('qurio-updated'), 1300);
+              },
+              true
+            );
             t.appendChild(b);
           }
-          const w = t.offsetWidth, h = t.offsetHeight;
-          let cx = x, top = y, bottom = y; // the cursor's place now (the page may have moved since the tap)
-          try { const r = ed.getCoordinateForPosition(ed.getCursorPosition()); if (r) { cx = r.left; top = r.top; bottom = r.bottom; } } catch (err) {}
+          const w = t.offsetWidth,
+            h = t.offsetHeight;
+          let cx = x,
+            top = y,
+            bottom = y; // the cursor's place now (the page may have moved since the tap)
+          try {
+            const r = ed.getCoordinateForPosition(ed.getCursorPosition());
+            if (r) {
+              cx = r.left;
+              top = r.top;
+              bottom = r.bottom;
+            }
+          } catch (err) {}
           t.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, cx - w / 2)) + 'px';
           t.style.top = (top - h - 8 > 8 ? top - h - 8 : bottom + 8) + 'px';
-        } catch (err) { /* no type to show */ }
+        } catch (err) {
+          /* no type to show */
+        }
       }, 60);
     });
   }
@@ -160,16 +239,43 @@ body.jpm-mod-nowrap .qurio-wide.jpm-more-left.jpm-more-right { -webkit-mask-imag
   const splitError = pre => {
     if (pre.dataset.qurioSplit) return;
     pre.dataset.qurioSplit = '1';
-    const text = pre.textContent, at = text.search(/\n {2,}\d+ \| /);
+    const text = pre.textContent,
+      at = text.search(/\n {2,}\d+ \| /);
     if (at < 0 || pre.querySelector('a')) return;
-    const msg = document.createElement('span'); msg.textContent = text.slice(0, at + 1);
-    const code = document.createElement('span'); code.className = 'qurio-snippet qurio-wide'; code.textContent = text.slice(at + 1);
+    const msg = document.createElement('span');
+    msg.textContent = text.slice(0, at + 1);
+    const code = document.createElement('span');
+    code.className = 'qurio-snippet qurio-wide';
+    code.textContent = text.slice(at + 1);
     pre.replaceChildren(msg, code);
   };
   let pending = 0;
-  const markAll = () => { pending = 0; document.querySelectorAll('.jp-OutputArea-output[data-mime-type="application/vnd.jupyter.stderr"] pre').forEach(splitError); document.querySelectorAll('.jp-OutputArea-output:not([data-mime-type="application/vnd.jupyter.stderr"]) pre').forEach(p => p.classList.add('qurio-wide')); document.querySelectorAll('.jp-OutputArea-output table').forEach(t => { if (t.closest('.qa-app') || t.closest('.qurio-wide')) return; const own = /auto|scroll/.test(getComputedStyle(t).overflowX); (own ? t : t.parentElement)?.classList.add('qurio-wide'); }); document.querySelectorAll(WIDE).forEach(mark); };
-  const soon = () => { if (!pending) pending = requestAnimationFrame(markAll); };
-  document.addEventListener('scroll', e => { const t = e.target; if (t instanceof Element && t.matches(WIDE)) mark(t); }, true);
+  const markAll = () => {
+    pending = 0;
+    document
+      .querySelectorAll('.jp-OutputArea-output[data-mime-type="application/vnd.jupyter.stderr"] pre')
+      .forEach(splitError);
+    document
+      .querySelectorAll('.jp-OutputArea-output:not([data-mime-type="application/vnd.jupyter.stderr"]) pre')
+      .forEach(p => p.classList.add('qurio-wide'));
+    document.querySelectorAll('.jp-OutputArea-output table').forEach(t => {
+      if (t.closest('.qa-app') || t.closest('.qurio-wide')) return;
+      const own = /auto|scroll/.test(getComputedStyle(t).overflowX);
+      (own ? t : t.parentElement)?.classList.add('qurio-wide');
+    });
+    document.querySelectorAll(WIDE).forEach(mark);
+  };
+  const soon = () => {
+    if (!pending) pending = requestAnimationFrame(markAll);
+  };
+  document.addEventListener(
+    'scroll',
+    e => {
+      const t = e.target;
+      if (t instanceof Element && t.matches(WIDE)) mark(t);
+    },
+    true
+  );
   new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', soon);
 

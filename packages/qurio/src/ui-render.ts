@@ -4,6 +4,8 @@
 // The state lives here: a message from a control goes through the app's update, then its view is drawn
 // again. update and view are the app's own qurio functions (curried: update msg state).
 
+import { messageOf } from './errors.js';
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface RenderHost {
   React: any;
@@ -26,26 +28,49 @@ function makeApp(host: RenderHost) {
     const ref = React.useRef(null);
     const key = JSON.stringify(spec);
     React.useEffect(() => {
-      let view: any, gone = false;
+      let view: any,
+        gone = false;
       const node = ref.current as HTMLElement | null;
       if (!node) return;
       const frame = requestAnimationFrame(() => {
-        void Promise.resolve(host.drawChart(node, JSON.parse(key))).then(v => { view = v; if (gone) view?.finalize?.(); }).catch(e => { node.textContent = `chart: ${e?.message ?? e}`; });
+        void Promise.resolve(host.drawChart(node, JSON.parse(key)))
+          .then(v => {
+            view = v;
+            if (gone) view?.finalize?.();
+          })
+          .catch(e => {
+            node.textContent = `chart: ${messageOf(e)}`;
+          });
       });
-      return () => { gone = true; cancelAnimationFrame(frame); view?.finalize?.(); };
+      return () => {
+        gone = true;
+        cancelAnimationFrame(frame);
+        view?.finalize?.();
+      };
     }, [key]);
     return h('div', { className: 'qa-chart', ref });
   };
 
   // a 3D view (space module): three.js is loaded the first time one is shown; the camera stays where it was
   const Scene = ({ data }: { data: unknown }) => {
-    const ref = React.useRef(null), keep = React.useRef({});
+    const ref = React.useRef(null),
+      keep = React.useRef({});
     React.useEffect(() => {
-      let stop: (() => void) | undefined, gone = false;
+      let stop: (() => void) | undefined,
+        gone = false;
       const node = ref.current as HTMLElement | null;
       if (!node) return;
-      void import('./scene-render.js').then(m => { if (!gone) stop = m.mountScene(node, data as any, keep.current); }).catch(e => { node.textContent = `3D view: ${e?.message ?? e}`; });
-      return () => { gone = true; stop?.(); };
+      void import('./scene-render.js')
+        .then(m => {
+          if (!gone) stop = m.mountScene(node, data as any, keep.current);
+        })
+        .catch(e => {
+          node.textContent = `3D view: ${messageOf(e)}`;
+        });
+      return () => {
+        gone = true;
+        stop?.();
+      };
     }, [data]);
     return h('div', { className: 'qa-chart qa-scene', ref });
   };
@@ -53,81 +78,234 @@ function makeApp(host: RenderHost) {
   // marks drawn over a field or a picture: kind says the shape, label is written above
   const drawMarks = (c: CanvasRenderingContext2D, marks: any[] | undefined, sx: number, sy: number) => {
     const u = Math.max(5, Math.min(sx, sy) * 1.6);
-      for (const m of marks ?? []) {
-        const x = (Number(m.x) + 0.5) * sx, y = (Number(m.y) + 0.5) * sy;
-        c.lineWidth = 2; c.strokeStyle = '#1d1f24'; c.fillStyle = '#1d1f24';
-        switch (m.kind) {
-          case 'target': c.fillStyle = '#e8853d'; c.beginPath(); c.moveTo(x, y - u * 1.6); c.lineTo(x + u * 0.8, y + u * 0.6); c.lineTo(x - u * 0.8, y + u * 0.6); c.closePath(); c.fill(); c.stroke(); break;
-          case 'protect': c.fillStyle = '#2ba678'; c.fillRect(x - u * 0.7, y - u * 0.4, u * 1.4, u); c.strokeRect(x - u * 0.7, y - u * 0.4, u * 1.4, u); c.beginPath(); c.moveTo(x - u, y - u * 0.4); c.lineTo(x, y - u * 1.3); c.lineTo(x + u, y - u * 0.4); c.closePath(); c.fill(); c.stroke(); break;
-          case 'sensor': c.beginPath(); c.moveTo(x - u * 0.55, y - u * 0.5); c.lineTo(x + u * 0.55, y - u * 0.5); c.lineTo(x, y + u * 0.4); c.closePath(); c.fill(); break;
-          case 'source': c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(x, y, u * 0.55, 0, 7); c.fill(); c.stroke(); break;
-          case 'guess': c.strokeStyle = '#3d7be0'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, u, 0, 7); c.stroke(); break;
-          case 'truth': c.lineWidth = 3; c.beginPath(); c.moveTo(x - u, y - u); c.lineTo(x + u, y + u); c.moveTo(x + u, y - u); c.lineTo(x - u, y + u); c.stroke(); break;
-          case 'smoke': c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.arc(x, y, Math.max(1.1, Math.min(sx, sy) * 0.42), 0, 7); c.fill(); break;
-          case 'fallen': c.fillStyle = '#8c8c8c'; c.fillRect(x - u, y, u * 2, u * 0.5); break;
-          default: c.beginPath(); c.arc(x, y, u * 0.4, 0, 7); c.fill();
-        }
-        if (m.label) { c.font = `600 ${Math.round(Math.max(11, u * 1.1))}px system-ui,sans-serif`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.85)'; c.strokeText(String(m.label), x, y - u * 1.9); c.fillStyle = '#1d1f24'; c.fillText(String(m.label), x, y - u * 1.9); }
+    for (const m of marks ?? []) {
+      const x = (Number(m.x) + 0.5) * sx,
+        y = (Number(m.y) + 0.5) * sy;
+      c.lineWidth = 2;
+      c.strokeStyle = '#1d1f24';
+      c.fillStyle = '#1d1f24';
+      switch (m.kind) {
+        case 'target':
+          c.fillStyle = '#e8853d';
+          c.beginPath();
+          c.moveTo(x, y - u * 1.6);
+          c.lineTo(x + u * 0.8, y + u * 0.6);
+          c.lineTo(x - u * 0.8, y + u * 0.6);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          break;
+        case 'protect':
+          c.fillStyle = '#2ba678';
+          c.fillRect(x - u * 0.7, y - u * 0.4, u * 1.4, u);
+          c.strokeRect(x - u * 0.7, y - u * 0.4, u * 1.4, u);
+          c.beginPath();
+          c.moveTo(x - u, y - u * 0.4);
+          c.lineTo(x, y - u * 1.3);
+          c.lineTo(x + u, y - u * 0.4);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          break;
+        case 'sensor':
+          c.beginPath();
+          c.moveTo(x - u * 0.55, y - u * 0.5);
+          c.lineTo(x + u * 0.55, y - u * 0.5);
+          c.lineTo(x, y + u * 0.4);
+          c.closePath();
+          c.fill();
+          break;
+        case 'source':
+          c.fillStyle = '#ffd23f';
+          c.beginPath();
+          c.arc(x, y, u * 0.55, 0, 7);
+          c.fill();
+          c.stroke();
+          break;
+        case 'guess':
+          c.strokeStyle = '#3d7be0';
+          c.lineWidth = 3;
+          c.beginPath();
+          c.arc(x, y, u, 0, 7);
+          c.stroke();
+          break;
+        case 'truth':
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(x - u, y - u);
+          c.lineTo(x + u, y + u);
+          c.moveTo(x + u, y - u);
+          c.lineTo(x - u, y + u);
+          c.stroke();
+          break;
+        case 'smoke':
+          c.fillStyle = 'rgba(255,255,255,.8)';
+          c.beginPath();
+          c.arc(x, y, Math.max(1.1, Math.min(sx, sy) * 0.42), 0, 7);
+          c.fill();
+          break;
+        case 'fallen':
+          c.fillStyle = '#8c8c8c';
+          c.fillRect(x - u, y, u * 2, u * 0.5);
+          break;
+        default:
+          c.beginPath();
+          c.arc(x, y, u * 0.4, 0, 7);
+          c.fill();
       }
+      if (m.label) {
+        c.font = `600 ${Math.round(Math.max(11, u * 1.1))}px system-ui,sans-serif`;
+        c.textAlign = 'center';
+        c.lineWidth = 3;
+        c.strokeStyle = 'rgba(255,255,255,.85)';
+        c.strokeText(String(m.label), x, y - u * 1.9);
+        c.fillStyle = '#1d1f24';
+        c.fillText(String(m.label), x, y - u * 1.9);
+      }
+    }
   };
 
   // a picture (ui.pixels): the program's own colours, drawn smoothly to the width of the page; taps and drags give
   // pixel positions (at most one message a frame while dragging)
   const Pixels = ({ o, tap }: { o: any; tap: (p: { x: number; y: number }) => void }) => {
-    const ref = React.useRef(null as HTMLCanvasElement | null), small = React.useRef(null as HTMLCanvasElement | null), down = React.useRef(false), pending = React.useRef(0);
-    const cols = Math.max(1, Math.round(o.columns)), rows = Math.max(1, Math.floor(o.red.length / cols));
+    const ref = React.useRef(null as HTMLCanvasElement | null),
+      small = React.useRef(null as HTMLCanvasElement | null),
+      down = React.useRef(false),
+      pending = React.useRef(0);
+    const cols = Math.max(1, Math.round(o.columns)),
+      rows = Math.max(1, Math.floor(o.red.length / cols));
     React.useEffect(() => {
-      const cv = ref.current; if (!cv) return;
+      const cv = ref.current;
+      if (!cv) return;
       let off = small.current;
-      if (!off || off.width !== cols || off.height !== rows) { off = document.createElement('canvas'); off.width = cols; off.height = rows; small.current = off; }
-      const g = off.getContext('2d')!, img = g.createImageData(cols, rows), d = img.data, R = o.red, G = o.green, B = o.blue;
-      for (let i = 0, n = cols * rows; i < n; i++) { d[4 * i] = R[i] * 255; d[4 * i + 1] = G[i] * 255; d[4 * i + 2] = B[i] * 255; d[4 * i + 3] = 255; }
+      if (!off || off.width !== cols || off.height !== rows) {
+        off = document.createElement('canvas');
+        off.width = cols;
+        off.height = rows;
+        small.current = off;
+      }
+      const g = off.getContext('2d')!,
+        img = g.createImageData(cols, rows),
+        d = img.data,
+        R = o.red,
+        G = o.green,
+        B = o.blue;
+      for (let i = 0, n = cols * rows; i < n; i++) {
+        d[4 * i] = R[i] * 255;
+        d[4 * i + 1] = G[i] * 255;
+        d[4 * i + 2] = B[i] * 255;
+        d[4 * i + 3] = 255;
+      }
       g.putImageData(img, 0, 0);
-      const W = cv.clientWidth || 320, H = Math.round(W * rows / cols), r = Math.min(2, devicePixelRatio || 1);
-      if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); cv.style.height = H + 'px'; }
+      const W = cv.clientWidth || 320,
+        H = Math.round((W * rows) / cols),
+        r = Math.min(2, devicePixelRatio || 1);
+      if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) {
+        cv.width = Math.round(W * r);
+        cv.height = Math.round(H * r);
+        cv.style.height = H + 'px';
+      }
       const c = cv.getContext('2d')!;
-      c.setTransform(r, 0, 0, r, 0, 0); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(off, 0, 0, W, H);
+      c.setTransform(r, 0, 0, r, 0, 0);
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(off, 0, 0, W, H);
       drawMarks(c, o.marks, W / cols, H / rows);
     });
     const at = (ev: any) => {
       const rect = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
-      return { x: Math.max(0, Math.min(cols - 1, Math.floor((ev.clientX - rect.left) / rect.width * cols))), y: Math.max(0, Math.min(rows - 1, Math.floor((ev.clientY - rect.top) / rect.height * rows))) };
+      return {
+        x: Math.max(0, Math.min(cols - 1, Math.floor(((ev.clientX - rect.left) / rect.width) * cols))),
+        y: Math.max(0, Math.min(rows - 1, Math.floor(((ev.clientY - rect.top) / rect.height) * rows)))
+      };
     };
-    const onDown = (ev: any) => { down.current = true; try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch { /* fine */ } tap(at(ev)); };
+    const onDown = (ev: any) => {
+      down.current = true;
+      try {
+        ev.currentTarget.setPointerCapture(ev.pointerId);
+      } catch {
+        /* fine */
+      }
+      tap(at(ev));
+    };
     const onMove = (ev: any) => {
       if (!down.current || pending.current) return;
       const p = at(ev);
-      pending.current = requestAnimationFrame(() => { pending.current = 0; tap(p); });
+      pending.current = requestAnimationFrame(() => {
+        pending.current = 0;
+        tap(p);
+      });
     };
-    const onUp = () => { down.current = false; };
-    return h('canvas', { ref, className: 'qa-field qa-pixels', onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onUp });
+    const onUp = () => {
+      down.current = false;
+    };
+    return h('canvas', {
+      ref,
+      className: 'qa-field qa-pixels',
+      onPointerDown: onDown,
+      onPointerMove: onMove,
+      onPointerUp: onUp,
+      onPointerCancel: onUp
+    });
   };
 
   // a box of cells in 3D (ui.volume): three.js is loaded the first time; one view, updated in place
   const Volume = ({ data }: { data: any }) => {
-    const ref = React.useRef(null), view: any = React.useRef(null), latest: any = React.useRef(data);
+    const ref = React.useRef(null),
+      view: any = React.useRef(null),
+      latest: any = React.useRef(data);
     latest.current = data;
     React.useEffect(() => {
       let gone = false;
-      void import('./volume-render.js').then(m => { if (gone || !ref.current) return; view.current = m.mountVolume(ref.current); view.current.update(latest.current); })
-        .catch(e => { if (ref.current) (ref.current as HTMLElement).textContent = `3D view: ${e?.message ?? e}`; });
-      return () => { gone = true; view.current?.stop(); view.current = null; };
+      void import('./volume-render.js')
+        .then(m => {
+          if (gone || !ref.current) return;
+          view.current = m.mountVolume(ref.current);
+          view.current.update(latest.current);
+        })
+        .catch(e => {
+          if (ref.current) (ref.current as HTMLElement).textContent = `3D view: ${messageOf(e)}`;
+        });
+      return () => {
+        gone = true;
+        view.current?.stop();
+        view.current = null;
+      };
     }, []);
-    React.useEffect(() => { view.current?.update(data); }, [data]);
+    React.useEffect(() => {
+      view.current?.update(data);
+    }, [data]);
     return h('div', { className: 'qa-chart qa-volume', ref });
   };
 
   // a 3D model of named parts (ui.model), updated in place
   const Model = ({ data, pick }: { data: any; pick: (id: string) => void }) => {
-    const ref = React.useRef(null), view: any = React.useRef(null), latest: any = React.useRef(data), picker: any = React.useRef(pick);
-    latest.current = data; picker.current = pick;
+    const ref = React.useRef(null),
+      view: any = React.useRef(null),
+      latest: any = React.useRef(data),
+      picker: any = React.useRef(pick);
+    latest.current = data;
+    picker.current = pick;
     React.useEffect(() => {
       let gone = false;
-      void import('./model-render.js').then(m => { if (gone || !ref.current) return; view.current = m.mountModel(ref.current, (id: string) => picker.current(id)); view.current.update(latest.current); })
-        .catch(e => { if (ref.current) (ref.current as HTMLElement).textContent = `3D view: ${e?.message ?? e}`; });
-      return () => { gone = true; view.current?.stop(); view.current = null; };
+      void import('./model-render.js')
+        .then(m => {
+          if (gone || !ref.current) return;
+          view.current = m.mountModel(ref.current, (id: string) => picker.current(id));
+          view.current.update(latest.current);
+        })
+        .catch(e => {
+          if (ref.current) (ref.current as HTMLElement).textContent = `3D view: ${messageOf(e)}`;
+        });
+      return () => {
+        gone = true;
+        view.current?.stop();
+        view.current = null;
+      };
     }, []);
-    React.useEffect(() => { view.current?.update(data); }, [data]);
+    React.useEffect(() => {
+      view.current?.update(data);
+    }, [data]);
     return h('div', { className: 'qa-chart qa-model', ref });
   };
 
@@ -135,58 +313,114 @@ function makeApp(host: RenderHost) {
   const ImageInput = ({ e, got }: { e: any; got: (v: number[]) => void }) => {
     const [err, setErr] = React.useState('');
     const pick = (ev: any) => {
-      const file = ev.target.files && ev.target.files[0]; ev.target.value = '';
+      const file = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
       if (!file) return;
-      const url = URL.createObjectURL(file), img = new Image();
+      const url = URL.createObjectURL(file),
+        img = new Image();
       img.onload = () => {
-        const cols = Math.max(1, Math.round(e.c)), rows = Math.max(1, Math.round(e.r));
-        const cv = document.createElement('canvas'); cv.width = cols; cv.height = rows;
+        const cols = Math.max(1, Math.round(e.c)),
+          rows = Math.max(1, Math.round(e.r));
+        const cv = document.createElement('canvas');
+        cv.width = cols;
+        cv.height = rows;
         const g = cv.getContext('2d')!;
-        const s = Math.min(cols / img.naturalWidth, rows / img.naturalHeight), w = img.naturalWidth * s, hh = img.naturalHeight * s;
-        g.imageSmoothingQuality = 'high'; g.drawImage(img, (cols - w) / 2, (rows - hh) / 2, w, hh);
-        const d = g.getImageData(0, 0, cols, rows).data, out: number[] = [];
-        for (let i = 0; i < cols * rows; i++) { const a = d[4 * i + 3] / 255, lum = (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) / 255; out.push(a * (1 - lum)); }
-        URL.revokeObjectURL(url); setErr(''); got(out);
+        const s = Math.min(cols / img.naturalWidth, rows / img.naturalHeight),
+          w = img.naturalWidth * s,
+          hh = img.naturalHeight * s;
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, (cols - w) / 2, (rows - hh) / 2, w, hh);
+        const d = g.getImageData(0, 0, cols, rows).data,
+          out: number[] = [];
+        for (let i = 0; i < cols * rows; i++) {
+          const a = d[4 * i + 3] / 255,
+            lum = (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) / 255;
+          out.push(a * (1 - lum));
+        }
+        URL.revokeObjectURL(url);
+        setErr('');
+        got(out);
       };
-      img.onerror = () => { URL.revokeObjectURL(url); setErr('that file is not a picture this browser can read'); };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        setErr('that file is not a picture this browser can read');
+      };
       img.src = url;
     };
-    return h('label', { className: 'qa-button qa-upload' }, e.l,
+    return h(
+      'label',
+      { className: 'qa-button qa-upload' },
+      e.l,
       h('input', { type: 'file', accept: 'image/*', style: { display: 'none' }, onChange: pick }),
-      err ? h('span', { className: 'qa-error' }, ' ' + err) : null);
+      err ? h('span', { className: 'qa-error' }, ' ' + err) : null
+    );
   };
 
   // a field (ui.field): numbers as colours over a ground map, drawn on a canvas each time; a tap gives its cell position
-  const GROUND: [number, number, number][] = [[74, 59, 47], [201, 220, 181], [236, 229, 211], [185, 188, 200]]; // wall, soft, soil, rock
+  const GROUND: [number, number, number][] = [
+    [74, 59, 47],
+    [201, 220, 181],
+    [236, 229, 211],
+    [185, 188, 200]
+  ]; // wall, soft, soil, rock
   const groundAt = (t: number): [number, number, number] => {
-    const x = Math.max(0, Math.min(2, t)), seg = x < 0.5 ? 0 : x < 1 ? 1 : 2, f = seg === 0 ? x / 0.5 : seg === 1 ? (x - 0.5) / 0.5 : x - 1;
-    const a = GROUND[seg], b = GROUND[seg + 1];
+    const x = Math.max(0, Math.min(2, t)),
+      seg = x < 0.5 ? 0 : x < 1 ? 1 : 2,
+      f = seg === 0 ? x / 0.5 : seg === 1 ? (x - 0.5) / 0.5 : x - 1;
+    const a = GROUND[seg],
+      b = GROUND[seg + 1];
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
   };
   const Field = ({ o, tap }: { o: any; tap: (p: { x: number; y: number }) => void }) => {
-    const ref = React.useRef(null as HTMLCanvasElement | null), small = React.useRef(null as HTMLCanvasElement | null);
-    const cols = Math.max(1, Math.round(o.columns)), rows = Math.max(1, Math.ceil(o.values.length / cols));
+    const ref = React.useRef(null as HTMLCanvasElement | null),
+      small = React.useRef(null as HTMLCanvasElement | null);
+    const cols = Math.max(1, Math.round(o.columns)),
+      rows = Math.max(1, Math.ceil(o.values.length / cols));
     React.useEffect(() => {
-      const cv = ref.current; if (!cv) return;
+      const cv = ref.current;
+      if (!cv) return;
       let off = small.current;
-      if (!off || off.width !== cols || off.height !== rows) { off = document.createElement('canvas'); off.width = cols; off.height = rows; small.current = off; }
-      const g = off.getContext('2d')!, img = g.createImageData(cols, rows), d = img.data, range = Math.abs(Number(o.range)) || 1;
+      if (!off || off.width !== cols || off.height !== rows) {
+        off = document.createElement('canvas');
+        off.width = cols;
+        off.height = rows;
+        small.current = off;
+      }
+      const g = off.getContext('2d')!,
+        img = g.createImageData(cols, rows),
+        d = img.data,
+        range = Math.abs(Number(o.range)) || 1;
       for (let i = 0; i < cols * rows; i++) {
         const base = groundAt(o.ground && o.ground.length === o.values.length ? Number(o.ground[i]) : 1);
-        const v = Math.max(-1, Math.min(1, Number(o.values[i] ?? 0) / range)), a = Math.min(1, Math.abs(v) * 1.15);
+        const v = Math.max(-1, Math.min(1, Number(o.values[i] ?? 0) / range)),
+          a = Math.min(1, Math.abs(v) * 1.15);
         const w = v >= 0 ? [215, 38, 61] : [27, 108, 168];
-        d[4 * i] = base[0] + (w[0] - base[0]) * a; d[4 * i + 1] = base[1] + (w[1] - base[1]) * a; d[4 * i + 2] = base[2] + (w[2] - base[2]) * a; d[4 * i + 3] = 255;
+        d[4 * i] = base[0] + (w[0] - base[0]) * a;
+        d[4 * i + 1] = base[1] + (w[1] - base[1]) * a;
+        d[4 * i + 2] = base[2] + (w[2] - base[2]) * a;
+        d[4 * i + 3] = 255;
       }
       g.putImageData(img, 0, 0);
-      const W = cv.clientWidth || 320, H = Math.round(W * rows / cols), r = Math.min(2, devicePixelRatio || 1);
-      if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); cv.style.height = H + 'px'; }
+      const W = cv.clientWidth || 320,
+        H = Math.round((W * rows) / cols),
+        r = Math.min(2, devicePixelRatio || 1);
+      if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) {
+        cv.width = Math.round(W * r);
+        cv.height = Math.round(H * r);
+        cv.style.height = H + 'px';
+      }
       const c = cv.getContext('2d')!;
-      c.setTransform(r, 0, 0, r, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(off, 0, 0, W, H);
+      c.setTransform(r, 0, 0, r, 0, 0);
+      c.imageSmoothingEnabled = true;
+      c.drawImage(off, 0, 0, W, H);
       drawMarks(c, o.marks, W / cols, H / rows);
     });
     const onDown = (ev: any) => {
       const rect = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
-      tap({ x: Math.max(0, Math.min(cols - 1, Math.floor((ev.clientX - rect.left) / rect.width * cols))), y: Math.max(0, Math.min(rows - 1, Math.floor((ev.clientY - rect.top) / rect.height * rows))) });
+      tap({
+        x: Math.max(0, Math.min(cols - 1, Math.floor(((ev.clientX - rect.left) / rect.width) * cols))),
+        y: Math.max(0, Math.min(rows - 1, Math.floor(((ev.clientY - rect.top) / rect.height) * rows)))
+      });
     };
     return h('canvas', { ref, className: 'qa-field', onPointerDown: onDown });
   };
@@ -194,10 +428,13 @@ function makeApp(host: RenderHost) {
   const fmt = (x: number) => {
     if (!Number.isFinite(x)) return String(x);
     const a = Math.abs(x);
-    return a >= 1e6 || (a > 0 && a < 1e-3) ? x.toPrecision(3) : (+x.toPrecision(4)).toLocaleString('en-US', { maximumFractionDigits: 6 });
+    return a >= 1e6 || (a > 0 && a < 1e-3)
+      ? x.toPrecision(3)
+      : (+x.toPrecision(4)).toLocaleString('en-US', { maximumFractionDigits: 6 });
   };
   const niceStep = (lo: number, hi: number) => {
-    const raw = Math.abs(hi - lo) / 200 || 1, p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const raw = Math.abs(hi - lo) / 200 || 1,
+      p = Math.pow(10, Math.floor(Math.log10(raw)));
     return [1, 2, 5, 10].map(k => k * p).find(s => s >= raw) ?? raw;
   };
 
@@ -205,51 +442,163 @@ function makeApp(host: RenderHost) {
     if (e === null || typeof e !== 'object') return h('span', null, String(e));
     const kids = (xs: any[]) => (xs ?? []).map((x, i) => h(El, { key: i, e: x, send }));
     switch (e.$ui) {
-      case 'text': return h('p', { className: 'qa-text' }, e.t);
-      case 'heading': return h('h2', { className: 'qa-heading' }, e.t);
-      case 'note': return h('p', { className: 'qa-note' }, e.t);
-      case 'column': return h('div', { className: 'qa-column' }, kids(e.xs));
-      case 'row': return h('div', { className: 'qa-row' }, kids(e.xs));
-      case 'grid': return h('div', { className: 'qa-grid' }, kids(e.xs));
-      case 'card': return h('section', { className: 'qa-card' }, e.t ? h('h3', { className: 'qa-card-title' }, e.t) : null, kids(e.xs));
-      case 'stat': return h('div', { className: 'qa-stat' }, h('div', { className: 'qa-stat-value' }, e.t), h('div', { className: 'qa-stat-label' }, e.l));
-      case 'chart': return h(Chart, { spec: e.spec });
-      case 'scene': return h(Scene, { data: e.data });
-      case 'field': return h(Field, { o: e.o, tap: (p: { x: number; y: number }) => send(e.f(p)) });
-      case 'pixels': return h(Pixels, { o: e.o, tap: (p: { x: number; y: number }) => send(e.f(p)) });
-      case 'table': return h('div', { className: 'qa-table' },
-        h('div', { className: 'qa-table-scroll' }, h('table', null,
-          h('thead', null, h('tr', null, e.cols.map((c: string) => h('th', { key: c }, c)))),
-          h('tbody', null, e.cells.map((r: any[], i: number) => h('tr', { key: i }, r.map((c, j) => h('td', { key: j, className: c.n ? 'qa-num' : undefined }, c.t))))))),
-        h('div', { className: 'qa-note' }, e.n > e.cells.length ? `the first ${e.cells.length} of ${e.n.toLocaleString('en-US')} rows` : `${e.n.toLocaleString('en-US')} row${e.n === 1 ? '' : 's'}`));
+      case 'text':
+        return h('p', { className: 'qa-text' }, e.t);
+      case 'heading':
+        return h('h2', { className: 'qa-heading' }, e.t);
+      case 'note':
+        return h('p', { className: 'qa-note' }, e.t);
+      case 'column':
+        return h('div', { className: 'qa-column' }, kids(e.xs));
+      case 'row':
+        return h('div', { className: 'qa-row' }, kids(e.xs));
+      case 'grid':
+        return h('div', { className: 'qa-grid' }, kids(e.xs));
+      case 'card':
+        return h(
+          'section',
+          { className: 'qa-card' },
+          e.t ? h('h3', { className: 'qa-card-title' }, e.t) : null,
+          kids(e.xs)
+        );
+      case 'stat':
+        return h(
+          'div',
+          { className: 'qa-stat' },
+          h('div', { className: 'qa-stat-value' }, e.t),
+          h('div', { className: 'qa-stat-label' }, e.l)
+        );
+      case 'chart':
+        return h(Chart, { spec: e.spec });
+      case 'scene':
+        return h(Scene, { data: e.data });
+      case 'field':
+        return h(Field, { o: e.o, tap: (p: { x: number; y: number }) => send(e.f(p)) });
+      case 'pixels':
+        return h(Pixels, { o: e.o, tap: (p: { x: number; y: number }) => send(e.f(p)) });
+      case 'table':
+        return h(
+          'div',
+          { className: 'qa-table' },
+          h(
+            'div',
+            { className: 'qa-table-scroll' },
+            h(
+              'table',
+              null,
+              h(
+                'thead',
+                null,
+                h(
+                  'tr',
+                  null,
+                  e.cols.map((c: string) => h('th', { key: c }, c))
+                )
+              ),
+              h(
+                'tbody',
+                null,
+                e.cells.map((r: any[], i: number) =>
+                  h(
+                    'tr',
+                    { key: i },
+                    r.map((c, j) => h('td', { key: j, className: c.n ? 'qa-num' : undefined }, c.t))
+                  )
+                )
+              )
+            )
+          ),
+          h(
+            'div',
+            { className: 'qa-note' },
+            e.n > e.cells.length
+              ? `the first ${e.cells.length} of ${e.n.toLocaleString('en-US')} rows`
+              : `${e.n.toLocaleString('en-US')} row${e.n === 1 ? '' : 's'}`
+          )
+        );
       case 'slider': {
         const step = niceStep(e.lo, e.hi);
-        return h('label', { className: 'qa-control' },
+        return h(
+          'label',
+          { className: 'qa-control' },
           h('span', { className: 'qa-label' }, e.l, h('span', { className: 'qa-value' }, fmt(e.v))),
-          h('input', { type: 'range', min: e.lo, max: e.hi, step, value: e.v, onChange: (ev: any) => send(e.f(Number(ev.target.value))),
-            style: { '--qa-fill': `${((e.v - e.lo) / (e.hi - e.lo || 1)) * 100}%` } }));
+          h('input', {
+            type: 'range',
+            min: e.lo,
+            max: e.hi,
+            step,
+            value: e.v,
+            onChange: (ev: any) => send(e.f(Number(ev.target.value))),
+            style: { '--qa-fill': `${((e.v - e.lo) / (e.hi - e.lo || 1)) * 100}%` }
+          })
+        );
       }
       case 'choose':
-        return h('div', { className: 'qa-control' },
+        return h(
+          'div',
+          { className: 'qa-control' },
           h('span', { className: 'qa-label' }, e.l),
           e.os.length <= 4
-            ? h('div', { className: 'qa-segments', role: 'radiogroup', 'aria-label': e.l },
-              e.os.map((o: string) => h('button', { key: o, type: 'button', role: 'radio', 'aria-checked': o === e.v, className: o === e.v ? 'qa-on' : '', onClick: () => send(e.f(o)) }, o)))
-            : h('select', { value: e.v, onChange: (ev: any) => send(e.f(ev.target.value)), 'aria-label': e.l }, e.os.map((o: string) => h('option', { key: o, value: o }, o))));
+            ? h(
+                'div',
+                { className: 'qa-segments', role: 'radiogroup', 'aria-label': e.l },
+                e.os.map((o: string) =>
+                  h(
+                    'button',
+                    {
+                      key: o,
+                      type: 'button',
+                      role: 'radio',
+                      'aria-checked': o === e.v,
+                      className: o === e.v ? 'qa-on' : '',
+                      onClick: () => send(e.f(o))
+                    },
+                    o
+                  )
+                )
+              )
+            : h(
+                'select',
+                { value: e.v, onChange: (ev: any) => send(e.f(ev.target.value)), 'aria-label': e.l },
+                e.os.map((o: string) => h('option', { key: o, value: o }, o))
+              )
+        );
       case 'toggle':
-        return h('label', { className: 'qa-control qa-toggle' },
+        return h(
+          'label',
+          { className: 'qa-control qa-toggle' },
           h('span', { className: 'qa-label' }, e.l),
-          h('input', { type: 'checkbox', role: 'switch', checked: !!e.v, onChange: (ev: any) => send(e.f(ev.target.checked)) }));
-      case 'button': return h('button', { type: 'button', className: 'qa-button', onClick: () => send(e.m) }, e.l);
-      case 'volume': return h(Volume, { data: e.d });
-      case 'model': return h(Model, { data: e.d, pick: (id: string) => send(e.f(id)) });
-      case 'imageInput': return h(ImageInput, { e, got: (v: number[]) => send(e.f(v)) });
+          h('input', {
+            type: 'checkbox',
+            role: 'switch',
+            checked: !!e.v,
+            onChange: (ev: any) => send(e.f(ev.target.checked))
+          })
+        );
+      case 'button':
+        return h('button', { type: 'button', className: 'qa-button', onClick: () => send(e.m) }, e.l);
+      case 'volume':
+        return h(Volume, { data: e.d });
+      case 'model':
+        return h(Model, { data: e.d, pick: (id: string) => send(e.f(id)) });
+      case 'imageInput':
+        return h(ImageInput, { e, got: (v: number[]) => send(e.f(v)) });
       case 'textbox':
-        return h('label', { className: 'qa-control' },
+        return h(
+          'label',
+          { className: 'qa-control' },
           h('span', { className: 'qa-label' }, e.l),
-          h('input', { type: 'text', className: 'qa-input', value: e.v, onChange: (ev: any) => send(e.f(ev.target.value)) }));
-      case 'page': return h(Page, { e, send });
-      default: return h('pre', { className: 'qa-error' }, `not something ui can draw: ${JSON.stringify(e).slice(0, 80)}`);
+          h('input', {
+            type: 'text',
+            className: 'qa-input',
+            value: e.v,
+            onChange: (ev: any) => send(e.f(ev.target.value))
+          })
+        );
+      case 'page':
+        return h(Page, { e, send });
+      default:
+        return h('pre', { className: 'qa-error' }, `not something ui can draw: ${JSON.stringify(e).slice(0, 80)}`);
     }
   };
 
@@ -257,23 +606,42 @@ function makeApp(host: RenderHost) {
   const Page = ({ e, send }: { e: any; send: (m: unknown) => void }) => {
     const [open, setOpen] = React.useState(false);
     const kids = (xs: any[]) => (xs ?? []).map((x, i) => h(El, { key: i, e: x, send }));
-    return h('div', { className: 'qa-page' },
+    return h(
+      'div',
+      { className: 'qa-page' },
       h('header', { className: 'qa-top' }, h('h1', null, e.t)),
-      h('div', { className: 'qa-body' },
-        e.side?.length ? h('aside', { className: `qa-side${open ? ' qa-open' : ''}` },
-          h('button', { type: 'button', className: 'qa-fold', 'aria-expanded': open, onClick: () => setOpen(!open) }, h('span', null, 'Controls'), h('span', { className: 'qa-chev', 'aria-hidden': true }, '›')),
-          h('div', { className: 'qa-side-body' }, kids(e.side))) : null,
-        h('main', { className: 'qa-main' }, kids(e.xs))));
+      h(
+        'div',
+        { className: 'qa-body' },
+        e.side?.length
+          ? h(
+              'aside',
+              { className: `qa-side${open ? ' qa-open' : ''}` },
+              h(
+                'button',
+                { type: 'button', className: 'qa-fold', 'aria-expanded': open, onClick: () => setOpen(!open) },
+                h('span', null, 'Controls'),
+                h('span', { className: 'qa-chev', 'aria-hidden': true }, '›')
+              ),
+              h('div', { className: 'qa-side-body' }, kids(e.side))
+            )
+          : null,
+        h('main', { className: 'qa-main' }, kids(e.xs))
+      )
+    );
   };
 
   return function App({ app, className }: { app: any; className?: string }) {
     // the state: the app's init, or (ui.kept) the state kept from the last visit if it still has init's shape
     const storeKey = app.key ? `qurio:${app.key}` : null;
     const first = () => {
-      if (storeKey) try {
-        const kept = JSON.parse(localStorage.getItem(storeKey) ?? 'null');
-        if (kept !== null && !app.conforms(kept)) return kept;
-      } catch { /* no storage here, or nothing usable kept */ }
+      if (storeKey)
+        try {
+          const kept = JSON.parse(localStorage.getItem(storeKey) ?? 'null');
+          if (kept !== null && !app.conforms(kept)) return kept;
+        } catch {
+          /* no storage here, or nothing usable kept */
+        }
       return app.init;
     };
     const [state, setState] = React.useState(() => ({ s: first(), error: null as string | null }));
@@ -281,42 +649,96 @@ function makeApp(host: RenderHost) {
     const live = React.useRef(true);
     const sendRef = React.useRef((_m: unknown) => {});
     const frames = React.useRef(new Set<number>());
-    const ctx = React.useMemo(() => ({
-      later: (f: () => void, ms: number) => { const t = setTimeout(() => { timers.current.delete(t); if (live.current) f(); }, ms); timers.current.add(t); },
-      frame: (f: (ts: number) => void) => { const id = requestAnimationFrame(ts => { frames.current.delete(id); if (live.current) f(ts); }); frames.current.add(id); }
-    }), []);
+    const ctx = React.useMemo(
+      () => ({
+        later: (f: () => void, ms: number) => {
+          const t = setTimeout(() => {
+            timers.current.delete(t);
+            if (live.current) f();
+          }, ms);
+          timers.current.add(t);
+        },
+        frame: (f: (ts: number) => void) => {
+          const id = requestAnimationFrame(ts => {
+            frames.current.delete(id);
+            if (live.current) f(ts);
+          });
+          frames.current.add(id);
+        }
+      }),
+      []
+    );
     // a command runs after the state it came with is in place; what it finds comes back as a message
-    const run = React.useCallback((cmd: any) => {
-      if (!cmd || typeof cmd.run !== 'function') return;
-      queueMicrotask(() => { try { cmd.run((m: unknown) => { if (live.current) sendRef.current(m); }, ctx); } catch (e: any) { setState((st: any) => ({ ...st, error: `${cmd.d}: ${e?.message ?? e}` })); } });
-    }, [ctx]);
+    const run = React.useCallback(
+      (cmd: any) => {
+        if (!cmd || typeof cmd.run !== 'function') return;
+        queueMicrotask(() => {
+          try {
+            cmd.run((m: unknown) => {
+              if (live.current) sendRef.current(m);
+            }, ctx);
+          } catch (e) {
+            setState((st: any) => ({ ...st, error: `${cmd.d}: ${messageOf(e)}` }));
+          }
+        });
+      },
+      [ctx]
+    );
     // the state is kept in a ref too, so that a message is applied at once, in order, and its command known
     const current = React.useRef(state.s);
-    const send = React.useCallback((msg: unknown) => {
-      let next: any, cmd: any;
-      try {
-        const r = app.update(msg)(current.current);
-        if (app.program) { next = r.state; cmd = r.cmd; } else next = r;
-      } catch (e: any) { setState((st: any) => ({ ...st, error: `update: ${e?.message ?? e}` })); return; }
-      current.current = next;
-      setState({ s: next, error: null });
-      run(cmd);
-    }, [app, run]);
+    const send = React.useCallback(
+      (msg: unknown) => {
+        let next: any, cmd: any;
+        try {
+          const r = app.update(msg)(current.current);
+          if (app.program) {
+            next = r.state;
+            cmd = r.cmd;
+          } else next = r;
+        } catch (e) {
+          setState((st: any) => ({ ...st, error: `update: ${messageOf(e)}` }));
+          return;
+        }
+        current.current = next;
+        setState({ s: next, error: null });
+        run(cmd);
+      },
+      [app, run]
+    );
     sendRef.current = send;
     React.useEffect(() => {
       live.current = true;
       if (app.program) run(app.start);
-      return () => { live.current = false; timers.current.forEach(clearTimeout); timers.current.clear(); frames.current.forEach(cancelAnimationFrame); frames.current.clear(); };
+      return () => {
+        live.current = false;
+        timers.current.forEach(clearTimeout);
+        timers.current.clear();
+        frames.current.forEach(cancelAnimationFrame);
+        frames.current.clear();
+      };
     }, [app]);
     React.useEffect(() => {
-      if (storeKey) try { localStorage.setItem(storeKey, JSON.stringify(state.s)); } catch { /* storage full or off */ }
+      if (storeKey)
+        try {
+          localStorage.setItem(storeKey, JSON.stringify(state.s));
+        } catch {
+          /* storage full or off */
+        }
     }, [state.s]);
-    let tree: any, viewError: string | null = null;
-    try { tree = app.view(state.s); } catch (e: any) { viewError = `view: ${e?.message ?? e}`; }
+    let tree: any,
+      viewError: string | null = null;
+    try {
+      tree = app.view(state.s);
+    } catch (e) {
+      viewError = `view: ${messageOf(e)}`;
+    }
     const error = state.error ?? viewError;
-    return h('div', { className: `qa-app${className ? ' ' + className : ''}` },
+    return h(
+      'div',
+      { className: `qa-app${className ? ' ' + className : ''}` },
       error ? h('div', { className: 'qa-error', role: 'alert' }, error) : null,
-      tree !== undefined ? h(El, { e: tree, send }) : null);
+      tree !== undefined ? h(El, { e: tree, send }) : null
+    );
   };
 }
 

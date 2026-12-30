@@ -20,6 +20,7 @@ jobs:
       - run: pip install "jupyterlab>=4.6,<4.7" "jupyterlite-core==0.8.*" ipykernel pytest
       - run: npm ci
       - run: npm run check:core
+      - run: npm run lint
       - run: npm run build
       - run: npm test
       - run: npm run check:notebooks

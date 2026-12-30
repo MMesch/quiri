@@ -11,7 +11,8 @@ All from the repository root unless noted.
 |---|---|
 | Install | `npm install` (workspaces: `packages/qurio`, `packages/jupyter`, `packages/jupyterlite`) |
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
-| TypeScript only (enough for tests and notebooks) | `cd packages/qurio && npx tsc` |
+| TypeScript only (enough for tests and notebooks) | `npm run tsc -w qurio` (embeds the runtime files, then tsc) |
+| Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
 | Unit tests (96, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
@@ -24,8 +25,8 @@ All from the repository root unless noted.
 | Serve it like the artifact host | `python3 site/test/serve.py 8771 eval sameorigin` (the kernel needs eval) |
 | Smoke-test a notebook in headless Chrome | `node site/test/smoke.mjs 8771 units.ipynb` |
 
-Before calling a change done: `npx tsc`, `npm test`, `npm run check:notebooks`, and `qurio check` on
-every example. Notebooks or apps that draw: build and look at them in a browser.
+Before calling a change done: `npm run build`, `npm test`, `npm run lint`, `npm run check:notebooks`,
+and `npm run check:examples`. Notebooks or apps that draw: build and look at them in a browser.
 
 ## Conventions
 
@@ -64,18 +65,26 @@ every example. Notebooks or apps that draw: build and look at them in a browser.
   refinements via `solver.ts`/`verify.ts`, type classes, exhaustiveness.
 - `codegen.ts` JS code generation, including the GPU planner (`gpuCall`/`gpuPlan`/`gpuPlanOf`).
 - `inline.ts` whole-program specialisation for built apps (`spec`).
-- `prelude.ts` BUILTINS (types of built-ins) and the runtime string `rt`; imports `UI_BUILTINS`
+- `prelude.ts` BUILTINS (types of built-ins) and the qurio-source prelude; imports `UI_BUILTINS`
   (ui.ts) and `GPU_BUILTINS` (gpu.ts).
+- `runtime/*.js` the runtimes (core `rt`, ad, gpu, ui, space, bayes, lazy, tables, grids): plain
+  JavaScript, one expression per file, evaluated in the session's realm. `embed-runtime.mjs` turns
+  them into the string constants in `runtime/text.ts` (generated, not committed). Edit the .js files.
+- `generators.ts` random values for testing laws; `help.ts` the help texts; `errors.ts` reading
+  thrown values (`messageOf`, `stackOf`, `atOf`): use these instead of `catch (e: any)`.
 - `modules.ts` library modules (what `import` brings in); `names.ts` free names per cell;
   `docs.ts` the help texts (`%help`).
 - `session.ts` a notebook session: cells, page-order names, the reactive cell graph, loads
   `UI_RUNTIME` and `GPU_RUNTIME`.
 - `ui.ts` / `ui-render.ts` Elm-style apps drawn by React; `volume-render.ts` (`ui.volume`),
   `model-render.ts` (`ui.model`), space (3D views, three.js).
-- `gpu.ts` the WebGPU runtime (`rt.gpu`): device, buffer pool, resident results, error scope.
+- `gpu.ts` the GPU built-ins; its runtime (`rt.gpu`: device, buffer pool, resident results, error
+  scope) is `runtime/gpu.js`.
 - `bin/qurio.mjs` the command line: run, check, build.
 
-Possible further split of `packages/qurio`: compiler (syntax…inline, no DOM), runtime, ui (ui, gpu,
+`session.ts` (about 2,400 lines) is still one class; splitting it (the editor support from
+`complete` to `inspectAt`, the magics, the run planning) is the next refactor. Possible further split
+of `packages/qurio`: compiler (syntax…inline, no DOM), runtime, ui (ui, gpu,
 volume, model, space renderers), `libs/*`. The seams are the imports named above: the prelude's
 UI_BUILTINS/GPU_BUILTINS and the session's UI_RUNTIME/GPU_RUNTIME.
 

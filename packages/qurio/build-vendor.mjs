@@ -17,14 +17,28 @@ const out = join(here, 'assets/qurio/npm');
 mkdirSync(npmDir, { recursive: true });
 mkdirSync(out, { recursive: true });
 if (!existsSync(join(npmDir, 'package.json'))) writeFileSync(join(npmDir, 'package.json'), '{"private":true}');
-execFileSync('npm', ['install', '--no-audit', '--no-fund', '--prefix', npmDir, ...pkgs, 'apache-arrow@^21.2.0'], { stdio: 'inherit' });
+execFileSync('npm', ['install', '--no-audit', '--no-fund', '--prefix', npmDir, ...pkgs, 'apache-arrow@^21.2.0'], {
+  stdio: 'inherit'
+});
 await esbuild.build({
   stdin: { contents: 'export * from "apache-arrow";', resolveDir: npmDir },
-  bundle: true, format: 'esm', minify: true, outfile: join(here, 'assets/qurio/arrow.js'), logLevel: 'warning'
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  outfile: join(here, 'assets/qurio/arrow.js'),
+  logLevel: 'warning'
 });
 
-const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? (f === 'node_modules' ? [] : walk(p)) : [p]; });
-const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\n\s*\n+/g, '\n');
+const walk = d =>
+  readdirSync(d).flatMap(f => {
+    const p = join(d, f);
+    return statSync(p).isDirectory() ? (f === 'node_modules' ? [] : walk(p)) : [p];
+  });
+const strip = s =>
+  s
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '')
+    .replace(/\n\s*\n+/g, '\n');
 
 const index = {};
 for (const name of pkgs) {
@@ -33,7 +47,11 @@ for (const name of pkgs) {
   const file = name.replace(/\//g, '__');
   await esbuild.build({
     stdin: { contents: `export * from ${JSON.stringify(name)};`, resolveDir: npmDir },
-    bundle: true, format: 'esm', minify: true, outfile: join(out, `${file}.js`), logLevel: 'warning'
+    bundle: true,
+    format: 'esm',
+    minify: true,
+    outfile: join(out, `${file}.js`),
+    logLevel: 'warning'
   });
   const files = {};
   for (const p of walk(dir)) if (/\.d\.[mc]?ts$/.test(p)) files[relative(dir, p)] = strip(readFileSync(p, 'utf8'));
@@ -53,8 +71,15 @@ for (const top of readdirSync(nm).sort()) {
     if (!existsSync(join(dir, 'package.json')) || name.startsWith('@types/') || name === 'undici-types') continue;
     const pj = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     const f = readdirSync(dir).find(x => /^(licen[cs]e|copying)(\.|$)/i.test(x));
-    notices.push(`${pj.name} ${pj.version} (${pj.license})\n${'-'.repeat(60)}\n` + (f ? readFileSync(join(dir, f), 'utf8').trim() : `License: ${pj.license}`));
-    for (const extra of ['NOTICE', 'NOTICE.txt']) if (existsSync(join(dir, extra))) notices.push(readFileSync(join(dir, extra), 'utf8').trim());
+    notices.push(
+      `${pj.name} ${pj.version} (${pj.license})\n${'-'.repeat(60)}\n` +
+        (f ? readFileSync(join(dir, f), 'utf8').trim() : `License: ${pj.license}`)
+    );
+    for (const extra of ['NOTICE', 'NOTICE.txt'])
+      if (existsSync(join(dir, extra))) notices.push(readFileSync(join(dir, extra), 'utf8').trim());
   }
 }
-writeFileSync(join(here, 'assets/qurio/THIRD-PARTY-LICENSES.txt'), 'Third-party software vendored into the qurio kernel (assets/qurio).\n\n' + notices.join('\n\n\n') + '\n');
+writeFileSync(
+  join(here, 'assets/qurio/THIRD-PARTY-LICENSES.txt'),
+  'Third-party software vendored into the qurio kernel (assets/qurio).\n\n' + notices.join('\n\n\n') + '\n'
+);

@@ -2,13 +2,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, readFileSync, copyFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newSession } from './node-session.mjs';
 
 const here = new URL('..', import.meta.url).pathname;
-const qurio = (...args) => { try { return { code: 0, out: execFileSync('node', [join(here, 'bin/qurio.mjs'), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }; } catch (e) { return { code: e.status, out: String(e.stdout) + String(e.stderr) }; } };
+const qurio = (...args) => {
+  try {
+    return {
+      code: 0,
+      out: execFileSync('node', [join(here, 'bin/qurio.mjs'), ...args], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe']
+      })
+    };
+  } catch (e) {
+    return { code: e.status, out: String(e.stdout) + String(e.stderr) };
+  }
+};
 
 function folder(files) {
   const d = mkdtempSync(join(tmpdir(), 'qurio-'));
@@ -65,7 +77,10 @@ test('ui.app: update and view are the program functions; the view is plain data'
 
 test('ui: a control whose message has the wrong type is a type error', async () => {
   const s = await newSession(folder({}));
-  const r = await s.execute('import ui\ntype Msg = Pick Str\nv := ui.slider "x" 0 1 0.5 Pick', { log: () => {}, display: () => {} });
+  const r = await s.execute('import ui\ntype Msg = Pick Str\nv := ui.slider "x" 0 1 0.5 Pick', {
+    log: () => {},
+    display: () => {}
+  });
   assert.equal(r.status, 'error');
 });
 
@@ -91,7 +106,8 @@ test('qurio run, check and build', () => {
 test('ui.program: update returns a command; commands run and send messages back', async () => {
   const d = folder({ 'rows.csv': 'a,b\n1,x\n2,y\n', 'bad.csv': 'a\nhello\n' });
   const s = await newSession(d);
-  const r = await s.execute(`import ui
+  const r = await s.execute(
+    `import ui
 import frames (readCsv)
 start <- readCsv "rows.csv"
 type Msg row = Load Str | Got (List row) | Failed Str | Roll | Rolled Num
@@ -102,7 +118,9 @@ update msg st := match msg with
   | Roll     -> { state = st, cmd = ui.random Rolled }
   | Rolled x -> ui.only { st with n = x }
 main := ui.program { init = { n = 0, err = "" }, start = ui.none, update = update, view = \\st -> ui.text st.err }
-`, { log: () => {}, display: () => {} });
+`,
+    { log: () => {}, display: () => {} }
+  );
   assert.equal(r.status, 'ok', JSON.stringify(r));
   const app = s.env.main;
   const step = (msg, st) => app.update(msg)(st);
@@ -151,9 +169,13 @@ test('proof: an induction checked step by step; a step that skips, or uses what 
   assert.equal(r.status, 'error');
   assert.match(r.evalue, /overlaps an earlier case/);
   // the cases must cover every form, and every step has the statement's type
-  r = await run(`proof gap (xs : List Num) : append xs [] == xs\n  | [x, ..rest] -> append [x, ..rest] [] == [x, ..rest]`);
+  r = await run(
+    `proof gap (xs : List Num) : append xs [] == xs\n  | [x, ..rest] -> append [x, ..rest] [] == [x, ..rest]`
+  );
   assert.match(r.evalue, /no case for \[\]/);
-  r = await run(`proof typed (xs : List Num) : sum xs == sum xs + 0\n  | [] -> sum [] == "zero" == 0\n  | [x, ..rest] -> sum [x, ..rest] == sum [x, ..rest] + 0`);
+  r = await run(
+    `proof typed (xs : List Num) : sum xs == sum xs + 0\n  | [] -> sum [] == "zero" == 0\n  | [x, ..rest] -> sum [x, ..rest] == sum [x, ..rest] + 0`
+  );
   assert.match(r.evalue, /expected Num, found Str/);
 });
 
@@ -166,26 +188,44 @@ test('[x, ..rest] in ordinary code', async () => {
 
 test('cell labels come from the code: names defined, imports, a first comment, or the start of the code', async () => {
   const s = await newSession(folder({}));
-  s.setCells([['a', 'import stats'], ['b', 'xs := [1, 2]\nys := map (it + 1) xs\nzs := xs\nws := 1'], ['c', '-- the total\nsum xs'], ['d', 'mean xs'], ['e', 'xs := [3]'], ['f', '']]);
+  s.setCells([
+    ['a', 'import stats'],
+    ['b', 'xs := [1, 2]\nys := map (it + 1) xs\nzs := xs\nws := 1'],
+    ['c', '-- the total\nsum xs'],
+    ['d', 'mean xs'],
+    ['e', 'xs := [3]'],
+    ['f', '']
+  ]);
   assert.deepEqual(s.labels(), { a: 'import stats', b: 'xs, ys +2', c: 'the total', d: 'mean xs', e: 'xs (again)' });
 });
 
 test('eigen, tabulate, fractional exponents with units, and %notes off', async () => {
   const s = await newSession(folder({}));
   const out = [];
-  const r = await s.execute(`import linalg (tabulate, eigen)
+  const r = await s.execute(
+    `import linalg (tabulate, eigen)
 import units (second)
 xs := vec [1, 2, 3]
 m := tabulate xs xs (\\a b -> if a == b then 2 else if abs (a - b) == 1 then -1 else 0)
 es := eigen m |> map (.value)
-t := (8 * second) ^ (2 / 3)`, { log: x => out.push(x), display: () => {} });
+t := (8 * second) ^ (2 / 3)`,
+    { log: x => out.push(x), display: () => {} }
+  );
   assert.equal(r.status, 'ok', JSON.stringify(r));
-  assert.deepEqual(s.env.es.map(x => +x.toFixed(6)), [2 - Math.SQRT2, 2, 2 + Math.SQRT2].map(x => +x.toFixed(6)));
+  assert.deepEqual(
+    s.env.es.map(x => +x.toFixed(6)),
+    [2 - Math.SQRT2, 2, 2 + Math.SQRT2].map(x => +x.toFixed(6))
+  );
   assert.ok(Math.abs(s.env.t - 4) < 1e-12);
-  const bad = await s.execute('import linalg (matrix, eigen)\neigen (matrix [[1, 2], [3, 4]])', { log: () => {}, display: () => {} });
+  const bad = await s.execute('import linalg (matrix, eigen)\neigen (matrix [[1, 2], [3, 4]])', {
+    log: () => {},
+    display: () => {}
+  });
   assert.match(bad.evalue ?? bad.traceback?.join(''), /symmetric/);
-  const noted = []; await s.execute('k1 := 1 / sum [1, 2]', { log: x => noted.push(x), display: () => {} });
-  const quiet = []; await s.execute('%notes off\nk2 := 1 / sum [1, 2]', { log: x => quiet.push(x), display: () => {} });
+  const noted = [];
+  await s.execute('k1 := 1 / sum [1, 2]', { log: x => noted.push(x), display: () => {} });
+  const quiet = [];
+  await s.execute('%notes off\nk2 := 1 / sum [1, 2]', { log: x => quiet.push(x), display: () => {} });
   assert.match(noted.join(''), /note: could not prove/);
   assert.doesNotMatch(quiet.join(''), /note: could not prove/);
 });

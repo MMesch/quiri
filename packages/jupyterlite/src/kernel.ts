@@ -36,12 +36,19 @@ export class QurioKernel extends BaseKernel {
   private async start(options: IQurioKernelOptions): Promise<void> {
     await this.realm.ready;
     const npm = new URL('npm/', options.assetsUrl).href;
-    const index: Record<string, { js: string; types: string }> = await fetch(npm + 'index.json').then(r => r.ok ? r.json() : {}, () => ({}));
+    const index: Record<string, { js: string; types: string }> = await fetch(npm + 'index.json').then(
+      r => (r.ok ? r.json() : {}),
+      () => ({})
+    );
     const packages: Record<string, Package> = {};
     for (const [name, p] of Object.entries(index)) {
       let files: Promise<{ entry: string; files: Record<string, string> }> | undefined;
       const get = () => (files ??= fetch(npm + p.types).then(r => r.json()));
-      packages[name] = { url: npm + p.js, entry: async () => (await get()).entry, load: async path => (await get()).files[path] };
+      packages[name] = {
+        url: npm + p.js,
+        entry: async () => (await get()).entry,
+        load: async path => (await get()).files[path]
+      };
     }
     const read = async (path: string) => {
       const dir = this.location ? this.location.replace(/\/?$/, '/') : '';
@@ -63,8 +70,12 @@ export class QurioKernel extends BaseKernel {
       arrowUrl: new URL('arrow.js', options.assetsUrl).href,
       // the output width of the notebook on screen (this page: the kernel runs beside JupyterLab)
       chartWidth: () => {
-        const panel = [...document.querySelectorAll<HTMLElement>('.jp-NotebookPanel')].find(p => p.offsetParent !== null && !p.classList.contains('lm-mod-hidden'));
-        const area = panel?.querySelector<HTMLElement>('.jp-Cell-outputArea') ?? panel?.querySelector<HTMLElement>('.jp-Cell-inputArea');
+        const panel = [...document.querySelectorAll<HTMLElement>('.jp-NotebookPanel')].find(
+          p => p.offsetParent !== null && !p.classList.contains('lm-mod-hidden')
+        );
+        const area =
+          panel?.querySelector<HTMLElement>('.jp-Cell-outputArea') ??
+          panel?.querySelector<HTMLElement>('.jp-Cell-inputArea');
         const w = area?.clientWidth || panel?.clientWidth || window.innerWidth;
         return Math.round(w - 16); // the output's own padding
       }
@@ -74,7 +85,9 @@ export class QurioKernel extends BaseKernel {
     await this.session.init();
   }
 
-  get ready(): Promise<void> { return this._ready; }
+  get ready(): Promise<void> {
+    return this._ready;
+  }
 
   dispose(): void {
     if (this.isDisposed) return;
@@ -86,7 +99,9 @@ export class QurioKernel extends BaseKernel {
     return { implementation: 'jupyterlite-qurio', implementation_version: VERSION, status: 'ok', ...KERNEL_INFO };
   }
 
-  async executeRequest(content: KernelMessage.IExecuteRequestMsg['content']): Promise<KernelMessage.IExecuteReplyMsg['content']> {
+  async executeRequest(
+    content: KernelMessage.IExecuteRequestMsg['content']
+  ): Promise<KernelMessage.IExecuteReplyMsg['content']> {
     let result: ExecuteResult;
     try {
       await this.ready;
@@ -96,7 +111,10 @@ export class QurioKernel extends BaseKernel {
       };
       this.realm.active = out;
       const meta = ((this.parent as any)?.metadata ?? {}) as { cellId?: string; deletedCells?: string[] };
-      const info = content.store_history !== false && meta.cellId ? { cellId: meta.cellId, deleted: meta.deletedCells, count: this.executionCount } : {};
+      const info =
+        content.store_history !== false && meta.cellId
+          ? { cellId: meta.cellId, deleted: meta.deletedCells, count: this.executionCount }
+          : {};
       result = await this.session.execute(content.code, out, info);
       // the run-plan protocol (jupyterlab-mobile's RUN_PLAN.md): cells above to run first, or cells below to
       // run again (fast ones) or mark out of date (slow ones); then what Run on each cell would also run
@@ -104,7 +122,12 @@ export class QurioKernel extends BaseKernel {
       if (plan) this.sendPlan(plan);
       this.sendPreview();
     } catch (e) {
-      result = { status: 'error', ename: 'KernelError', evalue: String(e), traceback: [String((e as any)?.stack ?? e)] };
+      result = {
+        status: 'error',
+        ename: 'KernelError',
+        evalue: String(e),
+        traceback: [String((e as any)?.stack ?? e)]
+      };
     } finally {
       this.realm.active = null;
     }
@@ -119,29 +142,47 @@ export class QurioKernel extends BaseKernel {
     return { status: 'error', execution_count: this.executionCount, ename, evalue, traceback };
   }
 
-  async completeRequest(content: KernelMessage.ICompleteRequestMsg['content']): Promise<KernelMessage.ICompleteReplyMsg['content']> {
+  async completeRequest(
+    content: KernelMessage.ICompleteRequestMsg['content']
+  ): Promise<KernelMessage.ICompleteReplyMsg['content']> {
     await this.ready;
     return completeReply(this.lsp, content.code, content.cursor_pos) as KernelMessage.ICompleteReplyMsg['content'];
   }
 
-  async inspectRequest(content: KernelMessage.IInspectRequestMsg['content']): Promise<KernelMessage.IInspectReplyMsg['content']> {
+  async inspectRequest(
+    content: KernelMessage.IInspectRequestMsg['content']
+  ): Promise<KernelMessage.IInspectReplyMsg['content']> {
     await this.ready;
-    return (await inspectReply(this.lsp, content.code, content.cursor_pos)) as KernelMessage.IInspectReplyMsg['content'];
+    return (await inspectReply(
+      this.lsp,
+      content.code,
+      content.cursor_pos
+    )) as KernelMessage.IInspectReplyMsg['content'];
   }
 
-  async isCompleteRequest(): Promise<KernelMessage.IIsCompleteReplyMsg['content']> { return { status: 'complete' }; }
+  async isCompleteRequest(): Promise<KernelMessage.IIsCompleteReplyMsg['content']> {
+    return { status: 'complete' };
+  }
   // ---- run plans: the notebook opens a comm 'jupyter.run_plan' and sends its code cells; the kernel answers
   // with plans and previews. Without a comm (an older page), the same messages go out as display updates.
   private planComm: string | null = null;
   private sendPlan(data: Record<string, unknown>): void {
-    if (this.planComm) this.handleComm('comm_msg', { comm_id: this.planComm, data } as any, {}, [], this.parent?.header); // the message being handled (a comm message too, not only an execute)
-    else this.updateDisplayData({ data: { 'application/vnd.jupyter.run-plan+json': data } as any, metadata: {}, transient: { display_id: 'qurio-run-plan-' + data.type } });
+    if (this.planComm)
+      this.handleComm('comm_msg', { comm_id: this.planComm, data } as any, {}, [], this.parent?.header); // the message being handled (a comm message too, not only an execute)
+    else
+      this.updateDisplayData({
+        data: { 'application/vnd.jupyter.run-plan+json': data } as any,
+        metadata: {},
+        transient: { display_id: 'qurio-run-plan-' + data.type }
+      });
   }
   private sendPreview(): void {
     const cells = this.session.preview();
     if (cells) this.sendPlan({ type: 'preview', cells, labels: this.session.labels() }); // labels: what to show for each cell instead of [n]
   }
-  async commInfoRequest(content: KernelMessage.ICommInfoRequestMsg['content']): Promise<KernelMessage.ICommInfoReplyMsg['content']> {
+  async commInfoRequest(
+    content: KernelMessage.ICommInfoRequestMsg['content']
+  ): Promise<KernelMessage.ICommInfoReplyMsg['content']> {
     const mine = this.planComm && (!content.target_name || content.target_name === 'jupyter.run_plan');
     return { status: 'ok', comms: mine ? { [this.planComm!]: { target_name: 'jupyter.run_plan' } } : {} };
   }

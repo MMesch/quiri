@@ -9,11 +9,15 @@ const answer = async (code, whole) => {
   const s = await newSession();
   if (whole) assert.equal(await s.wholeProgram(code), true, 'expected a whole program');
   const out = [];
-  const r = await s.execute(code, { log: t => out.push(String(t).trim()), display: d => out.push(d['text/plain'] ?? '') });
+  const r = await s.execute(code, {
+    log: t => out.push(String(t).trim()),
+    display: d => out.push(d['text/plain'] ?? '')
+  });
   return { text: r.status === 'ok' ? out.filter(Boolean).join(' | ') : 'ERROR ' + r.traceback.join(' '), s };
 };
 const same = async code => {
-  const a = await answer(code, false), b = await answer(code, true);
+  const a = await answer(code, false),
+    b = await answer(code, true);
   assert.equal(b.text, a.text);
   assert.doesNotMatch(a.text, /^ERROR/);
   return b;
@@ -80,7 +84,11 @@ counter := handler (s = 0)
 });
 
 test('a program with derivatives, a sampler or their import stays general', async () => {
-  for (const code of ['import calculus (*)\nderivative (\\x -> x * x) 3', 'import bayes\n1 + 1', '-- a comment about gradients\n1 + 1']) {
+  for (const code of [
+    'import calculus (*)\nderivative (\\x -> x * x) 3',
+    'import bayes\n1 + 1',
+    '-- a comment about gradients\n1 + 1'
+  ]) {
     const s = await newSession();
     assert.equal(await s.wholeProgram(code), code.startsWith('--'));
   }
@@ -94,8 +102,15 @@ w := wave.world (vec (range 0 600 |> map (\\_ -> 0))) 30 20 (\\i -> if i % 30 ==
 src := [{ cell = 5 + 30 * 10, start = 0, amp = 1 }]
 end := range 0 90 |> foldl (\\sim _ -> wave.step w src sim) (wave.start w)
 { peak = end.cur |> vlist |> map abs |> maximum, shake = wave.shakeAt w end 320 }`;
-  const run = async whole => { const s = await newSession(dir); if (whole) assert.ok(await s.wholeProgram(code)); const out = []; const r = await s.execute(code, { log: t => out.push(t), display: d => out.push(d['text/plain']) }); return r.status === 'ok' ? out.join('') : r.traceback.join(' '); };
-  const a = await run(false), b = await run(true);
+  const run = async whole => {
+    const s = await newSession(dir);
+    if (whole) assert.ok(await s.wholeProgram(code));
+    const out = [];
+    const r = await s.execute(code, { log: t => out.push(t), display: d => out.push(d['text/plain']) });
+    return r.status === 'ok' ? out.join('') : r.traceback.join(' ');
+  };
+  const a = await run(false),
+    b = await run(true);
   assert.match(a, /peak = /);
   assert.equal(b, a);
 });
@@ -141,7 +156,10 @@ growAll n := range 1 n |> foldl grow start
 { a = a, b = b, c = c, d = d, start = start, g = growAll 4 }`);
   assert.deepEqual(s.env.start.log, [0]); // the starting state is untouched
   assert.match(String(s.env.growAll), /\.push\(/); // grow's log: added to in place
-  assert.deepEqual(s.env.b.seen.map(l => l.length), [1, 2, 3]); // kept keeps each log: copies, as before
+  assert.deepEqual(
+    s.env.b.seen.map(l => l.length),
+    [1, 2, 3]
+  ); // kept keeps each log: copies, as before
 });
 
 test('gpu.repeat: a step of vectors becomes WebGPU shaders, and runs on the CPU where there is no GPU', async () => {
@@ -165,7 +183,8 @@ viaGpu := gpu.repeat 5 (step damp) start (\\w -> w)`;
   assert.deepEqual(got, s.env.byHand); // no WebGPU in node: the same steps in JavaScript
   // a step the GPU cannot run (a list inside) still works, in JavaScript
   const code2 = `import gpu\nviaCpu := gpu.repeat 3 (\\xs -> map (\\x -> x + 1) xs) [1, 2] (\\w -> w)`;
-  const s2 = await newSession(); await s2.wholeProgram(code2);
+  const s2 = await newSession();
+  await s2.wholeProgram(code2);
   await s2.execute(code2, { log: () => {}, display: () => {} });
   assert.doesNotMatch(s2.env.viaCpu.d, /GPU/);
   assert.deepEqual(await new Promise(res => s2.env.viaCpu.run(res, {})), [4, 5]);
@@ -173,13 +192,18 @@ viaGpu := gpu.repeat 5 (step damp) start (\\w -> w)`;
 
 test('gpu.run in a notebook: steps defined in earlier cells, a single vector or a record as the state', async () => {
   const s = await newSession();
-  const cells = [`import gpu\nimport linalg (*)`,
+  const cells = [
+    `import gpu\nimport linalg (*)`,
     `n := 8\nlike := vec (range 0 n |> map (\\-> 0))\nlap := sparse n (range 0 n |> flatMap (\\i -> [{ row = i, col = i, value = -2 }, { row = i, col = (i + 1) % n, value = 1 }, { row = i, col = (i + n - 1) % n, value = 1 }]))`,
     `heat u := u + 0.2 * mulSparse lap u`,
     `start := matchSize like (vec [0, 0, 0, 1, 0, 0, 0, 0])`,
     `warm <- gpu.run 10 heat start`,
-    `byHand := range 0 10 |> foldl (\\u _ -> heat u) start`];
-  for (const c of cells) { const r = await s.execute(c, { log: () => {}, display: () => {} }); assert.equal(r.status, 'ok', c + ' ' + r.traceback?.join(' ')); }
+    `byHand := range 0 10 |> foldl (\\u _ -> heat u) start`
+  ];
+  for (const c of cells) {
+    const r = await s.execute(c, { log: () => {}, display: () => {} });
+    assert.equal(r.status, 'ok', c + ' ' + r.traceback?.join(' '));
+  }
   assert.deepEqual(s.env.warm, s.env.byHand);
   assert.ok(globalThis.$quriogpu.last && globalThis.$quriogpu.last.plan.state === null); // it was planned for the GPU
 });

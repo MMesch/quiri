@@ -10,7 +10,12 @@
 import type { Expr, Item } from './syntax.js';
 import { freeNames } from './names.js';
 
-export interface Origin { src: string; kind: 'def' | 'bind'; uses: string[]; params: number }
+export interface Origin {
+  src: string;
+  kind: 'def' | 'bind';
+  uses: string[];
+  params: number;
+}
 
 export class Provenance {
   private origins = new Map<string, Origin>();
@@ -19,10 +24,22 @@ export class Provenance {
   record(it: Item, src: string): void {
     if (it.k !== 'def' && it.k !== 'bind') return;
     const uses = [...freeNames([it])].filter(n => n !== it.name);
-    this.origins.set(it.name, { src: src.trim().replace(/\?\s*$/, '').trim(), kind: it.k, uses, params: it.k === 'def' ? it.params.length : 0 });
+    this.origins.set(it.name, {
+      src: src
+        .trim()
+        .replace(/\?\s*$/, '')
+        .trim(),
+      kind: it.k,
+      uses,
+      params: it.k === 'def' ? it.params.length : 0
+    });
   }
-  has(name: string): boolean { return this.origins.has(name); }
-  origin(name: string): Origin | undefined { return this.origins.get(name); }
+  has(name: string): boolean {
+    return this.origins.has(name);
+  }
+  origin(name: string): Origin | undefined {
+    return this.origins.get(name);
+  }
 
   /** One line: how the name was made (its code, shortened). */
   step(name: string): string | undefined {
@@ -32,7 +49,13 @@ export class Provenance {
   }
 
   /** The whole tree, as text; show(v) gives a short form of a value. */
-  tree(name: string, value: (n: string) => unknown, show: (v: unknown) => string, depth = 4, inner: string[] = []): string {
+  tree(
+    name: string,
+    value: (n: string) => unknown,
+    show: (v: unknown) => string,
+    depth = 4,
+    inner: string[] = []
+  ): string {
     const lines: string[] = [];
     const seen = new Set<string>();
     const go = (n: string, indent: string, d: number) => {
@@ -40,13 +63,21 @@ export class Provenance {
       const v = value(n);
       const what = typeof v === 'function' ? '(a function)' : `= ${describe(v, show)}`;
       if (!o) return; // the core, a module, a constructor: nothing to explain
-      if (seen.has(n)) { lines.push(`${indent}${n}  (above)`); return; }
+      if (seen.has(n)) {
+        lines.push(`${indent}${n}  (above)`);
+        return;
+      }
       seen.add(n);
       const code = shorten(o.src.replace(/^[^]*?(:=|<-)\s*/, ''), 90);
       lines.push(`${indent}${n} ${what}`);
-      lines.push(`${indent}  ${o.kind === 'bind' ? '<-' : ':='} ${code}${o.kind === 'bind' ? '   (read in from outside the notebook)' : ''}`);
+      lines.push(
+        `${indent}  ${o.kind === 'bind' ? '<-' : ':='} ${code}${o.kind === 'bind' ? '   (read in from outside the notebook)' : ''}`
+      );
       if (n === name) for (const l of inner) lines.push(`${indent}     ${l}`); // the root's own steps, with their values
-      if (d <= 0) { if (o.uses.some(u => this.origins.has(u))) lines.push(`${indent}  …`); return; }
+      if (d <= 0) {
+        if (o.uses.some(u => this.origins.has(u))) lines.push(`${indent}  …`);
+        return;
+      }
       for (const u of o.uses) go(u, indent + '  ', d - 1);
     };
     go(name, '', depth);
@@ -70,35 +101,62 @@ export function traceable(body: Expr): Map<Expr, number> {
   const go = (e: any, top: boolean): void => {
     if (!e || typeof e !== 'object' || ids.size > 40) return;
     switch (e.k) {
-      case 'lam': case 'handler': return;
+      case 'lam':
+      case 'handler':
+        return;
       case 'app': {
         if (top) ids.set(e, ids.size);
-        let f = e; const args: Expr[] = [];
-        while (f.k === 'app') { args.unshift(f.arg); f = f.fn; }
+        let f = e;
+        const args: Expr[] = [];
+        while (f.k === 'app') {
+          args.unshift(f.arg);
+          f = f.fn;
+        }
         if (f.k !== 'var' && f.k !== 'con' && f.k !== 'field') go(f, true);
         for (const a of args) go(a, true);
         return;
       }
-      case 'bin': case 'neg': case 'if': case 'match': case 'field':
+      case 'bin':
+      case 'neg':
+      case 'if':
+      case 'match':
+      case 'field':
         if (top && !(e.k === 'field' && e.obj?.k === 'var')) ids.set(e, ids.size);
         break;
     }
-    for (const [k, v] of Object.entries(e)) if (k !== 'at' && v && typeof v === 'object') Array.isArray(v) ? v.forEach(x => go(x, true)) : go(v, true);
+    for (const [k, v] of Object.entries(e))
+      if (k !== 'at' && v && typeof v === 'object') {
+        if (Array.isArray(v)) v.forEach(x => go(x, true));
+        else go(v, true);
+      }
   };
   go(body, false); // the whole body is the definition's value: shown already
   return ids;
 }
 
 /** Lines "step = value", indented by how deep each step sits. */
-export function traceLines(body: Expr, ids: Map<Expr, number>, values: Map<number, unknown>, text: (e: Expr) => string, show: (v: unknown) => string): string[] {
+export function traceLines(
+  body: Expr,
+  ids: Map<Expr, number>,
+  values: Map<number, unknown>,
+  text: (e: Expr) => string,
+  show: (v: unknown) => string
+): string[] {
   const out: string[] = [];
   const go = (e: any, depth: number): void => {
     if (!e || typeof e !== 'object' || out.length > 14) return;
     if (e.k === 'lam' || e.k === 'handler') return;
     const id = ids.get(e);
     let d = depth;
-    if (id !== undefined && values.has(id)) { out.push(`${'  '.repeat(depth)}${shorten(text(e), 60)} = ${shorten(show(values.get(id)), 50)}`); d = depth + 1; }
-    for (const [k, v] of Object.entries(e)) if (k !== 'at' && v && typeof v === 'object') Array.isArray(v) ? v.forEach(x => go(x, d)) : go(v, d);
+    if (id !== undefined && values.has(id)) {
+      out.push(`${'  '.repeat(depth)}${shorten(text(e), 60)} = ${shorten(show(values.get(id)), 50)}`);
+      d = depth + 1;
+    }
+    for (const [k, v] of Object.entries(e))
+      if (k !== 'at' && v && typeof v === 'object') {
+        if (Array.isArray(v)) v.forEach(x => go(x, d));
+        else go(v, d);
+      }
   };
   go(body, 0);
   return out;

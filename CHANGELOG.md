@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to qurio are listed here. Versions follow [semantic versioning](https://semver.org);
+before 1.0, a minor version may change the language.
+
+## Unreleased
+
+First public version.
+
+### The language
+- Hindley–Milner type inference with row-typed records, Koka-style effects declared like types,
+  light type classes, laws (proved, tested on random values, or refuted with a counterexample).
+- Units and sizes as index types: `Num m/s`, `Vec n a`, `Size n` with size arithmetic.
+- Refinement types checked by a small solver, with run-time checks where it cannot prove them.
+- Libraries: tables and charts, Arrow and Zarr data, gridded data, Bayesian inference, sparse
+  matrices and FEM, optics, lazy sequences, automatic differentiation, 3D views, apps (`ui`).
+- A GPU path for apps: a step function in plain qurio runs as WebGPU compute passes, with a CPU
+  fallback that gives the same answers.
+
+### Tools
+- `qurio run`, `qurio check`, `qurio build` (a single-page app with its third-party notices).
+- `qurio-kernel`: a kernel for any Jupyter server and a JupyterLab extension (editor features,
+  renderers for apps and 3D views).
+- `jupyterlite-qurio-kernel`: the kernel for JupyterLite, in the browser.

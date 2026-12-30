@@ -11,15 +11,21 @@ import type { TypeAst } from './syntax.js';
 export const CLASSES: Record<string, string> = {
   Additive: 'numbers (with any units), vectors, matrices and records of them, and types with an instance: + - and sum',
   Ordered: 'numbers (with any units) and text: < <= > >=, maximum, minimum, and the keys of sortBy',
-  Normed: 'numbers, vectors, matrices and records whose numbers share their units, and types with an instance: norm',
+  Normed: 'numbers, vectors, matrices and records whose numbers share their units, and types with an instance: norm'
 };
 
 classRules.Additive = (t, need) => {
   t = prune(t);
   if (t.t !== 'con') return false;
   if (t.name === 'Num' || t.name === 'Complex') return true;
-  if (t.name === 'Vec') { need(t.args[1], 'Additive'); return true; }
-  if (t.name === 'Matrix') { need(t.args[2], 'Additive'); return true; }
+  if (t.name === 'Vec') {
+    need(t.args[1], 'Additive');
+    return true;
+  }
+  if (t.name === 'Matrix') {
+    need(t.args[2], 'Additive');
+    return true;
+  }
   return false;
 };
 // a record whose fields are all Additive adds field by field ({ x : Num<m>, y : Num<m> })
@@ -35,8 +41,14 @@ classRules.Additive = (t, need) => {
   return builtinAdditive(p, need);
 };
 // norm x : Num<units x> (types.ts works out the units, and says so when they differ)
-classRules.Normed = t => { const p = prune(t); return p.t === 'rec' || (p.t === 'con' && ['Num', 'Complex', 'Vec', 'Matrix'].includes(p.name)); };
-classRules.Ordered = (t: Type) => { t = prune(t); return t.t === 'con' && (t.name === 'Num' || t.name === 'Str'); };
+classRules.Normed = t => {
+  const p = prune(t);
+  return p.t === 'rec' || (p.t === 'con' && ['Num', 'Complex', 'Vec', 'Matrix'].includes(p.name));
+};
+classRules.Ordered = (t: Type) => {
+  t = prune(t);
+  return t.t === 'con' && (t.name === 'Num' || t.name === 'Str');
+};
 
 // ---------------------------------------------------------------- classes declared in notebooks
 // class Shape a = area : a -> Num, with laws; instance Shape Figure = area f := …
@@ -56,11 +68,17 @@ export function pathToClass(t: Type, cls: string): Step[] | undefined {
   const p = prune(t);
   if (p.t === 'var') return p.v.cls?.has(cls) ? [] : undefined;
   if (p.t === 'fun') {
-    const a = pathToClass(p.from, cls); if (a) return ['from', ...a];
-    const b = pathToClass(p.to, cls); if (b) return ['to', ...b];
+    const a = pathToClass(p.from, cls);
+    if (a) return ['from', ...a];
+    const b = pathToClass(p.to, cls);
+    if (b) return ['to', ...b];
     return undefined;
   }
-  if (p.t === 'con') for (let i = 0; i < p.args.length; i++) { const a = pathToClass(p.args[i], cls); if (a) return [i, ...a]; }
+  if (p.t === 'con')
+    for (let i = 0; i < p.args.length; i++) {
+      const a = pathToClass(p.args[i], cls);
+      if (a) return [i, ...a];
+    }
   return undefined;
 }
 export function followPath(t: Type, path: Step[]): Type {
@@ -86,14 +104,22 @@ export function dispatchIndex(t: Type, cls: string): number {
 export function substTypeAst(t: TypeAst, v: string, by: TypeAst): TypeAst {
   const go = (a: TypeAst): TypeAst => {
     switch (a.k) {
-      case 'tvar': return a.name === v ? by : a;
-      case 'tcon': return { ...a, args: a.args.map(go) };
-      case 'tfun': return { ...a, from: go(a.from), to: go(a.to) };
-      case 'trec': return { ...a, fields: a.fields.map(([l, f]) => [l, go(f)] as [string, TypeAst]) };
-      case 'tref': return { ...a, base: go(a.base) };
-      case 'tcls': return { ...a, cls: a.cls.filter(([, n]) => n !== v), ty: go(a.ty) };
-      case 'tbind': return { ...a, ty: go(a.ty) };
-      default: return a;
+      case 'tvar':
+        return a.name === v ? by : a;
+      case 'tcon':
+        return { ...a, args: a.args.map(go) };
+      case 'tfun':
+        return { ...a, from: go(a.from), to: go(a.to) };
+      case 'trec':
+        return { ...a, fields: a.fields.map(([l, f]) => [l, go(f)] as [string, TypeAst]) };
+      case 'tref':
+        return { ...a, base: go(a.base) };
+      case 'tcls':
+        return { ...a, cls: a.cls.filter(([, n]) => n !== v), ty: go(a.ty) };
+      case 'tbind':
+        return { ...a, ty: go(a.ty) };
+      default:
+        return a;
     }
   };
   return go(t);

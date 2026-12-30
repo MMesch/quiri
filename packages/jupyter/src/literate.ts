@@ -22,7 +22,12 @@ type Answer = { text: string } | { error: string };
 function holes(root: Element): Text[] {
   const out: Text[] = [];
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: n => (n.parentElement?.closest('code, pre, .qurio-inline') ? NodeFilter.FILTER_REJECT : /\{\{[\s\S]+?\}\}/.test(n.nodeValue ?? '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP)
+    acceptNode: n =>
+      n.parentElement?.closest('code, pre, .qurio-inline')
+        ? NodeFilter.FILTER_REJECT
+        : /\{\{[\s\S]+?\}\}/.test(n.nodeValue ?? '')
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_SKIP
   });
   for (let n = walk.nextNode(); n; n = walk.nextNode()) out.push(n as Text);
   return out;
@@ -84,19 +89,34 @@ export const literatePlugin: JupyterFrontEndPlugin<void> = {
       const spans = [...node.querySelectorAll<HTMLElement>('.jp-MarkdownCell .qurio-inline[data-expr]')];
       if (!spans.length) return;
       let t = transports.get(kernel);
-      if (!t) transports.set(kernel, t = new KernelTransport(kernel));
-      const answers = await t.request<Answer[]>('qurio/evaluate', { expressions: spans.map(s => s.dataset.expr) }).catch(() => undefined);
-      answers?.forEach((a, i) => { if (spans[i].isConnected) show(spans[i], a); });
+      if (!t) transports.set(kernel, (t = new KernelTransport(kernel)));
+      const answers = await t
+        .request<Answer[]>('qurio/evaluate', { expressions: spans.map(s => s.dataset.expr) })
+        .catch(() => undefined);
+      answers?.forEach((a, i) => {
+        if (spans[i].isConnected) show(spans[i], a);
+      });
     };
     const soon = (panel: NotebookPanel, ms = 150) => {
       clearTimeout(timers.get(panel));
-      timers.set(panel, window.setTimeout(() => void fill(panel), ms));
+      timers.set(
+        panel,
+        window.setTimeout(() => void fill(panel), ms)
+      );
     };
 
     const watch = (panel: NotebookPanel) => {
       // a markdown cell rendered (or rendered again after an edit): new text to fill
       new MutationObserver(records => {
-        if (records.some(r => [...r.addedNodes].some(n => n.nodeType === 1 ? !(n as Element).classList.contains('qurio-inline') : n.nodeType === 3 && /\{\{/.test(n.nodeValue ?? ''))))
+        if (
+          records.some(r =>
+            [...r.addedNodes].some(n =>
+              n.nodeType === 1
+                ? !(n as Element).classList.contains('qurio-inline')
+                : n.nodeType === 3 && /\{\{/.test(n.nodeValue ?? '')
+            )
+          )
+        )
           soon(panel);
       }).observe(panel.content.node, { childList: true, subtree: true });
       // after code runs (from any button, or a rerun the page starts), every value may have changed: the kernel
@@ -104,7 +124,10 @@ export const literatePlugin: JupyterFrontEndPlugin<void> = {
       let ran = false;
       panel.sessionContext.iopubMessage.connect((_, msg) => {
         if (msg.header.msg_type === 'execute_input') ran = true;
-        else if (msg.header.msg_type === 'status' && (msg.content as any).execution_state === 'idle' && ran) { ran = false; soon(panel, 200); }
+        else if (msg.header.msg_type === 'status' && (msg.content as any).execution_state === 'idle' && ran) {
+          ran = false;
+          soon(panel, 200);
+        }
       });
       panel.sessionContext.kernelChanged.connect(() => soon(panel, 300));
       panel.sessionContext.ready.then(() => soon(panel, 300));

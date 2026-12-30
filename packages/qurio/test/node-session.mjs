@@ -22,8 +22,18 @@ export function packages() {
 export async function newSession(dataDir = join(here, '../../notebooks/content')) {
   const realm = { fn: (ps, body) => new Function(...ps, body), import: url => import(url) };
   const io = {
-    readBytes: async path => { try { return new Uint8Array(readFileSync(join(dataDir, path))); } catch { return new Uint8Array(readFileSync(join(process.env.QURIO_OUT ?? '/tmp', path))); } },
-    writeBytes: async (path, bytes) => { const f = join(process.env.QURIO_OUT ?? '/tmp', path); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, bytes); },
+    readBytes: async path => {
+      try {
+        return new Uint8Array(readFileSync(join(dataDir, path)));
+      } catch {
+        return new Uint8Array(readFileSync(join(process.env.QURIO_OUT ?? '/tmp', path)));
+      }
+    },
+    writeBytes: async (path, bytes) => {
+      const f = join(process.env.QURIO_OUT ?? '/tmp', path);
+      mkdirSync(dirname(f), { recursive: true });
+      writeFileSync(f, bytes);
+    },
     arrowUrl: pathToFileURL(join(here, 'assets/qurio/arrow.js')).href
   };
   const s = new Session(realm, packages(), async path => readFileSync(join(dataDir, path), 'utf8'), io);
@@ -38,7 +48,14 @@ export async function run(session, cells) {
     const out = [];
     const r = await session.execute(code, {
       log: (text, stream) => out.push(`${stream === 'stderr' ? 'err: ' : ''}${text.trimEnd()}`),
-      display: b => out.push(`[${Object.keys(b).filter(k => k !== 'text/plain').join(',') || 'text'}] ${String(b['text/plain']).slice(0, 300)}`)
+      display: b =>
+        out.push(
+          `[${
+            Object.keys(b)
+              .filter(k => k !== 'text/plain')
+              .join(',') || 'text'
+          }] ${String(b['text/plain']).slice(0, 300)}`
+        )
     });
     results.push({ r, out });
   }

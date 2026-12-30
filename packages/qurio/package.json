@@ -36,10 +36,11 @@
     "qurio": "bin/qurio.mjs"
   },
   "scripts": {
-    "build": "tsc && npm run build:app",
+    "build": "npm run tsc && npm run build:app",
     "build:app": "esbuild src/app-main.ts --bundle --format=esm --minify --target=es2020 --outfile=dist/qurio-app.js --metafile=dist/qurio-app.meta.json --log-level=warning && node build-licenses.mjs",
     "vendor": "node build-vendor.mjs",
-    "test": "tsc && node --test test/*.test.mjs"
+    "test": "npm run tsc && node --test test/*.test.mjs",
+    "tsc": "node embed-runtime.mjs && tsc"
   },
   "dependencies": {
     "@codemirror/language": "^6.13.1",

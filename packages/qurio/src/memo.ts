@@ -11,8 +11,14 @@ export class Memo {
 
   /** The key of a definition: its code (without a trailing ?) and the versions of the names it uses. */
   key(src: string, uses: Iterable<string>): string {
-    const code = src.trim().replace(/\?\s*$/, '').trim();
-    return `${code}\u0000${[...uses].sort().map(n => `${n}@${this.versions.get(n) ?? 0}`).join(',')}`;
+    const code = src
+      .trim()
+      .replace(/\?\s*$/, '')
+      .trim();
+    return `${code}\u0000${[...uses]
+      .sort()
+      .map(n => `${n}@${this.versions.get(n) ?? 0}`)
+      .join(',')}`;
   }
   /** How long the kept value took to compute, if the key matches what is stored for the name. */
   kept(name: string, key: string): number | undefined {
@@ -30,5 +36,8 @@ export class Memo {
     if (!this.keys.get(name)?.key) this.keys.delete(name);
   }
   /** Forget a stored key (the name was defined by something that cannot be kept). */
-  forget(name: string): void { this.keys.delete(name); this.changed(name); }
+  forget(name: string): void {
+    this.keys.delete(name);
+    this.changed(name);
+  }
 }

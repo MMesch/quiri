@@ -16,7 +16,13 @@ const language: JupyterFrontEndPlugin<void> = {
   autoStart: true,
   requires: [IEditorLanguageRegistry],
   activate: (_app: JupyterFrontEnd, languages: IEditorLanguageRegistry) => {
-    languages.addLanguage({ name: 'qurio', displayName: 'qurio', mime: 'text/x-qurio', extensions: ['qurio'], support: qurioLanguage });
+    languages.addLanguage({
+      name: 'qurio',
+      displayName: 'qurio',
+      mime: 'text/x-qurio',
+      extensions: ['qurio'],
+      support: qurioLanguage
+    });
   }
 };
 

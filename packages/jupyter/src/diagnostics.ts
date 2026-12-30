@@ -10,14 +10,24 @@ import { StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { KernelTransport, LspClient } from './lsp-client.js';
 
-
 const setDiagnostics = StateEffect.define<{ from: number; to: number; message: string; severity: string }[]>();
 const field = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(v, tr) {
     v = v.map(tr.changes);
-    for (const e of tr.effects) if (e.is(setDiagnostics))
-      v = Decoration.set(e.value.filter(d => d.to > d.from).map(d => Decoration.mark({ class: d.severity === 'error' ? 'qurio-error' : 'qurio-warning', attributes: { title: d.message } }).range(d.from, d.to)), true);
+    for (const e of tr.effects)
+      if (e.is(setDiagnostics))
+        v = Decoration.set(
+          e.value
+            .filter(d => d.to > d.from)
+            .map(d =>
+              Decoration.mark({
+                class: d.severity === 'error' ? 'qurio-error' : 'qurio-warning',
+                attributes: { title: d.message }
+              }).range(d.from, d.to)
+            ),
+          true
+        );
     return v;
   },
   provide: f => EditorView.decorations.from(f)
@@ -31,7 +41,10 @@ export const diagnosticsPlugin: JupyterFrontEndPlugin<void> = {
   autoStart: true,
   requires: [IEditorExtensionRegistry, INotebookTracker],
   activate: (_app: JupyterFrontEnd, registry: IEditorExtensionRegistry, tracker: INotebookTracker) => {
-    registry.addExtension({ name: 'qurio:diagnostics', factory: () => EditorExtensionRegistry.createImmutableExtension(field) });
+    registry.addExtension({
+      name: 'qurio:diagnostics',
+      factory: () => EditorExtensionRegistry.createImmutableExtension(field)
+    });
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
@@ -44,15 +57,20 @@ export const diagnosticsPlugin: JupyterFrontEndPlugin<void> = {
       if (info?.language_info?.name !== 'qurio') return;
       const code: string = cell.model.sharedModel.getSource();
       let client = clients.get(kernel);
-      if (!client) clients.set(kernel, client = new LspClient(new KernelTransport(kernel)));
+      if (!client) clients.set(kernel, (client = new LspClient(new KernelTransport(kernel))));
       const ds = await client.diagnostics(`cell:${cell.model.id}`, code).catch(() => undefined);
       if (!ds || cell.model.sharedModel.getSource() !== code) return; // typed on meanwhile: the next check will come
       const view: EditorView | undefined = (cell.editor as any)?.editor;
       if (!view) return;
       const doc = view.state.doc;
-      const pos = (p: { line: number; character: number }) => { const l = doc.line(Math.min(Math.max(p.line + 1, 1), doc.lines)); return Math.min(l.from + p.character, l.to); };
-      const span = (d: (typeof ds)[number]) => { // at least one character, inside the document (an error at the very end marks the last one)
-        let from = pos(d.range.start), to = Math.min(Math.max(pos(d.range.end), from + 1), doc.length);
+      const pos = (p: { line: number; character: number }) => {
+        const l = doc.line(Math.min(Math.max(p.line + 1, 1), doc.lines));
+        return Math.min(l.from + p.character, l.to);
+      };
+      const span = (d: (typeof ds)[number]) => {
+        // at least one character, inside the document (an error at the very end marks the last one)
+        let from = pos(d.range.start);
+        const to = Math.min(Math.max(pos(d.range.end), from + 1), doc.length);
         if (from >= to) from = Math.max(0, to - 1);
         return { from, to, message: d.message, severity: d.severity === 1 ? 'error' : 'warning' };
       };
@@ -64,7 +82,10 @@ export const diagnosticsPlugin: JupyterFrontEndPlugin<void> = {
         (cell as any).__qurioDiag = true;
         cell.model.contentChanged.connect(() => {
           clearTimeout(timers.get(cell));
-          timers.set(cell, window.setTimeout(() => void check(panel, cell), 450));
+          timers.set(
+            cell,
+            window.setTimeout(() => void check(panel, cell), 450)
+          );
         });
       };
       panel.content.widgets.forEach(hook);

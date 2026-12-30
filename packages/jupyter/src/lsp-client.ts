@@ -23,8 +23,12 @@ export class KernelTransport implements Transport {
     if (r.error) throw new Error(r.error.message);
     return r.result;
   }
-  request<T>(method: string, params: unknown): Promise<T> { return this.send({ jsonrpc: '2.0', id: ++this.id, method, params }); }
-  async notify(method: string, params: unknown): Promise<void> { await this.send({ jsonrpc: '2.0', method, params }); }
+  request<T>(method: string, params: unknown): Promise<T> {
+    return this.send({ jsonrpc: '2.0', id: ++this.id, method, params });
+  }
+  async notify(method: string, params: unknown): Promise<void> {
+    await this.send({ jsonrpc: '2.0', method, params });
+  }
 }
 
 /** Keeps documents in step (full text) and asks for what the editor shows. */
@@ -33,12 +37,32 @@ export class LspClient {
   constructor(readonly transport: Transport) {}
   async sync(uri: string, text: string): Promise<void> {
     const v = this.versions.get(uri);
-    if (v === undefined) await this.transport.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'qurio', version: 1, text } });
-    else await this.transport.notify('textDocument/didChange', { textDocument: { uri, version: v + 1 }, contentChanges: [{ text }] });
+    if (v === undefined)
+      await this.transport.notify('textDocument/didOpen', {
+        textDocument: { uri, languageId: 'qurio', version: 1, text }
+      });
+    else
+      await this.transport.notify('textDocument/didChange', {
+        textDocument: { uri, version: v + 1 },
+        contentChanges: [{ text }]
+      });
     this.versions.set(uri, (v ?? 0) + 1);
   }
-  async diagnostics(uri: string, text: string): Promise<{ range: { start: { line: number; character: number }; end: { line: number; character: number } }; severity: number; message: string }[]> {
+  async diagnostics(
+    uri: string,
+    text: string
+  ): Promise<
+    {
+      range: { start: { line: number; character: number }; end: { line: number; character: number } };
+      severity: number;
+      message: string;
+    }[]
+  > {
     await this.sync(uri, text);
-    return ((await this.transport.request<{ items: any[] }>('textDocument/diagnostic', { textDocument: { uri } })) ?? { items: [] }).items;
+    return (
+      (await this.transport.request<{ items: any[] }>('textDocument/diagnostic', { textDocument: { uri } })) ?? {
+        items: []
+      }
+    ).items;
   }
 }

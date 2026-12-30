@@ -7,22 +7,32 @@ import { join, basename } from 'node:path';
 import { newSession, run } from '../packages/qurio/test/node-session.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
-const files = process.argv.slice(2).length ? process.argv.slice(2)
-  : readdirSync(join(here, 'content')).filter(f => f.endsWith('.ipynb')).sort().map(f => join(here, 'content', f));
+const files = process.argv.slice(2).length
+  ? process.argv.slice(2)
+  : readdirSync(join(here, 'content'))
+      .filter(f => f.endsWith('.ipynb'))
+      .sort()
+      .map(f => join(here, 'content', f));
 let bad = 0;
 for (const file of files) {
   const nb = JSON.parse(readFileSync(file, 'utf8'));
   const cells = nb.cells.filter(c => c.cell_type === 'code');
   const t0 = Date.now();
-  const res = await run(await newSession(), cells.map(c => [].concat(c.source).join('')));
+  const res = await run(
+    await newSession(),
+    cells.map(c => [].concat(c.source).join(''))
+  );
   const problems = [];
   res.forEach(({ r }, i) => {
-    const meant = (cells[i].metadata?.tags ?? []).includes('raises-exception'), failed = r.status === 'error';
+    const meant = (cells[i].metadata?.tags ?? []).includes('raises-exception'),
+      failed = r.status === 'error';
     if (meant && !failed) problems.push(`cell ${i + 1} should fail but ran`);
     if (!meant && failed) problems.push(`cell ${i + 1} failed: ${r.evalue}`);
   });
   const meant = res.filter((_, i) => (cells[i].metadata?.tags ?? []).includes('raises-exception')).length;
-  console.log(`${problems.length ? 'FAIL' : 'ok  '} ${basename(file)}: ${cells.length} cells, ${meant} fail on purpose, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  console.log(
+    `${problems.length ? 'FAIL' : 'ok  '} ${basename(file)}: ${cells.length} cells, ${meant} fail on purpose, ${((Date.now() - t0) / 1000).toFixed(1)} s`
+  );
   for (const p of problems) console.log('     ' + p);
   bad += problems.length;
 }

@@ -8,7 +8,22 @@ import { basename } from 'node:path';
 import { MODULES } from '../../packages/qurio/lib/modules.js';
 import { cellItems, freeNames } from '../../packages/qurio/lib/names.js';
 
-const ORDER = ['frames', 'grids', 'stats', 'chart', 'space', 'units', 'linalg', 'optics', 'bayes', 'lazy', 'calculus', 'tables', 'ui', 'gpu'];
+const ORDER = [
+  'frames',
+  'grids',
+  'stats',
+  'chart',
+  'space',
+  'units',
+  'linalg',
+  'optics',
+  'bayes',
+  'lazy',
+  'calculus',
+  'tables',
+  'ui',
+  'gpu'
+];
 const MARK = 'qurio-imports';
 const QUALIFIED_ONLY = new Set(['ui']); // modules whose names are written with the module's name, never imported one by one
 const SKIP = new Set(['intro.ipynb', 'bayes.ipynb', 'calculus.ipynb', 'apps.ipynb']); // these write their own imports
@@ -23,12 +38,26 @@ for (const path of process.argv.slice(2)) {
   const used = freeNames(code.flatMap(cellItems));
   // a name comes from the first module that has it (optics.view, not ui.view); ui is always written ui.…
   const taken = new Set();
-  const lines = ORDER.filter(m => !QUALIFIED_ONLY.has(m)).map(m => [m, MODULES[m].names.filter(n => used.has(n) && !taken.has(n) && taken.add(n))]).filter(([, ns]) => ns.length)
+  const lines = ORDER.filter(m => !QUALIFIED_ONLY.has(m))
+    .map(m => [m, MODULES[m].names.filter(n => used.has(n) && !taken.has(n) && taken.add(n))])
+    .filter(([, ns]) => ns.length)
     .map(([m, ns]) => `import ${m} (${ns.join(', ')})`);
   if (lines.length) {
     const first = nb.cells.findIndex(c => c.cell_type === 'markdown');
-    const md = { cell_type: 'markdown', metadata: { [MARK]: true }, source: ['The library functions this notebook uses, by module (the core of the language is always there; `%help` lists the modules):'] };
-    const cell = { cell_type: 'code', execution_count: null, metadata: { [MARK]: true }, outputs: [], source: lines.map((l, i) => (i < lines.length - 1 ? l + '\n' : l)) };
+    const md = {
+      cell_type: 'markdown',
+      metadata: { [MARK]: true },
+      source: [
+        'The library functions this notebook uses, by module (the core of the language is always there; `%help` lists the modules):'
+      ]
+    };
+    const cell = {
+      cell_type: 'code',
+      execution_count: null,
+      metadata: { [MARK]: true },
+      outputs: [],
+      source: lines.map((l, i) => (i < lines.length - 1 ? l + '\n' : l))
+    };
     nb.cells.splice(first + 1, 0, md, cell);
   }
   writeFileSync(path, JSON.stringify(nb, null, 1));

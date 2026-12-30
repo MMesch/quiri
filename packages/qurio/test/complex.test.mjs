@@ -5,7 +5,10 @@ import { newSession } from './node-session.mjs';
 
 const run = async (s, code) => {
   const out = [];
-  const r = await s.execute(code, { log: t => out.push(String(t).trim()), display: d => out.push(d['text/plain'] ?? '') });
+  const r = await s.execute(code, {
+    log: t => out.push(String(t).trim()),
+    display: d => out.push(d['text/plain'] ?? '')
+  });
   return r.status === 'ok' ? out.join(' | ') : 'ERROR ' + r.traceback.join(' ');
 };
 
@@ -24,7 +27,10 @@ test('complex numbers: literals, arithmetic, parts, display', async () => {
 
 test('complex numbers carry units', async () => {
   const s = await newSession();
-  assert.match(await run(s, 'import units (*)\nw := (2 + 1i) * meter\nw * w ?'), /w \* w : Complex<m\^2> \| \(3 \+ 4i\) m\^2/);
+  assert.match(
+    await run(s, 'import units (*)\nw := (2 + 1i) * meter\nw * w ?'),
+    /w \* w : Complex<m\^2> \| \(3 \+ 4i\) m\^2/
+  );
   assert.match(await run(s, 'w + 1'), /the units m and 1 \(no units\) differ/);
   assert.match(await run(s, 'abs w ?'), /abs w : Num<m>/);
 });
@@ -42,8 +48,17 @@ test('complex vectors and matrices: scaling, dot conjugates, products', async ()
 
 test('complex numbers: laws on random values, derivatives through them', async () => {
   const s = await newSession();
-  assert.match(await run(s, 'law cisAdd (s : Num) (t : Num) : abs (cis (s + t) - cis s * cis t) < 0.000001'), /held for 300/);
-  assert.match(await run(s, 'law conjMul (a : Complex) (b : Complex) : abs (conj (a * b) - conj a * conj b) <= 0.000001 * (1 + abs a * abs b)'), /held for 300/);
+  assert.match(
+    await run(s, 'law cisAdd (s : Num) (t : Num) : abs (cis (s + t) - cis s * cis t) < 0.000001'),
+    /held for 300/
+  );
+  assert.match(
+    await run(
+      s,
+      'law conjMul (a : Complex) (b : Complex) : abs (conj (a * b) - conj a * conj b) <= 0.000001 * (1 + abs a * abs b)'
+    ),
+    /held for 300/
+  );
   assert.match(await run(s, 'law wrong (a : Complex) : abs (a * a) == abs a'), /counterexample|false/i);
   assert.equal(await run(s, 'import calculus (*)\nderivative (\\x -> re (cis x * cis x)) 0.3'), '-1.12928');
 });

@@ -22,27 +22,59 @@ export class IframeRealm implements Realm {
     const frame = (this.frame = document.createElement('iframe'));
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
-    Object.assign(frame.style, { position: 'fixed', left: '0', top: '0', width: '1px', height: '1px', border: '0', opacity: '0', pointerEvents: 'none' });
+    Object.assign(frame.style, {
+      position: 'fixed',
+      left: '0',
+      top: '0',
+      width: '1px',
+      height: '1px',
+      border: '0',
+      opacity: '0',
+      pointerEvents: 'none'
+    });
     const p = new Promise<any>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('page timeout')), 4000);
-      frame.addEventListener('load', () => {
-        let win: any;
-        try { win = frame.contentWindow; void win.document; } catch (e) { clearTimeout(timer); reject(e); return; }
-        const wait = () => (win.__import ? (clearTimeout(timer), resolve(this.useWindow(win))) : setTimeout(wait, 5));
-        wait();
-      }, { once: true });
+      frame.addEventListener(
+        'load',
+        () => {
+          let win: any;
+          try {
+            win = frame.contentWindow;
+            void win.document;
+          } catch (e) {
+            clearTimeout(timer);
+            reject(e);
+            return;
+          }
+          const wait = () => (win.__import ? (clearTimeout(timer), resolve(this.useWindow(win))) : setTimeout(wait, 5));
+          wait();
+        },
+        { once: true }
+      );
     });
     frame.srcdoc = PAGE;
     document.body.appendChild(frame);
-    return p.catch(e => { frame.remove(); this.frame = undefined; throw e; });
+    return p.catch(e => {
+      frame.remove();
+      this.frame = undefined;
+      throw e;
+    });
   }
 
   private useWindow(win: any): any {
     this.win = win;
     if (!win.__import) win.__import = (url: string) => import(/* webpackIgnore: true */ url);
-    for (const [name, stream] of [['log', 'stdout'], ['info', 'stdout'], ['warn', 'stderr'], ['error', 'stderr']] as const) {
+    for (const [name, stream] of [
+      ['log', 'stdout'],
+      ['info', 'stdout'],
+      ['warn', 'stderr'],
+      ['error', 'stderr']
+    ] as const) {
       const orig = win.console[name].bind(win.console);
-      win.console[name] = (...a: unknown[]) => { orig(...a); this.active?.log(a.map(x => typeof x === 'string' ? x : safe(x)).join(' ') + '\n', stream); };
+      win.console[name] = (...a: unknown[]) => {
+        orig(...a);
+        this.active?.log(a.map(x => (typeof x === 'string' ? x : safe(x))).join(' ') + '\n', stream);
+      };
     }
     return win;
   }
@@ -61,5 +93,9 @@ export class IframeRealm implements Realm {
 }
 
 function safe(x: unknown): string {
-  try { return JSON.stringify(x) ?? String(x); } catch { return String(x); }
+  try {
+    return JSON.stringify(x) ?? String(x);
+  } catch {
+    return String(x);
+  }
 }

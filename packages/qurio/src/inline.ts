@@ -11,29 +11,88 @@ export const original = (e: Expr): Expr => origin.get(e) ?? e;
 
 export function patNames(p: Pat, out: string[] = []): string[] {
   switch (p.k) {
-    case 'pvar': out.push(p.name); break;
-    case 'pcon': p.args.forEach(a => patNames(a, out)); break;
-    case 'plist': p.items.forEach(a => patNames(a, out)); if (p.rest) out.push(p.rest); break;
-    case 'prec': p.fields.forEach(([, fp]) => patNames(fp, out)); break;
+    case 'pvar':
+      out.push(p.name);
+      break;
+    case 'pcon':
+      p.args.forEach(a => patNames(a, out));
+      break;
+    case 'plist':
+      p.items.forEach(a => patNames(a, out));
+      if (p.rest) out.push(p.rest);
+      break;
+    case 'prec':
+      p.fields.forEach(([, fp]) => patNames(fp, out));
+      break;
   }
   return out;
 }
 
 /** The kinds of node substitution understands. Any other (handlers, resume, …) stops it. */
-const SIMPLE = new Set(['num', 'str', 'bool', 'unit', 'var', 'con', 'lam', 'app', 'let', 'if', 'match', 'rec', 'with', 'without', 'field', 'list', 'bin', 'neg', 'ann']);
+const SIMPLE = new Set([
+  'num',
+  'str',
+  'bool',
+  'unit',
+  'var',
+  'con',
+  'lam',
+  'app',
+  'let',
+  'if',
+  'match',
+  'rec',
+  'with',
+  'without',
+  'field',
+  'list',
+  'bin',
+  'neg',
+  'ann'
+]);
 
 /** Free names of e; undefined if e has a node substitution does not understand */
-export function freeVars(e: Expr, bound: Set<string> = new Set(), out: Set<string> = new Set()): Set<string> | undefined {
+export function freeVars(
+  e: Expr,
+  bound: Set<string> = new Set(),
+  out: Set<string> = new Set()
+): Set<string> | undefined {
   let ok = true;
   const go = (x: Expr, b: Set<string>): void => {
     if (!ok) return;
-    if (!SIMPLE.has(x.k)) { ok = false; return; }
+    if (!SIMPLE.has(x.k)) {
+      ok = false;
+      return;
+    }
     switch (x.k) {
-      case 'var': if (!b.has(x.name)) out.add(x.name); return;
-      case 'lam': { const nb = new Set(b); x.params.forEach(p => patNames(p).forEach(n => nb.add(n))); go(x.body, nb); return; }
-      case 'let': { go(x.value, b); const nb = new Set(b); patNames(x.pat).forEach(n => nb.add(n)); go(x.body, nb); return; }
-      case 'match': { go(x.scrut, b); for (const a of x.arms) { const nb = new Set(b); patNames(a.pat).forEach(n => nb.add(n)); if (a.guard) go(a.guard, nb); go(a.body, nb); } return; }
-      default: for (const c of children(x)) go(c, b);
+      case 'var':
+        if (!b.has(x.name)) out.add(x.name);
+        return;
+      case 'lam': {
+        const nb = new Set(b);
+        x.params.forEach(p => patNames(p).forEach(n => nb.add(n)));
+        go(x.body, nb);
+        return;
+      }
+      case 'let': {
+        go(x.value, b);
+        const nb = new Set(b);
+        patNames(x.pat).forEach(n => nb.add(n));
+        go(x.body, nb);
+        return;
+      }
+      case 'match': {
+        go(x.scrut, b);
+        for (const a of x.arms) {
+          const nb = new Set(b);
+          patNames(a.pat).forEach(n => nb.add(n));
+          if (a.guard) go(a.guard, nb);
+          go(a.body, nb);
+        }
+        return;
+      }
+      default:
+        for (const c of children(x)) go(c, b);
     }
   };
   go(e, bound);
@@ -42,32 +101,70 @@ export function freeVars(e: Expr, bound: Set<string> = new Set(), out: Set<strin
 
 function children(x: Expr): Expr[] {
   switch (x.k) {
-    case 'app': return [x.fn, x.arg];
-    case 'if': return [x.c, x.t, x.e];
-    case 'rec': return x.fields.map(([, v]) => v);
-    case 'with': return [x.base, ...x.fields.map(f => f.value)];
-    case 'without': return [x.base];
-    case 'field': return [x.obj];
-    case 'list': return [...x.items, ...(x.rest ? [x.rest] : [])];
-    case 'bin': return [x.l, x.r];
-    case 'neg': case 'ann': return [x.e];
-    default: return [];
+    case 'app':
+      return [x.fn, x.arg];
+    case 'if':
+      return [x.c, x.t, x.e];
+    case 'rec':
+      return x.fields.map(([, v]) => v);
+    case 'with':
+      return [x.base, ...x.fields.map(f => f.value)];
+    case 'without':
+      return [x.base];
+    case 'field':
+      return [x.obj];
+    case 'list':
+      return [...x.items, ...(x.rest ? [x.rest] : [])];
+    case 'bin':
+      return [x.l, x.r];
+    case 'neg':
+    case 'ann':
+      return [x.e];
+    default:
+      return [];
   }
 }
 
 /** How often name occurs free in e, and whether any occurrence is inside a lambda (run many times, or later) */
 export function occurrences(e: Expr, name: string): { n: number; inLambda: boolean } | undefined {
-  let n = 0, inLambda = false, ok = true;
+  let n = 0,
+    inLambda = false,
+    ok = true;
   const go = (x: Expr, lam: boolean): void => {
     if (!ok) return;
-    if (!SIMPLE.has(x.k)) { ok = false; return; }
+    if (!SIMPLE.has(x.k)) {
+      ok = false;
+      return;
+    }
     switch (x.k) {
-      case 'var': if (x.name === name) { n++; inLambda ||= lam; } return;
-      case 'lam': if (!x.params.some(p => patNames(p).includes(name))) go(x.body, true); return;
-      case 'let': go(x.value, lam); if (!patNames(x.pat).includes(name)) go(x.body, lam); return;
-      case 'match': go(x.scrut, lam); for (const a of x.arms) if (!patNames(a.pat).includes(name)) { if (a.guard) go(a.guard, true); go(a.body, true); } return; // an arm may not run: as if later
-      case 'if': go(x.c, lam); go(x.t, true); go(x.e, true); return; // a branch may not run
-      default: for (const c of children(x)) go(c, lam);
+      case 'var':
+        if (x.name === name) {
+          n++;
+          inLambda ||= lam;
+        }
+        return;
+      case 'lam':
+        if (!x.params.some(p => patNames(p).includes(name))) go(x.body, true);
+        return;
+      case 'let':
+        go(x.value, lam);
+        if (!patNames(x.pat).includes(name)) go(x.body, lam);
+        return;
+      case 'match':
+        go(x.scrut, lam);
+        for (const a of x.arms)
+          if (!patNames(a.pat).includes(name)) {
+            if (a.guard) go(a.guard, true);
+            go(a.body, true);
+          }
+        return; // an arm may not run: as if later
+      case 'if':
+        go(x.c, lam);
+        go(x.t, true);
+        go(x.e, true);
+        return; // a branch may not run
+      default:
+        for (const c of children(x)) go(c, lam);
     }
   };
   go(e, false);
@@ -82,8 +179,13 @@ export function substitute(e: Expr, name: string, repl: Expr): Expr | undefined 
   let ok = true;
   const copy = (x: Expr, sub: boolean, bound: string[]): Expr => {
     if (!ok) return x;
-    const mk = (y: Expr): Expr => { origin.set(y, original(x)); return y; };
-    const binds = (ns: string[]) => { if (sub && ns.some(n => fv.has(n))) ok = false; };
+    const mk = (y: Expr): Expr => {
+      origin.set(y, original(x));
+      return y;
+    };
+    const binds = (ns: string[]) => {
+      if (sub && ns.some(n => fv.has(n))) ok = false;
+    };
     switch (x.k) {
       case 'var':
         if (sub && x.name === name) return clone(repl);
@@ -95,27 +197,55 @@ export function substitute(e: Expr, name: string, repl: Expr): Expr | undefined 
         return mk({ ...x, body: copy(x.body, s, ns) });
       }
       case 'let': {
-        const ns = patNames(x.pat), s = sub && !ns.includes(name);
+        const ns = patNames(x.pat),
+          s = sub && !ns.includes(name);
         const value = copy(x.value, sub, bound);
         if (s) binds(ns);
         return mk({ ...x, value, body: copy(x.body, s, ns) });
       }
-      case 'match': return mk({ ...x, scrut: copy(x.scrut, sub, bound), arms: x.arms.map(a => {
-        const ns = patNames(a.pat), s = sub && !ns.includes(name);
-        if (s) binds(ns);
-        return { ...a, guard: a.guard && copy(a.guard, s, ns), body: copy(a.body, s, ns) };
-      }) });
-      case 'app': return mk({ ...x, fn: copy(x.fn, sub, bound), arg: copy(x.arg, sub, bound) });
-      case 'if': return mk({ ...x, c: copy(x.c, sub, bound), t: copy(x.t, sub, bound), e: copy(x.e, sub, bound) });
-      case 'rec': return mk({ ...x, fields: x.fields.map(([l, v]) => [l, copy(v, sub, bound)] as [string, Expr]) });
-      case 'with': return mk({ ...x, base: copy(x.base, sub, bound), fields: x.fields.map(f => ({ ...f, value: copy(f.value, sub, bound) })) });
-      case 'without': return mk({ ...x, base: copy(x.base, sub, bound) });
-      case 'field': return mk({ ...x, obj: copy(x.obj, sub, bound) });
-      case 'list': return mk({ ...x, items: x.items.map(i => copy(i, sub, bound)), rest: x.rest && copy(x.rest, sub, bound) });
-      case 'bin': return mk({ ...x, l: copy(x.l, sub, bound), r: copy(x.r, sub, bound) });
-      case 'neg': case 'ann': return mk({ ...x, e: copy(x.e, sub, bound) } as Expr);
-      case 'num': case 'str': case 'bool': case 'unit': case 'con': return mk({ ...x });
-      default: ok = false; return x;
+      case 'match':
+        return mk({
+          ...x,
+          scrut: copy(x.scrut, sub, bound),
+          arms: x.arms.map(a => {
+            const ns = patNames(a.pat),
+              s = sub && !ns.includes(name);
+            if (s) binds(ns);
+            return { ...a, guard: a.guard && copy(a.guard, s, ns), body: copy(a.body, s, ns) };
+          })
+        });
+      case 'app':
+        return mk({ ...x, fn: copy(x.fn, sub, bound), arg: copy(x.arg, sub, bound) });
+      case 'if':
+        return mk({ ...x, c: copy(x.c, sub, bound), t: copy(x.t, sub, bound), e: copy(x.e, sub, bound) });
+      case 'rec':
+        return mk({ ...x, fields: x.fields.map(([l, v]) => [l, copy(v, sub, bound)] as [string, Expr]) });
+      case 'with':
+        return mk({
+          ...x,
+          base: copy(x.base, sub, bound),
+          fields: x.fields.map(f => ({ ...f, value: copy(f.value, sub, bound) }))
+        });
+      case 'without':
+        return mk({ ...x, base: copy(x.base, sub, bound) });
+      case 'field':
+        return mk({ ...x, obj: copy(x.obj, sub, bound) });
+      case 'list':
+        return mk({ ...x, items: x.items.map(i => copy(i, sub, bound)), rest: x.rest && copy(x.rest, sub, bound) });
+      case 'bin':
+        return mk({ ...x, l: copy(x.l, sub, bound), r: copy(x.r, sub, bound) });
+      case 'neg':
+      case 'ann':
+        return mk({ ...x, e: copy(x.e, sub, bound) } as Expr);
+      case 'num':
+      case 'str':
+      case 'bool':
+      case 'unit':
+      case 'con':
+        return mk({ ...x });
+      default:
+        ok = false;
+        return x;
     }
   };
   const r = copy(e, true, []);

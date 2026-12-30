@@ -8,7 +8,11 @@ async function nb() {
   let count = 0;
   const run = async (id, code) => {
     const out = [];
-    const r = await s.execute(code, { log: t => out.push(t.trimEnd()), display: b => out.push(String(b['text/plain'])) }, { cellId: id, count: ++count });
+    const r = await s.execute(
+      code,
+      { log: t => out.push(t.trimEnd()), display: b => out.push(String(b['text/plain'])) },
+      { cellId: id, count: ++count }
+    );
     return { ...r, out: out.join('\n') };
   };
   const order = ids => s.execute('%order ' + ids.join(' '), { log() {}, display() {} });
@@ -58,7 +62,11 @@ test('%types off hides definition types and keeps reactivity', async () => {
   const { newSession } = await import('./node-session.mjs');
   const s = await newSession();
   const outs = [];
-  const exec = async (code, cellId) => { const o = []; await s.execute(code, { log: t => o.push(t), display: b => o.push(String(b['text/plain'])) }, { cellId }); outs.push(o.join('')); };
+  const exec = async (code, cellId) => {
+    const o = [];
+    await s.execute(code, { log: t => o.push(t), display: b => o.push(String(b['text/plain'])) }, { cellId });
+    outs.push(o.join(''));
+  };
   s.execute('%order a b', { log() {}, display() {} }, {});
   await exec('%types off\nx := 2', 'a');
   await exec('x * 10', 'b');
@@ -69,7 +77,12 @@ test('%types off hides definition types and keeps reactivity', async () => {
 test('running a cell first runs the cells above that it needs and that have not run (the page runs the plan)', async () => {
   const s = await newSession();
   const o = { log() {}, display() {} };
-  const cells = [['a', 'x := 21'], ['b', 'unused := 1'], ['c', 'y := x * 2'], ['d', 'y + 1']];
+  const cells = [
+    ['a', 'x := 21'],
+    ['b', 'unused := 1'],
+    ['c', 'y := x * 2'],
+    ['d', 'y + 1']
+  ];
   const send = () => s.execute('%cells\n' + JSON.stringify(cells), o);
   const run = id => s.execute(cells.find(c => c[0] === id)[1], o, { cellId: id });
   await send();
@@ -78,7 +91,8 @@ test('running a cell first runs the cells above that it needs and that have not 
   assert.deepEqual(plan.rerun, ['a', 'c', 'd']); // not b: d doesn't need it
   for (const id of plan.rerun) assert.equal((await run(id)).status, 'ok');
   assert.equal((await run('d')).plan, undefined); // everything it needs has run
-  cells[0][1] = 'x := undefinedName'; await send(); // edited, not run: needed again, and so is c
+  cells[0][1] = 'x := undefinedName';
+  await send(); // edited, not run: needed again, and so is c
   assert.deepEqual((await run('d')).rerun, ['a', 'c', 'd']);
   assert.equal((await run('a')).status, 'error');
   const r = await run('d');
@@ -89,7 +103,11 @@ test('running a cell first runs the cells above that it needs and that have not 
 test('a cell that redefines a name after a failed attempt does not wait for the failed cell', async () => {
   const s = await newSession();
   const o = { log() {}, display() {} };
-  const cells = [['a', 'f x := x + nope'], ['b', 'f x := x + 1'], ['c', 'f 1']];
+  const cells = [
+    ['a', 'f x := x + nope'],
+    ['b', 'f x := x + 1'],
+    ['c', 'f 1']
+  ];
   await s.execute('%cells\n' + JSON.stringify(cells), o);
   const run = id => s.execute(cells.find(c => c[0] === id)[1], o, { cellId: id });
   assert.equal((await run('a')).status, 'error');
@@ -100,7 +118,12 @@ test('a cell that redefines a name after a failed attempt does not wait for the 
 test('cells ending in ? (show my type) still count as defining their names, for plans and reruns', async () => {
   const s = await newSession();
   const o = { log() {}, display() {} };
-  const cells = [['i', 'import stats (mean)'], ['a', 'xs := [1, 2, 3] ?'], ['b', 'm := mean xs ?'], ['c', 'm * 2']];
+  const cells = [
+    ['i', 'import stats (mean)'],
+    ['a', 'xs := [1, 2, 3] ?'],
+    ['b', 'm := mean xs ?'],
+    ['c', 'm * 2']
+  ];
   const run = id => s.execute(cells.find(c => c[0] === id)[1], o, { cellId: id });
   await s.execute('%cells\n' + JSON.stringify(cells), o);
   const plan = await run('c');

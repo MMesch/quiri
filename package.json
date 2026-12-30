@@ -19,6 +19,16 @@
     "check:examples": "for f in examples/*/main.qr; do node packages/qurio/bin/qurio.mjs check \"$f\" || exit 1; done",
     "notebooks": "bash notebooks/regenerate.sh",
     "site": "bash site/build.sh",
-    "check:core": "! grep -rnE \"from '@(jupyter|jupyterlab|jupyterlite|lumino)/\" packages/qurio/src packages/qurio/bin && echo 'qurio core: no Jupyter imports'"
-  }
+    "check:core": "! grep -rnE \"from '@(jupyter|jupyterlab|jupyterlite|lumino)/\" packages/qurio/src packages/qurio/bin && echo 'qurio core: no Jupyter imports'",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.79.0"
+  },
+  "type": "module"
 }

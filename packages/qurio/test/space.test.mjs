@@ -5,34 +5,60 @@ import { newSession } from './node-session.mjs';
 
 const run = async (s, code) => {
   const out = [];
-  const r = await s.execute(code, { log: t => out.push(String(t).trim()), display: d => out.push(d['application/vnd.qurio.scene+json'] ? 'SCENE ' + JSON.stringify(d['application/vnd.qurio.scene+json']).slice(0, 200) : d['text/plain'] ?? '') });
+  const r = await s.execute(code, {
+    log: t => out.push(String(t).trim()),
+    display: d =>
+      out.push(
+        d['application/vnd.qurio.scene+json']
+          ? 'SCENE ' + JSON.stringify(d['application/vnd.qurio.scene+json']).slice(0, 200)
+          : (d['text/plain'] ?? '')
+      )
+  });
   return r.status === 'ok' ? out.join(' | ') : 'ERROR ' + r.traceback.join(' ');
 };
 
 test('scenes: layers become arrays; chart layers are refused', async () => {
   const s = await newSession();
   await run(s, 'import space (*)\nimport chart (titled, points)');
-  assert.match(await run(s, 'scene [points3 .x .y .z [{ x = 1, y = 2, z = 3 }]] |> titled "T" ""'), /SCENE \{"layers":\[\{"kind":"points","p":\[1,2,3\]\}\],"o":\{"title":"T"/);
-  assert.match(await run(s, 'scene [points3By .x .y .z .g [{ x = 1, y = 2, z = 3, g = "a" }]]'), /"groups":\["a"\],"gi":\[0\]/);
+  assert.match(
+    await run(s, 'scene [points3 .x .y .z [{ x = 1, y = 2, z = 3 }]] |> titled "T" ""'),
+    /SCENE \{"layers":\[\{"kind":"points","p":\[1,2,3\]\}\],"o":\{"title":"T"/
+  );
+  assert.match(
+    await run(s, 'scene [points3By .x .y .z .g [{ x = 1, y = 2, z = 3, g = "a" }]]'),
+    /"groups":\["a"\],"gi":\[0\]/
+  );
   assert.match(await run(s, 'scene [surface (\\x y -> x * y) 0 1 0 1]'), /"kind":"mesh"/);
   assert.match(await run(s, 'scene [points .x .y [{ x = 1, y = 2 }]]'), /'points' is a chart layer: use plot for it/);
 });
 
 test('isosurface of a sphere is a closed surface', async () => {
   const s = await newSession();
-  await run(s, 'import space (*)\nimport grids (*)\ng := gridOf { a = range 0 10, b = range 0 10, c = range 0 10 } (\\p -> (p.a - 4.5) ^ 2 + (p.b - 4.5) ^ 2 + (p.c - 4.5) ^ 2)');
+  await run(
+    s,
+    'import space (*)\nimport grids (*)\ng := gridOf { a = range 0 10, b = range 0 10, c = range 0 10 } (\\p -> (p.a - 4.5) ^ 2 + (p.b - 4.5) ^ 2 + (p.c - 4.5) ^ 2)'
+  );
   const r = await run(s, 'm := isosurface 16 g\n{ v = length m.points, f = length m.triangles }');
   const [, v, f] = r.match(/v = (\d+), f = (\d+)/).map(Number);
   assert.equal(f, 2 * v - 4); // Euler: V - E + F = 2 with E = 3F/2
-  assert.match(await run(s, 'isosurface 1 (gridOf { a = range 0 3 } (\\p -> p.a))'), /isosurface needs a grid with three dimensions/);
+  assert.match(
+    await run(s, 'isosurface 1 (gridOf { a = range 0 3 } (\\p -> p.a))'),
+    /isosurface needs a grid with three dimensions/
+  );
 });
 
 test('sparse matrices: repeated entries add, conjugate gradients solve with units', async () => {
   const s = await newSession();
-  await run(s, 'import linalg (*)\nimport units (*)\na := sparse 2 [{ row = 0, col = 0, value = 2 * newton / meter }, { row = 0, col = 0, value = 2 * newton / meter }, { row = 1, col = 1, value = 1 * newton / meter }]');
+  await run(
+    s,
+    'import linalg (*)\nimport units (*)\na := sparse 2 [{ row = 0, col = 0, value = 2 * newton / meter }, { row = 0, col = 0, value = 2 * newton / meter }, { row = 1, col = 1, value = 1 * newton / meter }]'
+  );
   assert.equal(await run(s, 'solveCG a (vec [8 * newton, 3 * newton])'), '[2, 3] m');
   assert.equal(await run(s, 'mulSparse a (vec [1 * meter, 1 * meter])'), '[4, 1] N');
-  assert.match(await run(s, 'solveCG (sparse 2 [{ row = 0, col = 0, value = 1 }]) (vec [1, 1])'), /symmetric positive definite matrix; row 1/);
+  assert.match(
+    await run(s, 'solveCG (sparse 2 [{ row = 0, col = 0, value = 1 }]) (vec [1, 1])'),
+    /symmetric positive definite matrix; row 1/
+  );
 });
 
 test('nth, and \\-> ignoring any argument', async () => {

@@ -9,8 +9,9 @@ change before writing it.
 npm install
 npm run build
 npm test
+npm run lint            # ESLint and Prettier; npm run format fixes the formatting
 npm run check:notebooks
-for f in examples/*/main.qr; do node packages/qurio/bin/qurio.mjs check "$f"; done
+npm run check:examples
 ```
 
 All of these must pass. If your change affects what a notebook or an app shows, build it and look at

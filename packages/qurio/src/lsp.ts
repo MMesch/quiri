@@ -11,19 +11,55 @@
 import { definedNames } from './names.js';
 import { splitItems } from './syntax.js';
 
-export interface Position { line: number; character: number }
-export interface Range { start: Position; end: Position }
-export const enum Severity { Error = 1, Warning = 2, Information = 3, Hint = 4 }
-export interface Diagnostic { range: Range; severity: Severity; source: 'qurio'; message: string }
-export interface Hover { contents: { kind: 'plaintext'; value: string } }
-export interface Location { uri: string; range: Range }
-export interface CompletionItem { label: string; kind: number; detail?: string; textEdit?: { range: Range; newText: string } }
-export interface CompletionList { isIncomplete: boolean; items: CompletionItem[] }
-export interface JsonRpc { jsonrpc: '2.0'; id?: number | string; method: string; params?: any }
+export interface Position {
+  line: number;
+  character: number;
+}
+export interface Range {
+  start: Position;
+  end: Position;
+}
+export const enum Severity {
+  Error = 1,
+  Warning = 2,
+  Information = 3,
+  Hint = 4
+}
+export interface Diagnostic {
+  range: Range;
+  severity: Severity;
+  source: 'qurio';
+  message: string;
+}
+export interface Hover {
+  contents: { kind: 'plaintext'; value: string };
+}
+export interface Location {
+  uri: string;
+  range: Range;
+}
+export interface CompletionItem {
+  label: string;
+  kind: number;
+  detail?: string;
+  textEdit?: { range: Range; newText: string };
+}
+export interface CompletionList {
+  isIncomplete: boolean;
+  items: CompletionItem[];
+}
+export interface JsonRpc {
+  jsonrpc: '2.0';
+  id?: number | string;
+  method: string;
+  params?: any;
+}
 
 /** What the kernel's session provides (session.ts). */
 export interface Backend {
-  diagnose(code: string): { line: number; col: number; endLine: number; endCol: number; message: string; severity: 'error' | 'warning' }[];
+  diagnose(
+    code: string
+  ): { line: number; col: number; endLine: number; endCol: number; message: string; severity: 'error' | 'warning' }[];
   inspectAt(code: string, offset: number): string | undefined;
   definingCell(name: string): string | undefined;
   cellCode(id: string): string | undefined;
@@ -33,9 +69,23 @@ export interface Backend {
   step(cellId: string, code: string, index: number): Promise<StepResult>;
 }
 /** A definition's value, shown beside its line: short there, in full when tapped (lines count from 1). */
-export interface LineValue { line: number; endLine: number; short: string; full: string; type: string }
+export interface LineValue {
+  line: number;
+  endLine: number;
+  short: string;
+  full: string;
+  type: string;
+}
 /** One step through a cell: item index (from 0) of count, its lines, what it printed, its value, or its error. */
-export interface StepResult { index: number; count: number; line: number; endLine: number; outputs: string[]; value?: LineValue; error?: string }
+export interface StepResult {
+  index: number;
+  count: number;
+  line: number;
+  endLine: number;
+  outputs: string[];
+  value?: LineValue;
+  error?: string;
+}
 
 export function offsetAt(text: string, p: Position): number {
   const lines = text.split('\n');
@@ -57,20 +107,44 @@ export class LanguageService {
   handle(msg: JsonRpc): unknown {
     const p = msg.params ?? {};
     switch (msg.method) {
-      case 'initialize': return { capabilities: { textDocumentSync: 1, hoverProvider: true, definitionProvider: true, completionProvider: { triggerCharacters: ['.'] }, diagnosticProvider: { interFileDependencies: true, workspaceDiagnostics: false } }, serverInfo: { name: 'qurio' } };
-      case 'textDocument/didOpen': this.docs.set(p.textDocument.uri, p.textDocument.text); return undefined;
-      case 'textDocument/didChange': this.docs.set(p.textDocument.uri, p.contentChanges[p.contentChanges.length - 1].text); return undefined;
-      case 'textDocument/didClose': this.docs.delete(p.textDocument.uri); return undefined;
-      case 'textDocument/diagnostic': return { kind: 'full', items: this.diagnostics(this.text(p)) };
-      case 'textDocument/hover': return this.hover(this.text(p), p.position);
-      case 'textDocument/definition': return this.definition(this.text(p), p.position);
-      case 'textDocument/completion': return this.completion(this.text(p), p.position);
+      case 'initialize':
+        return {
+          capabilities: {
+            textDocumentSync: 1,
+            hoverProvider: true,
+            definitionProvider: true,
+            completionProvider: { triggerCharacters: ['.'] },
+            diagnosticProvider: { interFileDependencies: true, workspaceDiagnostics: false }
+          },
+          serverInfo: { name: 'qurio' }
+        };
+      case 'textDocument/didOpen':
+        this.docs.set(p.textDocument.uri, p.textDocument.text);
+        return undefined;
+      case 'textDocument/didChange':
+        this.docs.set(p.textDocument.uri, p.contentChanges[p.contentChanges.length - 1].text);
+        return undefined;
+      case 'textDocument/didClose':
+        this.docs.delete(p.textDocument.uri);
+        return undefined;
+      case 'textDocument/diagnostic':
+        return { kind: 'full', items: this.diagnostics(this.text(p)) };
+      case 'textDocument/hover':
+        return this.hover(this.text(p), p.position);
+      case 'textDocument/definition':
+        return this.definition(this.text(p), p.position);
+      case 'textDocument/completion':
+        return this.completion(this.text(p), p.position);
       // not part of LSP: values for {{ expr }} in markdown cells (literate output)
-      case 'qurio/evaluate': return this.b.evaluateInline(p.expressions ?? []);
+      case 'qurio/evaluate':
+        return this.b.evaluateInline(p.expressions ?? []);
       // not part of LSP: the values beside each definition's line, and running a cell one item at a time
-      case 'qurio/lineValues': return this.b.lineValues(p.cellIds ?? []);
-      case 'qurio/step': return this.b.step(p.cellId, p.code, p.index ?? 0);
-      default: throw new Error(`qurio language service: no method '${msg.method}'`);
+      case 'qurio/lineValues':
+        return this.b.lineValues(p.cellIds ?? []);
+      case 'qurio/step':
+        return this.b.step(p.cellId, p.code, p.index ?? 0);
+      default:
+        throw new Error(`qurio language service: no method '${msg.method}'`);
     }
   }
   private text(p: any): string {
@@ -81,16 +155,31 @@ export class LanguageService {
 
   diagnostics(text: string): Diagnostic[] {
     return this.b.diagnose(text).map(d => ({
-      range: { start: { line: d.line - 1, character: d.col - 1 }, end: { line: d.endLine - 1, character: d.endCol - 1 } },
-      severity: d.severity === 'error' ? Severity.Error : Severity.Warning, source: 'qurio', message: d.message,
+      range: {
+        start: { line: d.line - 1, character: d.col - 1 },
+        end: { line: d.endLine - 1, character: d.endCol - 1 }
+      },
+      severity: d.severity === 'error' ? Severity.Error : Severity.Warning,
+      source: 'qurio',
+      message: d.message
     }));
   }
 
   /** What is at a position: a problem there first, then its type (and, for a name, how it was made). */
   hover(text: string, pos: Position): Hover | null {
-    const problem = this.diagnostics(text).find(d => d.range.start.line === pos.line && pos.character >= d.range.start.character && pos.character <= d.range.end.character);
+    const problem = this.diagnostics(text).find(
+      d =>
+        d.range.start.line === pos.line &&
+        pos.character >= d.range.start.character &&
+        pos.character <= d.range.end.character
+    );
     const type = this.b.inspectAt(text, offsetAt(text, pos));
-    const value = [problem ? `${problem.severity === Severity.Error ? 'error' : 'warning'}: ${problem.message}` : '', type ?? ''].filter(Boolean).join('\n');
+    const value = [
+      problem ? `${problem.severity === Severity.Error ? 'error' : 'warning'}: ${problem.message}` : '',
+      type ?? ''
+    ]
+      .filter(Boolean)
+      .join('\n');
     return value ? { contents: { kind: 'plaintext', value } } : null;
   }
 
@@ -104,21 +193,43 @@ export class LanguageService {
     try {
       for (const [l0, src] of splitItems(code)) {
         let defs = new Set<string>();
-        try { defs = definedNames(src); } catch { /* a part that does not parse defines nothing */ }
-        if (defs.has(name)) { line = l0; break; }
+        try {
+          defs = definedNames(src);
+        } catch {
+          /* a part that does not parse defines nothing */
+        }
+        if (defs.has(name)) {
+          line = l0;
+          break;
+        }
       }
-    } catch { /* the start of the cell will do */ }
+    } catch {
+      /* the start of the cell will do */
+    }
     const first = code.split('\n')[line] ?? '';
     return { uri: `cell:${id}`, range: { start: { line, character: 0 }, end: { line, character: first.length } } };
   }
 
   completion(text: string, pos: Position): CompletionList {
-    const offset = offsetAt(text, pos), lineStart = text.lastIndexOf('\n', offset - 1) + 1;
+    const offset = offsetAt(text, pos),
+      lineStart = text.lastIndexOf('\n', offset - 1) + 1;
     const before = text.slice(lineStart, offset);
     const { start, matches, details } = this.b.complete(before, text.slice(0, offset));
     const range: Range = { start: { line: pos.line, character: start }, end: pos };
     const field = /\.[A-Za-z0-9_']*$/.test(before);
-    return { isIncomplete: false, items: matches.map(label => ({ label, kind: field ? COMPLETION_KIND.field : /^[A-Z]/.test(label) ? COMPLETION_KIND.constructor : COMPLETION_KIND.variable, ...(details?.[label] ? { detail: details[label] } : {}), textEdit: { range, newText: label } })) };
+    return {
+      isIncomplete: false,
+      items: matches.map(label => ({
+        label,
+        kind: field
+          ? COMPLETION_KIND.field
+          : /^[A-Z]/.test(label)
+            ? COMPLETION_KIND.constructor
+            : COMPLETION_KIND.variable,
+        ...(details?.[label] ? { detail: details[label] } : {}),
+        textEdit: { range, newText: label }
+      }))
+    };
   }
 }
 

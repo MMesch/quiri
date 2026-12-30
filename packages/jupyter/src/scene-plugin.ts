@@ -8,19 +8,30 @@ export const SCENE_MIME = 'application/vnd.qurio.scene+json';
 
 class SceneOutput extends Widget implements IRenderMime.IRenderer {
   private stop?: () => void;
-  constructor() { super(); this.addClass('qurio-scene-output'); }
+  constructor() {
+    super();
+    this.addClass('qurio-scene-output');
+  }
   async renderModel(model: IRenderMime.IMimeModel): Promise<void> {
     this.stop?.();
     this.node.textContent = '';
     let data = model.data[SCENE_MIME] as any;
-    if (data?.id) { // a large view, kept on the page while the notebook is open
+    if (data?.id) {
+      // a large view, kept on the page while the notebook is open
       data = SCENES.get(data.id);
-      if (!data) { this.node.innerHTML = '<div style="padding:10px 12px;border:1px dashed var(--jp-border-color1);border-radius:8px;color:var(--jp-ui-font-color2);font-size:13px">A large 3D view. Run the cell to draw it.</div>'; return; }
+      if (!data) {
+        this.node.innerHTML =
+          '<div style="padding:10px 12px;border:1px dashed var(--jp-border-color1);border-radius:8px;color:var(--jp-ui-font-color2);font-size:13px">A large 3D view. Run the cell to draw it.</div>';
+        return;
+      }
     }
     const { mountScene } = await import('qurio/lib/scene-render.js');
     this.stop = mountScene(this.node, data);
   }
-  dispose(): void { this.stop?.(); super.dispose(); }
+  dispose(): void {
+    this.stop?.();
+    super.dispose();
+  }
 }
 
 export const scenePlugin: JupyterFrontEndPlugin<void> = {
@@ -28,6 +39,9 @@ export const scenePlugin: JupyterFrontEndPlugin<void> = {
   autoStart: true,
   requires: [IRenderMimeRegistry],
   activate: (_app: JupyterFrontEnd, registry: IRenderMimeRegistry) => {
-    registry.addFactory({ safe: true, mimeTypes: [SCENE_MIME], defaultRank: 10, createRenderer: () => new SceneOutput() }, 10);
+    registry.addFactory(
+      { safe: true, mimeTypes: [SCENE_MIME], defaultRank: 10, createRenderer: () => new SceneOutput() },
+      10
+    );
   }
 };

@@ -15,7 +15,11 @@ export function cellItems(code: string): Item[] {
       text = text.replace(/^\s*%[^\n]*/, m => ' '.repeat(m.length));
     }
     if (endsInQuestion(text)) text = withoutQuestion(text);
-    try { out.push(parseItem(text, line0)); } catch { /* not (yet) valid */ }
+    try {
+      out.push(parseItem(text, line0));
+    } catch {
+      /* not (yet) valid */
+    }
   }
   return out;
 }
@@ -25,27 +29,39 @@ export function cellItems(code: string): Item[] {
 export function questionMarks(text: string): 0 | 1 | 2 {
   const toks = lex(text, 0, { tolerant: true }).filter(t => t.k !== 'eof');
   const q = (t?: { k: string; v: string }) => !!t && t.k === 'op' && t.v === '?';
-  const last = toks[toks.length - 1], before = toks[toks.length - 2];
+  const last = toks[toks.length - 1],
+    before = toks[toks.length - 2];
   return !q(last) ? 0 : q(before) && before!.e === last.s ? 2 : 1;
 }
-export function endsInQuestion(text: string): boolean { return questionMarks(text) > 0; }
+export function endsInQuestion(text: string): boolean {
+  return questionMarks(text) > 0;
+}
 export function withoutQuestion(text: string): string {
   const toks = lex(text, 0, { tolerant: true }).filter(t => t.k !== 'eof');
   const n = questionMarks(text);
   if (!n) return text;
-  const first = toks[toks.length - n], last = toks[toks.length - 1];
+  const first = toks[toks.length - n],
+    last = toks[toks.length - 1];
   return text.slice(0, first.s) + ' '.repeat(last.e - first.s) + text.slice(last.e);
 }
 
 /** The names an item defines at the top of the notebook. */
 export function itemDefines(it: Item): string[] {
   switch (it.k) {
-    case 'def': case 'bind': case 'sig': return [it.name];
-    case 'type': return [it.name, ...it.ctors.map(c => c.name)];
-    case 'effect': return [it.name, ...it.ops.map(o => o.name)];
-    case 'import': return [it.alias];
-    case 'use': return [it.alias, ...(it.names === '*' ? MODULES[it.module]?.names ?? [] : it.names ?? [])];
-    default: return [];
+    case 'def':
+    case 'bind':
+    case 'sig':
+      return [it.name];
+    case 'type':
+      return [it.name, ...it.ctors.map(c => c.name)];
+    case 'effect':
+      return [it.name, ...it.ops.map(o => o.name)];
+    case 'import':
+      return [it.alias];
+    case 'use':
+      return [it.alias, ...(it.names === '*' ? (MODULES[it.module]?.names ?? []) : (it.names ?? []))];
+    default:
+      return [];
   }
 }
 
@@ -53,21 +69,43 @@ export function itemDefines(it: Item): string[] {
  *  data), else the names it defines (penguins, clean +2), else what it imports (import stats), else the start of
  *  its code (fallTime 20). Undefined when it has none of these (an empty cell): the page then shows its position. */
 export function cellLabel(code: string): { label?: string; names: string[] } {
-  const lines = code.split('\n').map(l => l.trim()).filter(Boolean);
+  const lines = code
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean);
   const comment = /^--\s*(.+)$/.exec(lines[0] ?? '');
   const items = cellItems(code);
   const names: string[] = [];
-  const add = (n: string) => { if (!names.includes(n)) names.push(n); };
-  let imports: string[] = [];
+  const add = (n: string) => {
+    if (!names.includes(n)) names.push(n);
+  };
+  const imports: string[] = [];
   for (const it of items) {
-    if (it.k === 'def' || it.k === 'bind' || it.k === 'sig' || it.k === 'type' || it.k === 'effect' || it.k === 'class' || it.k === 'law' || it.k === 'proof') add(it.name);
-    else if (it.k === 'instance') add(`instance ${it.cls}${(it.ty as { k: string; name?: string }).k === 'tcon' ? ` ${(it.ty as { name: string }).name}` : ''}`);
+    if (
+      it.k === 'def' ||
+      it.k === 'bind' ||
+      it.k === 'sig' ||
+      it.k === 'type' ||
+      it.k === 'effect' ||
+      it.k === 'class' ||
+      it.k === 'law' ||
+      it.k === 'proof'
+    )
+      add(it.name);
+    else if (it.k === 'instance')
+      add(
+        `instance ${it.cls}${(it.ty as { k: string; name?: string }).k === 'tcon' ? ` ${(it.ty as { name: string }).name}` : ''}`
+      );
     else if (it.k === 'use') imports.push(it.module);
     else if (it.k === 'import') imports.push(it.alias);
   }
   const cut = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
   if (comment) return { label: cut(comment[1], 40), names };
-  if (names.length) return { label: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', '), names };
+  if (names.length)
+    return {
+      label: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', '),
+      names
+    };
   if (imports.length) return { label: cut(`import ${imports.join(', ')}`, 32), names };
   const first = lines.find(l => !l.startsWith('--'));
   return { label: first ? cut(first, 28) : undefined, names };
@@ -76,7 +114,8 @@ export function cellLabel(code: string): { label?: string; names: string[] } {
 /** Every name a cell mentions (an over-approximation is fine for reactivity: it only causes extra reruns). */
 /** The names a cell's code uses and defines, kept per source text: the run plans ask for them many times over
  *  for every cell, and parsing the same text again each time made opening a large notebook take seconds. */
-const usedCache = new Map<string, Set<string>>(), definedCache = new Map<string, Set<string>>();
+const usedCache = new Map<string, Set<string>>(),
+  definedCache = new Map<string, Set<string>>();
 function cached(cache: Map<string, Set<string>>, code: string, f: (code: string) => Set<string>): Set<string> {
   let r = cache.get(code);
   if (!r) {
@@ -86,12 +125,17 @@ function cached(cache: Map<string, Set<string>>, code: string, f: (code: string)
   }
   return new Set(r); // a copy: callers may change theirs
 }
-export function namesUsed(code: string): Set<string> { return cached(usedCache, code, namesUsedNow); }
+export function namesUsed(code: string): Set<string> {
+  return cached(usedCache, code, namesUsedNow);
+}
 function namesUsedNow(code: string): Set<string> {
   const out = new Set<string>();
   const walk = (x: any): void => {
     if (!x || typeof x !== 'object') return;
-    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (Array.isArray(x)) {
+      x.forEach(walk);
+      return;
+    }
     if ((x.k === 'var' || x.k === 'con' || x.k === 'tcon') && typeof x.name === 'string') out.add(x.name);
     if (x.k === 'handle') for (const o of x.ops ?? []) out.add(o.op);
     if (x.k === 'sig' || x.k === 'def') out.add(x.name); // a signature and its definition go together
@@ -113,51 +157,109 @@ export function freeNames(items: Item[]): Set<string> {
   const top = new Set(items.flatMap(itemDefines));
   const patNames = (p: Pat, into: Set<string>): void => {
     switch (p.k) {
-      case 'pvar': into.add(p.name); return;
-      case 'pcon': p.args.forEach(a => patNames(a, into)); return;
-      case 'plist': p.items.forEach(a => patNames(a, into)); if (p.rest) into.add(p.rest); return;
-      case 'prec': p.fields.forEach(([, f]) => patNames(f, into)); return;
+      case 'pvar':
+        into.add(p.name);
+        return;
+      case 'pcon':
+        p.args.forEach(a => patNames(a, into));
+        return;
+      case 'plist':
+        p.items.forEach(a => patNames(a, into));
+        if (p.rest) into.add(p.rest);
+        return;
+      case 'prec':
+        p.fields.forEach(([, f]) => patNames(f, into));
+        return;
     }
   };
-  const bind = (bound: Set<string>, pats: Pat[]) => { const b = new Set(bound); pats.forEach(p => patNames(p, b)); return b; };
-  const use = (name: string, bound: Set<string>) => { const head = name.split('.')[0]; if (!bound.has(head) && !top.has(name)) free.add(name); };
+  const bind = (bound: Set<string>, pats: Pat[]) => {
+    const b = new Set(bound);
+    pats.forEach(p => patNames(p, b));
+    return b;
+  };
+  const use = (name: string, bound: Set<string>) => {
+    const head = name.split('.')[0];
+    if (!bound.has(head) && !top.has(name)) free.add(name);
+  };
   const expr = (e: Expr, bound: Set<string>): void => {
     switch (e.k) {
-      case 'var': case 'con': use(e.name, bound); return;
-      case 'lam': expr(e.body, bind(bound, e.params)); return;
-      case 'let': expr(e.value, bound); expr(e.body, bind(bound, [e.pat])); return;
-      case 'match': expr(e.scrut, bound); for (const a of e.arms) { const b = bind(bound, [a.pat]); if (a.guard) expr(a.guard, b); expr(a.body, b); } return;
+      case 'var':
+      case 'con':
+        use(e.name, bound);
+        return;
+      case 'lam':
+        expr(e.body, bind(bound, e.params));
+        return;
+      case 'let':
+        expr(e.value, bound);
+        expr(e.body, bind(bound, [e.pat]));
+        return;
+      case 'match':
+        expr(e.scrut, bound);
+        for (const a of e.arms) {
+          const b = bind(bound, [a.pat]);
+          if (a.guard) expr(a.guard, b);
+          expr(a.body, b);
+        }
+        return;
       case 'handler': {
-        const state = new Set(bound); (e.params ?? []).forEach(p => { expr(p.init, bound); state.add(p.name); });
+        const state = new Set(bound);
+        (e.params ?? []).forEach(p => {
+          expr(p.init, bound);
+          state.add(p.name);
+        });
         if (e.ret) expr(e.ret.body, bind(state, [e.ret.pat]));
-        for (const o of e.ops) { use(o.op, bound); expr(o.body, bind(state, [o.pat])); }
+        for (const o of e.ops) {
+          use(o.op, bound);
+          expr(o.body, bind(state, [o.pat]));
+        }
         return;
       }
       case 'handle': {
-        expr(e.body, bound); if (e.using) expr(e.using, bound);
+        expr(e.body, bound);
+        if (e.using) expr(e.using, bound);
         if (e.ret) expr(e.ret.body, bind(bound, [e.ret.pat]));
         for (const o of e.ops) expr(o.body, bind(bound, [o.pat]));
         return;
       }
-      case 'resume': expr(e.e, bound); (e.updates ?? []).forEach(u => expr(u.value, bound)); return;
+      case 'resume':
+        expr(e.e, bound);
+        (e.updates ?? []).forEach(u => expr(u.value, bound));
+        return;
       default:
         for (const [k, v] of Object.entries(e)) {
           if (k === 'at' || k === 'ty') continue;
-          if (Array.isArray(v)) v.forEach(x => { if (Array.isArray(x)) x.forEach(y => y && typeof y === 'object' && 'k' in y && expr(y as Expr, bound)); else if (x && typeof x === 'object' && 'k' in x) expr(x as Expr, bound); else if (x && typeof x === 'object' && 'value' in x) expr((x as { value: Expr }).value, bound); });
+          if (Array.isArray(v))
+            v.forEach(x => {
+              if (Array.isArray(x)) x.forEach(y => y && typeof y === 'object' && 'k' in y && expr(y as Expr, bound));
+              else if (x && typeof x === 'object' && 'k' in x) expr(x as Expr, bound);
+              else if (x && typeof x === 'object' && 'value' in x) expr((x as { value: Expr }).value, bound);
+            });
           else if (v && typeof v === 'object' && 'k' in v) expr(v as Expr, bound);
         }
     }
   };
   for (const it of items) {
     switch (it.k) {
-      case 'def': expr(it.body, bind(new Set([it.name]), it.params)); break;
-      case 'bind': expr(it.expr, new Set()); break;
-      case 'expr': expr(it.expr, new Set()); break;
-      case 'law': expr(it.body, new Set(it.params.map(p => p.name))); break;
+      case 'def':
+        expr(it.body, bind(new Set([it.name]), it.params));
+        break;
+      case 'bind':
+        expr(it.expr, new Set());
+        break;
+      case 'expr':
+        expr(it.expr, new Set());
+        break;
+      case 'law':
+        expr(it.body, new Set(it.params.map(p => p.name)));
+        break;
       case 'proof': {
         const ps = new Set(it.params.map(p => p.name));
         [it.lhs, it.rhs, ...(it.steps ?? [])].forEach(e => expr(e, ps));
-        for (const c of it.cases ?? []) { const b = bind(new Set(ps), [c.pat]); c.steps.forEach(e => expr(e, b)); }
+        for (const c of it.cases ?? []) {
+          const b = bind(new Set(ps), [c.pat]);
+          c.steps.forEach(e => expr(e, b));
+        }
         break;
       }
     }

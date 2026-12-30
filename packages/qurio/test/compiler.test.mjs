@@ -7,13 +7,22 @@ import { newSession, run } from './node-session.mjs';
 /** a session with every library module imported, silently (most tests are not about modules) */
 const allSession = async () => {
   const s = await newSession();
-  for (const m of ['stats', 'frames', 'chart', 'units', 'linalg', 'optics', 'grids']) await s.execute(`import ${m} (*)`, { log() {}, display() {} }, {});
+  for (const m of ['stats', 'frames', 'chart', 'units', 'linalg', 'optics', 'grids'])
+    await s.execute(`import ${m} (*)`, { log() {}, display() {} }, {});
   await s.execute('%types on', { log() {}, display() {} }, {}); // these tests read the types
   return s;
 };
-const typed = async () => { const s = await newSession(); await s.execute('%types on', { log() {}, display() {} }, {}); return s; };
-const results = async cells => (await run(await allSession(), cells)).map(({ r, out }) => r.status === 'ok' ? out.join('\n') : `ERROR ${r.evalue}`);
-const bare = async cells => (await run(await typed(), cells)).map(({ r, out }) => r.status === 'ok' ? out.join('\n') : `ERROR ${r.evalue}`);
+const typed = async () => {
+  const s = await newSession();
+  await s.execute('%types on', { log() {}, display() {} }, {});
+  return s;
+};
+const results = async cells =>
+  (await run(await allSession(), cells)).map(({ r, out }) =>
+    r.status === 'ok' ? out.join('\n') : `ERROR ${r.evalue}`
+  );
+const bare = async cells =>
+  (await run(await typed(), cells)).map(({ r, out }) => (r.status === 'ok' ? out.join('\n') : `ERROR ${r.evalue}`));
 
 test('inference: functions, records with rows, variants', async () => {
   const [a, b, c] = await results([
@@ -22,7 +31,10 @@ test('inference: functions, records with rows, variants', async () => {
     'type Shape = Circle Num | Rect Num Num\narea s := match s with\n  | Circle r -> 3 * r * r\n  | Rect w h -> w * h\nmap area [Circle 1, Rect 2 3]'
   ]);
   assert.match(a, /square : \(x : Num\) -> Num where it == x \* x\n\[text\] \[1, 4, 9\]/);
-  assert.match(b, /norm : \(p : \{ x : Num, y : Num \| r \}\) -> Num where it == sqrt \(p\.x \* p\.x \+ p\.y \* p\.y\)\n\[text\] 5/);
+  assert.match(
+    b,
+    /norm : \(p : \{ x : Num, y : Num \| r \}\) -> Num where it == sqrt \(p\.x \* p\.x \+ p\.y \* p\.y\)\n\[text\] 5/
+  );
   assert.match(c, /area : Shape -> Num\n\[text\] \[3, 6\]/);
 });
 
@@ -82,7 +94,9 @@ test('generated JS is compact and values are computed once', async () => {
 test('record forms: change, new, set, without', async () => {
   const [a, b, c, d] = await results([
     'b := { x = 1, y = 2 }\nshow { b with x = 5, new z = 3 } ++ " " ++ show { b with set y = 0, set w = 1 }\n',
-    '{ b with z = 1 }', '{ b with new x = 1 }', '{ b without x }'
+    '{ b with z = 1 }',
+    '{ b with new x = 1 }',
+    '{ b without x }'
   ]);
   assert.match(a, /\{ x = 5, y = 2, z = 3 \} \{ x = 1, y = 0, w = 1 \}/);
   assert.match(b, /ERROR record has no field 'z'.*to add it, write 'new z/);
@@ -148,9 +162,13 @@ test('accessors, operator sections, nested columns, rows and columns', async () 
 test('charts: layers, defaults, axis titles from accessors', async () => {
   const s = await allSession();
   const specs = [];
-  await s.execute('plot [points .mass .n [{ mass = 1, n = 2 }], curve (\\x -> x) 0 1 |> named "fit"] |> titled "T" "S" |> logX', {
-    log() {}, display: b => specs.push(b['application/vnd.vegalite.v5+json'])
-  });
+  await s.execute(
+    'plot [points .mass .n [{ mass = 1, n = 2 }], curve (\\x -> x) 0 1 |> named "fit"] |> titled "T" "S" |> logX',
+    {
+      log() {},
+      display: b => specs.push(b['application/vnd.vegalite.v5+json'])
+    }
+  );
   const v = specs[0];
   assert.equal(v.title.text, 'T');
   assert.equal(v.layer.length, 2);
@@ -181,7 +199,8 @@ test('row expressions: .field inside parentheses is the row field where a value 
 });
 
 test('optics: lenses, traversals, kinds, columns, laws', async () => {
-  const evs = '[{ mu1 = { e = 10, q = 1 }, mu2 = { e = 20, q = -1 } }, { mu1 = { e = 30, q = -1 }, mu2 = { e = 40, q = 1 } }]';
+  const evs =
+    '[{ mu1 = { e = 10, q = 1 }, mu2 = { e = 20, q = -1 } }, { mu1 = { e = 30, q = -1 }, mu2 = { e = 40, q = 1 } }]';
   const [vw, st, tr, flt, cols, kind, notPath, law, poly] = await results([
     `view (lens .mu1.e) (first ${evs})`,
     `set (lens .mu1.e) 5 (first ${evs}) |> view (lens .mu1.e)`,
@@ -222,7 +241,7 @@ test('units: inferred, combined, checked; exp needs none', async () => {
     '3 * meter + 2 * second',
     'exp meter',
     'kinetic m v := m * v ^ 2 / 2',
-    '%type planck',
+    '%type planck'
   ]);
   assert.match(g, /g : Num<m\/s\^2>/);
   assert.match(fall, /fallTime : Num<m> -> Num<s>/);
@@ -244,7 +263,7 @@ test('sizes: literal and staged sizes, mismatches, unknown sizes, matrices', asy
     'a := matrix [[1, 2], [3, 4]]',
     'matmul a (matrix [[1, 0, 2], [0, 1, 3]])',
     'matmul (matrix [[1, 0, 2], [0, 1, 3]]) a',
-    'solve a (vec [5, 11])',
+    'solve a (vec [5, 11])'
   ]);
   assert.match(v, /v : Vec 3 Num/);
   assert.match(d, /32/);
@@ -258,13 +277,13 @@ test('sizes: literal and staged sizes, mismatches, unknown sizes, matrices', asy
   assert.match(solve, /\[1, 2\]/);
 });
 
-test('sizes: an unknown size becomes the value\'s size once a top-level binding has run', async () => {
+test("sizes: an unknown size becomes the value's size once a top-level binding has run", async () => {
   const [, w, ok, bad, check] = await results([
     'xs := [1, 2, 3, 4]',
     'w := vec (map (\\x -> x * 2) xs)',
     'dot w (vec [1, 1, 1, 1])',
     'w + vec [1]',
-    'matchSize w (vec (filter (\\x -> x > 2) xs))',
+    'matchSize w (vec (filter (\\x -> x > 2) xs))'
   ]);
   assert.match(w, /w : Vec 4 Num/);
   assert.match(ok, /20/);
@@ -279,7 +298,7 @@ test('modules: a small core; the rest imported, qualified or by name, with hints
     'import stats (median, sd)\n[median [3, 1, 2], sd [1, 2, 3, 4]]',
     'stats.medain [1]',
     'mean := 5\nstats.mean [2, 4]',
-    'import nothing',
+    'import nothing'
   ]);
   assert.match(unknown, /ERROR unknown name 'mean' \(it is in the module stats: add 'import stats \(mean\)'/);
   assert.match(q, /\[text\] 2|^2$|\n2$/m);
@@ -296,7 +315,7 @@ test('handlers are functions from a computation (\\-> <E> a)', async () => {
     '[orNone (\\-> safeDiv 1 4), orNone (\\-> safeDiv 1 0)]',
     'orDefault d := handler\n  | Fail msg -> d\norDefault 0 (\\-> safeDiv 1 0)',
     'later := \\-> safeDiv 1 0\norNone later',
-    'attempt work := orNone (\\-> work ())\n[orNone (\\-> safeDiv 1 4), attempt (\\-> safeDiv 1 0)]',
+    'attempt work := orNone (\\-> work ())\n[orNone (\\-> safeDiv 1 4), attempt (\\-> safeDiv 1 0)]'
   ]);
   assert.match(orNone, /orNone : \(\\-> <Fail \| e> a\) -> <e> Opt a/);
   assert.match(same, /attempt : \(\\-> <Fail \| e> a\) -> <e> Opt a/);
@@ -311,7 +330,7 @@ test('row expressions span the outermost parentheses; it is the row', async () =
     'planets := [{ name = "Mars", moons = 2, au = 1.52 }, { name = "Jupiter", moons = 95, au = 5.2 }]',
     'each (print (.name ++ ": " ++ show .moons)) planets',
     'map (show .moons) planets',
-    'map ({ it with new years = pow .au 1.5 }) planets |> map .years',
+    'map ({ it with new years = pow .au 1.5 }) planets |> map .years'
   ]);
   assert.match(nested, /Mars: 2\nJupiter: 95/);
   assert.match(show, /\["2", "95"\]/);
@@ -325,7 +344,7 @@ test('handlers that keep state: handler (s = ...) and resume v with s = ...; the
     'counter 10 (\\-> tick (); tick (); Get () * 100)',
     'orNone (\\-> counter 0 (\\-> tick (); Fail "stop"))',
     'counter 0 (\\-> orNone (\\-> tick (); Fail "stop"))',
-    'effect Log = Note : Str -> Unit\ntraced := handler (log = [])\n  | return x -> { value = x, log = log }\n  | Note m -> resume () with log = append log [m]\ntraced (\\-> Note "a"; Note "b"; 42)',
+    'effect Log = Note : Str -> Unit\ntraced := handler (log = [])\n  | return x -> { value = x, log = log }\n  | Note m -> resume () with log = append log [m]\ntraced (\\-> Note "a"; Note "b"; 42)'
   ]);
   assert.match(counter, /counter : Num -> \(\\-> <State \| e> a\) -> <e> \{ final : Num, value : a \}/);
   assert.match(run, /\{ value = 1200, final = 12 \}/);
@@ -341,9 +360,12 @@ test('general handlers: resume more than once, or with work after it; replays pr
     'collect := handler\n  | return _ -> []\n  | Yield x -> append [x] (resume ())\ncountdown n := if n == 0 then () else (Yield n; countdown (n - 1))\ncollect (\\-> countdown 500)',
     'allResults (\\-> print "choosing"; let x = Flip () in print ("got " ++ show x); x)',
     'counter 0 (\\-> allResults (\\-> let b = Flip () in Put (Get () + 1); Get ()))',
-    'effect Coin = Coin : Num -> Bool\nenumerate := handler\n  | return x -> [{ p = 1, value = x }]\n  | Coin q -> append (map (\\r -> { r with p = q * r.p }) (resume true)) (map (\\r -> { r with p = (1 - q) * r.p }) (resume false))\nenumerate (\\-> Coin 0.25 && Coin 0.5)',
+    'effect Coin = Coin : Num -> Bool\nenumerate := handler\n  | return x -> [{ p = 1, value = x }]\n  | Coin q -> append (map (\\r -> { r with p = q * r.p }) (resume true)) (map (\\r -> { r with p = (1 - q) * r.p }) (resume false))\nenumerate (\\-> Coin 0.25 && Coin 0.5)'
   ]);
-  assert.match(all, /\[\{ a = true, b = true \}, \{ a = true, b = false \}, \{ a = false, b = true \}, \{ a = false, b = false \}\]/);
+  assert.match(
+    all,
+    /\[\{ a = true, b = true \}, \{ a = true, b = false \}, \{ a = false, b = true \}, \{ a = false, b = false \}\]/
+  );
   assert.match(gen, /\[500, 499, 498/);
   assert.equal(noisy.match(/choosing/g).length, 1);
   assert.match(noisy, /got true\ngot false/);
@@ -358,9 +380,12 @@ test('effects are declared like types: effect State = Get : Num | Put : Num -> U
     'fail := effect Fail : Str -> a',
     'effect Oops = oops : Str -> a',
     'h := handler\n  | Get -> resume 1\nh Get',
-    'k := handler | fail m -> 0',
+    'k := handler | fail m -> 0'
   ]);
-  assert.match(decl, /Fail : Str -> <Fail> a\nGravity : <World> Num where it > 0\nGet : <State> Num\nPut : Num -> <State> Unit/);
+  assert.match(
+    decl,
+    /Fail : Str -> <Fail> a\nGravity : <World> Num where it > 0\nGet : <State> Num\nPut : Num -> <State> Unit/
+  );
   assert.match(braces, /ERROR an effect lists its operations like a type lists its constructors: effect Fail = Op/);
   assert.match(old, /ERROR effects are declared like types now, with capitalized operations: effect Fail = Fail : …/);
   assert.match(lower, /ERROR an operation is capitalized, like a constructor: effect Oops = Oops/);
@@ -373,7 +398,7 @@ test('an answer given with resume must keep the promise of the operation', async
     'effect World = Gravity : Num where it > 0\nfall h := 2 * h / Gravity',
     'planet g := handler\n  | Gravity -> resume g\nplanet (-3) (\\-> fall 10)',
     'planet2 : (g : Num where it > 0) -> (\\-> <World | e> a) -> <e> a\nplanet2 g := handler\n  | Gravity -> resume g\nplanet2 9.81 (\\-> fall 10)',
-    'planet2 (-3) (\\-> fall 10)',
+    'planet2 (-3) (\\-> fall 10)'
   ]);
   assert.match(unchecked, /ERROR check failed: Gravity > 0 \(the answer for 'Gravity'/);
   assert.match(signed, /planet2 : \(g : Num where it > 0\) -> \(\\-> <World \| e> a\) -> <e> a/);
@@ -382,7 +407,9 @@ test('an answer given with resume must keep the promise of the operation', async
 });
 
 test('types are hidden by default; a definition or expression ending in ? shows its own', async () => {
-  const [plain, asked, expr, quoted] = (await run(await newSession(), ['xs := [1, 2, 3]', 'ys := map (\\x -> x * 2) xs ?', 'sum ys ?', 's := "is it?"'])).map(({ out }) => out.join('\n'));
+  const [plain, asked, expr, quoted] = (
+    await run(await newSession(), ['xs := [1, 2, 3]', 'ys := map (\\x -> x * 2) xs ?', 'sum ys ?', 's := "is it?"'])
+  ).map(({ out }) => out.join('\n'));
   assert.equal(plain, '');
   assert.match(asked, /^ys : List Num$/);
   assert.match(expr, /sum ys : Num\n\[text\] 12/);
@@ -399,7 +426,7 @@ test('grids: dimensions by name in the type; reduce, select, pick, combine broad
     'pick .time 2 t',
     'coords .lat (select .lat (\\l -> l > 15) t)',
     'combine (+) (mapGrid (\\v -> v * kelvin) t) t',
-    'fromTable { year = .y, site = .s } .v [{ y = 2000, s = 1, v = 5 }, { y = 2001, s = 1, v = 7 }]',
+    'fromTable { year = .y, site = .s } .v [{ y = 2000, s = 1, v = 5 }, { y = 2001, s = 1, v = 7 }]'
   ]);
   assert.match(made, /t : Grid \{ lat : Num, lon : Num, time : Num \} Num/);
   assert.match(red, /clim : Grid \{ lat : Num, lon : Num \} Num\n\[text\] \[2011, 2011\.1, 2021, 2021\.1\]/);
@@ -418,7 +445,7 @@ test('Zarr: write, then read lazily (only the chunks a selection touches); units
     'writeZarr "test-k.zarr" { k = k }',
     'back <- readZarr "test-k.zarr"',
     'one <- load (pick .time 2 back.k)\nvalues one',
-    'mapGrid (\\v -> v) back.k',
+    'mapGrid (\\v -> v) back.k'
   ]);
   assert.match(wrote, /wrote test-k\.zarr: k \(time 3 × lat 2\); \d+ chunks/);
   assert.match(opened, /back : \{ k : Stored \{ lat : Num, time : Num \} Num<K> \}/);
@@ -431,7 +458,7 @@ test('Zarr: write, then read lazily (only the chunks a selection touches); units
 test('a record becomes a row function only where the parameter is a function', async () => {
   const [, kept] = await results([
     'rs := [{ x = 1 }, { x = 2 }]\ntotal g := sum (map g rs)',
-    'Some { s = total (.x * 2) }',
+    'Some { s = total (.x * 2) }'
   ]);
   assert.match(kept, /Some \{ s = 6 \}/);
 });
@@ -440,16 +467,17 @@ test('tap a token to see its type: names, locals, fields, accessors, numbers, te
   const s = await newSession();
   const o = { log() {}, display() {} };
   await s.execute('import stats (mean)', o);
-  const code = 'planets := [{ name = "Earth", moons = 1 }]\nnames := map (\\p -> p.name) planets\navg := mean (map .moons planets)';
+  const code =
+    'planets := [{ name = "Earth", moons = 1 }]\nnames := map (\\p -> p.name) planets\navg := mean (map .moons planets)';
   await s.execute(code, o);
   const at = (needle, k = 1) => s.inspectAt(code, code.indexOf(needle) + k);
   assert.match(at('planets :='), /^planets : List \{ moons : Num, name : Str \}/);
-  assert.match(at('name ='), /^name : Str  \(a field\)/);
+  assert.match(at('name ='), /^name : Str {2}\(a field\)/);
   assert.match(at('"Earth"'), /^"Earth" : Str/);
   assert.match(at('1 }', 0), /^1 : Num/);
   assert.match(at('p ->', 0), /^p : \{ moons : Num, name : Str \}/);
   assert.match(at('.name'), /^\.name : Str/);
-  assert.match(at('map (\\'), /^map : .*\n  here: \(\{ moons : Num, name : Str \} -> Str\)/);
+  assert.match(at('map (\\'), /^map : .*\n {2}here: \(\{ moons : Num, name : Str \} -> Str\)/);
   assert.match(at('.moons'), /^\.moons : Num/);
   assert.match(at('mean ('), /^mean : \(xs : List Num where length xs > 0\) -> Num/);
   assert.match(s.inspectAt('import stats (median)', 8), /^stats : module, summary statistics/);
@@ -459,14 +487,21 @@ test('tap a token to see its type: names, locals, fields, accessors, numbers, te
 });
 
 test('imports say nothing, unless asked with ?', async () => {
-  const [quiet, asked] = (await run(await newSession(), ['import stats (mean)', 'import stats (sd) ?'])).map(({ out }) => out.join('\n'));
+  const [quiet, asked] = (await run(await newSession(), ['import stats (mean)', 'import stats (sd) ?'])).map(
+    ({ out }) => out.join('\n')
+  );
   assert.equal(quiet, '');
-  assert.match(asked, /^stats: summary statistics\n  sd : \(xs : List Num where length xs > 1\) -> Num where it >= 0/);
+  assert.match(
+    asked,
+    /^stats: summary statistics\n {2}sd : \(xs : List Num where length xs > 1\) -> Num where it >= 0/
+  );
 });
 
 test('with %types on, imports show their names and types too', async () => {
-  const [, typed] = (await run(await newSession(), ['%types on', 'import stats (mean)'])).map(({ out }) => out.join('\n'));
-  assert.match(typed, /^stats: summary statistics\n  mean : \(xs : List Num where length xs > 0\) -> Num/);
+  const [, typed] = (await run(await newSession(), ['%types on', 'import stats (mean)'])).map(({ out }) =>
+    out.join('\n')
+  );
+  assert.match(typed, /^stats: summary statistics\n {2}mean : \(xs : List Num where length xs > 0\) -> Num/);
 });
 
 test('inferred facts: what a function needs goes into its type, with the formula it computes', async () => {
@@ -479,7 +514,7 @@ test('inferred facts: what a function needs goes into its type, with the formula
     'n := (length [] : Num where it > 1)',
     '%proofs\nr : Num -> Num -> Num\nr a b := a / b',
     'down n := if n == 0 then 0 else 1 / n + down (n - 2) ?',
-    'positive x := x > 0 ?\nk x := if positive x then 1 / x else 0 ?',
+    'positive x := x > 0 ?\nk x := if positive x then 1 / x else 0 ?'
   ]);
   assert.match(ratio, /ratio : \(a : Num\) -> \(b : Num where it != 0\) -> Num where it == a \/ b/);
   assert.match(use, /h : \(x : Num where it != 2\) -> Num where it == ratio 1 \(x - 2\)/);
@@ -498,7 +533,7 @@ test('short functions with it, () as a pattern, and handlers that delay their ar
   const [its, unit, delay] = await results([
     'map (it * 2) [1, 2, 3]\nfilter (it > 1) [1, 2, 3]',
     'g := \\() -> 1 + 2 ?\ng ()\nf () := 7\nf ()',
-    'effect World = Gravity : Num where it > 0\nearth := handler\n  | Gravity -> resume 9.81\njob := \\-> Gravity + 1\nrun j := earth j ?\n[earth (Gravity * 2), earth job, run job, earth (\\-> Gravity)]',
+    'effect World = Gravity : Num where it > 0\nearth := handler\n  | Gravity -> resume 9.81\njob := \\-> Gravity + 1\nrun j := earth j ?\n[earth (Gravity * 2), earth job, run job, earth (\\-> Gravity)]'
   ]);
   assert.match(its, /\[2, 4, 6\][\s\S]*\[2, 3\]/);
   assert.match(unit, /g : \\-> Num\n\[text\] 3\nf : \\-> Num\n\[text\] 7/);
@@ -508,13 +543,15 @@ test('short functions with it, () as a pattern, and handlers that delay their ar
 
 test('bayes: one model, five inference methods; results agree with exact answers', async () => {
   const s = await newSession();
-  const r = (await run(s, [
-    'import bayes (*)',
-    'twoCoins := \\->\n  let a = flip 0.5 in\n  let b = flip 0.5 in\n  condition (a || b);\n  a && b ?',
-    '[probability (it) (enumerate twoCoins), probability (it) (rejection 2000 twoCoins), probability (it) (importance 2000 twoCoins), probability (it) (mh 3000 twoCoins), probability (it) (smc 2000 twoCoins)]',
-    'chance : Unit -> <Sample> Num where it >= 0 && it <= 1\nchance () := Sample (uniform 0 1)\nbias heads := let p = chance () in observe (binomial 10 p) heads; p\n[expect (it) (mh 4000 (bias 7)), evidence 2000 (bias 7)]',
-    'enumerate (Sample (normal 0 1))',
-  ])).map(({ r, out }) => r.status === 'ok' ? out.join('\n') : `ERROR ${r.evalue}`);
+  const r = (
+    await run(s, [
+      'import bayes (*)',
+      'twoCoins := \\->\n  let a = flip 0.5 in\n  let b = flip 0.5 in\n  condition (a || b);\n  a && b ?',
+      '[probability (it) (enumerate twoCoins), probability (it) (rejection 2000 twoCoins), probability (it) (importance 2000 twoCoins), probability (it) (mh 3000 twoCoins), probability (it) (smc 2000 twoCoins)]',
+      'chance : Unit -> <Sample> Num where it >= 0 && it <= 1\nchance () := Sample (uniform 0 1)\nbias heads := let p = chance () in observe (binomial 10 p) heads; p\n[expect (it) (mh 4000 (bias 7)), evidence 2000 (bias 7)]',
+      'enumerate (Sample (normal 0 1))'
+    ])
+  ).map(({ r, out }) => (r.status === 'ok' ? out.join('\n') : `ERROR ${r.evalue}`));
   assert.match(r[1], /twoCoins : \\-> <Sample, Factor> Bool/);
   const ps = JSON.parse(r[2].match(/\[[^\]]*\]$/)[0]);
   assert.equal(ps[0].toFixed(6), '0.333333');
@@ -531,7 +568,7 @@ test('a match that misses a case says which, before it runs', async () => {
     'f xs := match xs with\n  | [x, ..rest] -> x',
     'h o := match o with\n  | Some (Circle r) -> r\n  | None -> 0',
     'n x := match x with\n  | 0 -> 1\n  | 1 -> 2',
-    'g xs := match xs with\n  | [] -> 0\n  | [x] -> x\n  | [x, y, ..r] -> y',
+    'g xs := match xs with\n  | [] -> 0\n  | [x] -> x\n  | [x, y, ..r] -> y'
   ]);
   assert.match(shape, /note: this match has no case for Tri _ \(line 2\)/);
   assert.match(list, /no case for \[\]/);
@@ -542,7 +579,11 @@ test('a match that misses a case says which, before it runs', async () => {
 
 test('a definition run again with the same code and inputs keeps its value', async () => {
   const s = await newSession();
-  const slow = ['slow := sum (range 0 6000000 |> map (it * 2) |> filter (it > 3) |> map (it / 2))', 'n := 1', 'twice := slow * 2 + n'];
+  const slow = [
+    'slow := sum (range 0 6000000 |> map (it * 2) |> filter (it > 3) |> map (it / 2))',
+    'n := 1',
+    'twice := slow * 2 + n'
+  ];
   await run(s, slow);
   const again = (await run(s, slow)).map(({ out }) => out.join('\n'));
   assert.match(again[0], /slow: kept from the last run \(it took [\d.]+ s, and nothing it uses has changed\)/);
@@ -558,17 +599,19 @@ test('lazy sequences, exact derivatives with units, and %why', async () => {
     'import units (meter, second)\nh t := 100 * meter - 4.9 * meter / (second * second) * t * t\nv t := derivative h t ?\nv (2 * second)',
     'rosen p := match p with | [x, y] -> (1 - x) ^ 2 + 100 * (y - x * x) ^ 2 | _ -> 0\nminimize rosen [-1.2, 1]\ngradient rosen [1, 1]',
     'base := 3\nsquared := base * base',
-    '%why squared',
+    '%why squared'
   ]);
   assert.match(seqs, /\[1\.41421, 8\][\s\S]*\[0, 0, 1, 5, 14\]/);
   assert.match(d, /\[12, 12, 3\.25\]/);
   assert.match(units, /v : Num<s> -> Num<m\/s>[\s\S]*-19\.6/);
   assert.match(fit, /\[1, 1\][\s\S]*\[0, 0\]/);
-  assert.match(why, /squared = 9\n  := base \* base\n  base = 3\n    := 3/);
+  assert.match(why, /squared = 9\n {2}:= base \* base\n {2}base = 3\n {4}:= 3/);
 });
 
 test('bayes: hmc and resample-move smc agree with the exact posterior', async () => {
-  const [r] = await results(['import bayes (*)\nbias heads := let p = Sample (beta 1 1) in observe (binomial 10 p) heads; p\n[expect (it) (hmc 1000 (bias 7)), expect (it) (rmsmc 300 2 (bias 7))]']);
+  const [r] = await results([
+    'import bayes (*)\nbias heads := let p = Sample (beta 1 1) in observe (binomial 10 p) heads; p\n[expect (it) (hmc 1000 (bias 7)), expect (it) (rmsmc 300 2 (bias 7))]'
+  ]);
   const [h, s] = JSON.parse(r.match(/\[[^\]]*\]$/)[0]);
   assert.ok(Math.abs(h - 8 / 12) < 0.02, `hmc ${h}`);
   assert.ok(Math.abs(s - 8 / 12) < 0.03, `rmsmc ${s}`);
@@ -580,7 +623,7 @@ test('light type classes: Additive and Ordered', async () => {
     '[maximum ["pear", "apple"], withDefault "" (head (sortBy (it) ["pear", "apple"]))]',
     'bigger a b := if a > b then a else b ?\ntotal xs := sum xs ?',
     'bad := [1, 2] < [3]',
-    '"a" + "b"',
+    '"a" + "b"'
   ]);
   assert.match(vecs, /\[\[4, 6\], \[11, 22\]\]/);
   assert.match(ord, /\["pear", "apple"\]/);
@@ -593,10 +636,22 @@ test('editor support: problems as you type, %why with the steps, reverse-mode gr
   const s = await newSession();
   await run(s, ['import calculus (*)', 'type Shape = Circle Num | Rect Num Num', 'x := 3', 'y := x * 2 + 1']);
   const d = s.diagnose('y := x + "a"\nf s := match s with\n  | Circle r -> r\ng := (1 +');
-  assert.deepEqual(d.map(p => [p.line, p.severity]), [[1, 'error'], [2, 'warning'], [4, 'error']]);
+  assert.deepEqual(
+    d.map(p => [p.line, p.severity]),
+    [
+      [1, 'error'],
+      [2, 'warning'],
+      [4, 'error']
+    ]
+  );
   assert.equal(s.definingCell('x'), undefined); // cells sent with ids only (no %cells here)
-  const r = (await run(s, ['%why y', 'gradient (\\v -> match v with | [a, b] -> (1 - a) ^ 2 + 100 * (b - a * a) ^ 2 | _ -> 0) [0.5, 2]'])).map(({ out }) => out.join('\n'));
-  assert.match(r[0], /y = 7\n  := x \* 2 \+ 1\n     x \* 2 = 6/);
+  const r = (
+    await run(s, [
+      '%why y',
+      'gradient (\\v -> match v with | [a, b] -> (1 - a) ^ 2 + 100 * (b - a * a) ^ 2 | _ -> 0) [0.5, 2]'
+    ])
+  ).map(({ out }) => out.join('\n'));
+  assert.match(r[0], /y = 7\n {2}:= x \* 2 \+ 1\n {5}x \* 2 = 6/);
   assert.match(r[1], /\[-351, 350\]/); // d/da = -2(1-a) - 400a(b-a²) = -1 - 350; d/db = 200(b-a²) = 350
 });
 
@@ -607,18 +662,53 @@ test('the language service answers LSP messages: sync, diagnostics, hover, defin
   await s.execute('x := 3\ntype Shape = Circle Num | Rect Num Num', o, { cellId: 'a' });
   const lsp = new LanguageService(s);
   assert.ok(lsp.handle({ jsonrpc: '2.0', id: 1, method: 'initialize' }).capabilities.hoverProvider);
-  const uri = 'cell:b', text = 'y := x + "a"\nz := x * 2';
-  lsp.handle({ jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: { uri, languageId: 'qurio', version: 1, text } } });
-  const diag = lsp.handle({ jsonrpc: '2.0', id: 2, method: 'textDocument/diagnostic', params: { textDocument: { uri } } });
+  const uri = 'cell:b',
+    text = 'y := x + "a"\nz := x * 2';
+  lsp.handle({
+    jsonrpc: '2.0',
+    method: 'textDocument/didOpen',
+    params: { textDocument: { uri, languageId: 'qurio', version: 1, text } }
+  });
+  const diag = lsp.handle({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'textDocument/diagnostic',
+    params: { textDocument: { uri } }
+  });
   assert.equal(diag.kind, 'full');
-  assert.deepEqual(diag.items.map(d => [d.range.start.line, d.severity, d.source]), [[0, 1, 'qurio']]);
-  const hover = lsp.handle({ jsonrpc: '2.0', id: 3, method: 'textDocument/hover', params: { textDocument: { uri }, position: { line: 1, character: 5 } } });
+  assert.deepEqual(
+    diag.items.map(d => [d.range.start.line, d.severity, d.source]),
+    [[0, 1, 'qurio']]
+  );
+  const hover = lsp.handle({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'textDocument/hover',
+    params: { textDocument: { uri }, position: { line: 1, character: 5 } }
+  });
   assert.match(hover.contents.value, /^x : Num/);
-  const def = lsp.handle({ jsonrpc: '2.0', id: 4, method: 'textDocument/definition', params: { textDocument: { uri }, position: { line: 1, character: 5 } } });
+  const def = lsp.handle({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'textDocument/definition',
+    params: { textDocument: { uri }, position: { line: 1, character: 5 } }
+  });
   assert.deepEqual(def, { uri: 'cell:a', range: { start: { line: 0, character: 0 }, end: { line: 0, character: 6 } } });
-  lsp.handle({ jsonrpc: '2.0', method: 'textDocument/didChange', params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: 'w := Cir' }] } });
-  const comp = lsp.handle({ jsonrpc: '2.0', id: 5, method: 'textDocument/completion', params: { textDocument: { uri }, position: { line: 0, character: 8 } } });
-  assert.deepEqual(comp.items.map(i => [i.label, i.kind, i.textEdit.range.start.character]), [['Circle', 4, 5]]);
+  lsp.handle({
+    jsonrpc: '2.0',
+    method: 'textDocument/didChange',
+    params: { textDocument: { uri, version: 2 }, contentChanges: [{ text: 'w := Cir' }] }
+  });
+  const comp = lsp.handle({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'textDocument/completion',
+    params: { textDocument: { uri }, position: { line: 0, character: 8 } }
+  });
+  assert.deepEqual(
+    comp.items.map(i => [i.label, i.kind, i.textEdit.range.start.character]),
+    [['Circle', 4, 5]]
+  );
 });
 
 test('records as data frames: summarise, tally, innerJoin, describe', async () => {
@@ -627,7 +717,7 @@ test('records as data frames: summarise, tally, innerJoin, describe', async () =
     'names := [{ s = "a", long = "alpha" }, { s = "b", long = "beta" }]\ninnerJoin .s (tally .s rows) names ?',
     'innerJoin .s rows rows',
     'tally .ss rows',
-    'map .column (describe rows)',
+    'map .column (describe rows)'
   ]);
   assert.match(sum, /by : List \{ n : Num, s : Str, top : Num \}/);
   assert.match(sum, /\{ s = "a", n = 2, top = 3 \}, \{ s = "b", n = 1, top = 4 \}/);
@@ -644,7 +734,12 @@ test('literate output: values for {{ expr }} in markdown', async () => {
   const o = { log: () => {}, display: () => {} };
   await s.execute('xs := [1, 2, 3, 4]\nname := "penguins"\neffect Ask = Ask : Num', o, { cellId: 'a' });
   const lsp = new LanguageService(s);
-  const r = lsp.handle({ jsonrpc: '2.0', id: 1, method: 'qurio/evaluate', params: { expressions: ['sum xs / length xs', 'name', 'later + 1', 'Ask + 1', 'y := 2', 'xs + "a"'] } });
+  const r = lsp.handle({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'qurio/evaluate',
+    params: { expressions: ['sum xs / length xs', 'name', 'later + 1', 'Ask + 1', 'y := 2', 'xs + "a"'] }
+  });
   assert.deepEqual(r[0], { text: '2.5' });
   assert.deepEqual(r[1], { text: 'penguins' });
   assert.match(r[2].error, /unknown name 'later'.*run the cell/);
@@ -668,14 +763,20 @@ test('classes: declared with laws, instances checked against them, found from ty
     'sum [Money 1, Money 2] - Money 0.5',
     '{ x = 1, y = 2 } + { x = 3, y = 4 }',
     'import linalg (vec, norm)\nv := vec [3, 4]\n[2 * v, v / 2]',
-    '2 ** 3',
+    '2 ** 3'
   ]);
   assert.match(decl, /area : Shape a => a -> Num\nlabel : Shape a => a -> Str/);
   assert.match(inst, /instance Shape Figure: the laws of Shape\nlaw positive/);
   assert.match(use, /\[3, 6\]/);
   assert.match(poly, /rectangle: 6/);
-  assert.match(notIn, /ERROR argument of 'area': Num is not in class Shape \(its members: Figure; add one with instance Shape Num = …\)/);
-  assert.match(bad, /ERROR instance Shape Bad breaks the law 'positive' of Shape: it fails for x = Bad -1: it is false/);
+  assert.match(
+    notIn,
+    /ERROR argument of 'area': Num is not in class Shape \(its members: Figure; add one with instance Shape Num = …\)/
+  );
+  assert.match(
+    bad,
+    /ERROR instance Shape Bad breaks the law 'positive' of Shape: it fails for x = Bad -1: it is false/
+  );
   assert.match(money, /law commutes\n.*held for 300 random values\nlaw negateTwice/);
   assert.match(sums, /Money 2.5/);
   assert.match(recs, /\{ x = 4, y = 6 \}/);
@@ -687,7 +788,7 @@ test('+ and * on operands not known yet: decided by the types the item ends with
   const [mom, pairs, plain] = await results([
     'momentum : { mass : Num, vel : Vec n Num | r } -> Vec n Num\nmomentum { mass, vel } := mass * vel\nmomentum { mass = 2, vel = vec [3, 4] }',
     'evs := [{ a = { e = 1, px = 2 }, b = { e = 3, px = 4 } }]\nmap (.a + .b) evs',
-    'f x y := x * y + 1 ?',
+    'f x y := x * y + 1 ?'
   ]);
   assert.match(mom, /\[6, 8\]/);
   assert.match(pairs, /\{ e = 4, px = 6 \}/);
@@ -696,7 +797,10 @@ test('+ and * on operands not known yet: decided by the types the item ends with
 
 test('a section like (2 ^) points to the short function (2 ^ it)', async () => {
   const [right, left, ok] = await results(['map (2 ^) [1, 2]', 'map (+ 1) [1, 2]', 'map (2 ^ it) [1, 2]']);
-  assert.match(right, /ERROR an operator needs a value on each side; for a function of the missing one write it: \(… \^ it\)/);
+  assert.match(
+    right,
+    /ERROR an operator needs a value on each side; for a function of the missing one write it: \(… \^ it\)/
+  );
   assert.match(left, /\(it \+ …\), as in map \(it \+ 1\) xs/);
   assert.match(ok, /\[2, 4\]/);
 });
@@ -704,7 +808,10 @@ test('a section like (2 ^) points to the short function (2 ^ it)', async () => {
 test('the editor colours new and set as keywords only where they say what happens to a field', async () => {
   const { lex } = await import('../lib/syntax.js');
   const { fieldWord } = await import('../lib/editor.js');
-  const words = src => { const t = lex(src, 0, { tolerant: true }); return t.filter((_, i) => fieldWord(t, i)).map(x => x.v); };
+  const words = src => {
+    const t = lex(src, 0, { tolerant: true });
+    return t.filter((_, i) => fieldWord(t, i)).map(x => x.v);
+  };
   assert.deepEqual(words('{ ball with new speed = 1, set name = "x" }'), ['new', 'set']);
   assert.deepEqual(words('set (lens .x) 5 r'), []);
   assert.deepEqual(words('{ r with vel = v }'), []);
@@ -717,13 +824,19 @@ test('norm and dot follow their argument: numbers, vectors, records of one unit;
     'dot p p ?',
     'norm { x = 1 * meter, t = 2 * second }',
     'abs (vec [3, -4])',
-    'f x := norm x ?',
+    'f x := norm x ?'
   ]);
   assert.match(num, /norm \(0 - 3 \* meter\) : Num<m>\n\[text\] 3/);
   assert.match(rec, /norm p : Num<m>\n\[text\] 5/);
   assert.match(d, /dot p p : Num<m\^2>\n\[text\] 25/);
-  assert.match(mixed, /ERROR argument of 'norm': \{ t : Num<s>, x : Num<m> \} has no single unit: its fields 't' and 'x' have different units/);
-  assert.match(absV, /ERROR abs takes a number: for the length write norm v; for each element without its sign, vmap abs v/);
+  assert.match(
+    mixed,
+    /ERROR argument of 'norm': \{ t : Num<s>, x : Num<m> \} has no single unit: its fields 't' and 'x' have different units/
+  );
+  assert.match(
+    absV,
+    /ERROR abs takes a number: for the length write norm v; for each element without its sign, vmap abs v/
+  );
   assert.match(gen, /f : Normed a => \(x : a\) -> Num<units a>/);
 });
 
@@ -732,7 +845,7 @@ test('a field of a list of records is its column', async () => {
     'ps := [{ name = "a", m = 1, ev = { e = 2 } }, { name = "b", m = 3, ev = { e = 4 } }]\nps.m ?',
     'ps.ev.e',
     'tot t := sum t.rows.m\ntot { rows = 5 }',
-    'ps.nmae',
+    'ps.nmae'
   ]);
   assert.match(col, /ps.m : List Num\n\[text\] \[1, 3\]/);
   assert.match(nested, /\[2, 4\]/);
@@ -745,10 +858,10 @@ test('units a: a class method keeps the units of the type it is used at (Normed)
     '%type norm',
     'import units (kilogram)\ntype Money = Money Num<kg>\ninstance Normed Money =\n  norm (Money a) := abs a',
     'norm (Money (-3 * kilogram)) ?',
-    'twice x := 2 * norm x ?\ntwice (vec [3 * kilogram, 4 * kilogram]) ?',
+    'twice x := 2 * norm x ?\ntwice (vec [3 * kilogram, 4 * kilogram]) ?'
   ]);
   assert.match(ty, /norm : Normed a => \(x : a\) -> Num<units a> where it >= 0/);
-  assert.match(own, /law nonNegative\n    proved/);
+  assert.match(own, /law nonNegative\n {4}proved/);
   assert.match(use, /norm \(Money \(-3 \* kilogram\)\) : Num<kg>\n\[text\] 3/);
   assert.match(poly, /twice : Normed a => \(x : a\) -> Num<units a>[\s\S]*: Num<kg>\n\[text\] 10/);
 });
@@ -759,11 +872,17 @@ test('? and ?? : a type trace or a spy, at the end or after any step; loads show
     'h2 <- readCsv "hydrogen.csv" ??',
     'xs := [1, 2, 3, 4] |> filter (it > 1) ? |> map (it * 2) ?? |> sum',
     'f x := (x + 1 ?) * 2',
-    'map (it * 2 ??) [1, 2, 3, 4, 5]',
+    'map (it * 2 ??) [1, 2, 3, 4, 5]'
   ]);
   assert.doesNotMatch(load, /wavelength_A = /);
-  assert.match(loadSpy, /h2 : List \{ intensity : Num, lower : Num, medium : Str, upper : Num, wavelength_A : Num \}\n\[text\/html\] \[\{ lower = 1/);
-  assert.match(pipe, /\[1, 2, 3, 4\] \|> filter \(it > 1\) : List Num\n\[1, 2, 3, 4\] \|> filter \(it > 1\) \|> map \(it \* 2\) : List Num =\n\[text\] \[4, 6, 8\]/);
+  assert.match(
+    loadSpy,
+    /h2 : List \{ intensity : Num, lower : Num, medium : Str, upper : Num, wavelength_A : Num \}\n\[text\/html\] \[\{ lower = 1/
+  );
+  assert.match(
+    pipe,
+    /\[1, 2, 3, 4\] \|> filter \(it > 1\) : List Num\n\[1, 2, 3, 4\] \|> filter \(it > 1\) \|> map \(it \* 2\) : List Num =\n\[text\] \[4, 6, 8\]/
+  );
   assert.match(inside, /x \+ 1 : Num/);
   assert.match(many, /it \* 2: 5 values passed; the first 3 are shown/);
 });
@@ -772,18 +891,34 @@ test('line by line: values beside lines, one step at a time, and what flows into
   const { LanguageService } = await import('../lib/lsp.js');
   const s = await newSession();
   const o = { log: () => {}, display: () => {} };
-  const code = 'xs := [1, 2, 3, 4, 5]\nbig := xs |> filter (it > 2) |> map (it * 10)\nf x := x + 1\nrows := [{ a = 1, b = "x" }, { a = 2, b = "y" }]\ntotal := sum big + nope';
+  const code =
+    'xs := [1, 2, 3, 4, 5]\nbig := xs |> filter (it > 2) |> map (it * 10)\nf x := x + 1\nrows := [{ a = 1, b = "x" }, { a = 2, b = "y" }]\ntotal := sum big + nope';
   await s.execute(code.replace(' + nope', ''), o, { cellId: 'c1' });
   const lsp = new LanguageService(s);
   const hints = lsp.handle({ jsonrpc: '2.0', id: 1, method: 'qurio/lineValues', params: { cellIds: ['c1'] } }).c1;
-  assert.deepEqual(hints.map(h => [h.line, h.short]), [[1, '[1, 2, … 5 values]'], [2, '[30, 40, 50]'], [4, '2 rows: a, b'], [5, '120']]);
-  assert.match(hints[2].full, /^a  b\n1  x\n2  y$/);
-  const step = i => lsp.handle({ jsonrpc: '2.0', id: 2, method: 'qurio/step', params: { cellId: 'c1', code, index: i } });
+  assert.deepEqual(
+    hints.map(h => [h.line, h.short]),
+    [
+      [1, '[1, 2, … 5 values]'],
+      [2, '[30, 40, 50]'],
+      [4, '2 rows: a, b'],
+      [5, '120']
+    ]
+  );
+  assert.match(hints[2].full, /^a {2}b\n1 {2}x\n2 {2}y$/);
+  const step = i =>
+    lsp.handle({ jsonrpc: '2.0', id: 2, method: 'qurio/step', params: { cellId: 'c1', code, index: i } });
   const s1 = await step(1);
-  assert.equal(s1.count, 5); assert.equal(s1.line, 2); assert.equal(s1.value.short, '[30, 40, 50]');
+  assert.equal(s1.count, 5);
+  assert.equal(s1.line, 2);
+  assert.equal(s1.value.short, '[30, 40, 50]');
   const s4 = await step(4);
-  assert.match(s4.error, /unknown name 'nope'/); assert.equal(s4.line, 5);
-  assert.equal(lsp.handle({ jsonrpc: '2.0', id: 3, method: 'qurio/lineValues', params: { cellIds: ['c1'] } }).c1.length, 4); // a step changes nothing
+  assert.match(s4.error, /unknown name 'nope'/);
+  assert.equal(s4.line, 5);
+  assert.equal(
+    lsp.handle({ jsonrpc: '2.0', id: 3, method: 'qurio/lineValues', params: { cellIds: ['c1'] } }).c1.length,
+    4
+  ); // a step changes nothing
   assert.match(s.inspectAt(code, code.indexOf('|> map')), /what flows into this \|> : List Num\n\[3, 4, 5\]/);
   assert.match(s.inspectAt('g y := y |> map (it * 2)', 9), /known only when the code runs/);
 });
@@ -794,7 +929,9 @@ test('offline sessions load vendored packages only, and say so for any other', a
   const realm = { fn: (ps, body) => new Function(...ps, body), import: url => import(url) };
   const s = new Session(realm, packages(), undefined, { remotePackages: false });
   await s.init();
-  const [ok, refused] = (await run(s, ['import js "simple-statistics" as ss pure', 'import js "left-pad" as lp pure'])).map(({ r }) => r);
+  const [ok, refused] = (
+    await run(s, ['import js "simple-statistics" as ss pure', 'import js "left-pad" as lp pure'])
+  ).map(({ r }) => r);
   assert.equal(ok.status, 'ok');
   assert.equal(refused.status, 'error');
   assert.match(refused.evalue, /left-pad.*not one of the packages that come with qurio.*network is turned off/);

@@ -6,9 +6,12 @@ import { IKernelSpecs } from '@jupyterlite/services';
 import { QurioKernel } from './kernel.js';
 
 const PACKAGE = 'jupyterlite-qurio-kernel';
-const LOGO = 'data:image/svg+xml,' + encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f3b4d"/>' +
-  '<circle cx="32" cy="32" r="9" fill="#ffd166"/><circle cx="32" cy="32" r="18" fill="none" stroke="#ffd166" stroke-width="3" opacity=".5"/></svg>');
+const LOGO =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f3b4d"/>' +
+      '<circle cx="32" cy="32" r="9" fill="#ffd166"/><circle cx="32" cy="32" r="18" fill="none" stroke="#ffd166" stroke-width="3" opacity=".5"/></svg>'
+  );
 
 const plugin: JupyterFrontEndPlugin<void> = {
   id: `${PACKAGE}:kernel`,
@@ -21,17 +24,22 @@ const plugin: JupyterFrontEndPlugin<void> = {
         try {
           const m = await contents.get(path, { content: true, format: 'text', type: 'file' });
           return typeof m.content === 'string' ? m.content : undefined;
-        } catch { return undefined; }
+        } catch {
+          return undefined;
+        }
       },
       // binary files (Arrow): the contents service keeps them base64-encoded
       readBytes: async (path: string) => {
         try {
           const m = await contents.get(path, { content: true, format: 'base64', type: 'file' });
           if (typeof m.content !== 'string') return undefined;
-          const s = atob(m.content), b = new Uint8Array(s.length);
+          const s = atob(m.content),
+            b = new Uint8Array(s.length);
           for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
           return b;
-        } catch { return undefined; }
+        } catch {
+          return undefined;
+        }
       },
       write: async (path: string, bytes: Uint8Array) => {
         // folders first (a Zarr store is a folder of files): the browser's file system does not make them itself
@@ -47,9 +55,18 @@ const plugin: JupyterFrontEndPlugin<void> = {
         await contents.save(path, { type: 'file', format: 'base64', content: btoa(s) });
       }
     };
-    const assetsUrl = new URL(URLExt.join(PageConfig.getOption('fullLabextensionsUrl'), PACKAGE, 'static', 'qurio') + '/', location.href).href;
+    const assetsUrl = new URL(
+      URLExt.join(PageConfig.getOption('fullLabextensionsUrl'), PACKAGE, 'static', 'qurio') + '/',
+      location.href
+    ).href;
     kernelspecs.register({
-      spec: { name: 'qurio', display_name: 'qurio', language: 'qurio', argv: [], resources: { 'logo-32x32': LOGO, 'logo-64x64': LOGO } },
+      spec: {
+        name: 'qurio',
+        display_name: 'qurio',
+        language: 'qurio',
+        argv: [],
+        resources: { 'logo-32x32': LOGO, 'logo-64x64': LOGO }
+      },
       create: async options => new QurioKernel({ ...options, assetsUrl, files })
     });
   }
