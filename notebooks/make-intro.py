@@ -1,4 +1,4 @@
-"""Write site/content/intro.ipynb: a tour of the qurio language."""
+"""Write site/content/intro.ipynb: a tour of the quiri language."""
 import json, sys
 
 cells = []
@@ -7,15 +7,15 @@ def code(s, tags=()): cells.append(("code", s.strip("\n"), list(tags)))
 def md(s): cells.append(("markdown", s.strip("\n"), []))
 
 md("""
-# A tour of qurio
+# A tour of quiri
 
-qurio is a small ML-style language: strongly typed, purely functional, with **row-typed records** and **effects**. Its compiler is about 50 KB (gzipped), runs in this page and turns each cell into JavaScript in a few milliseconds.
+quiri is a small ML-style language: strongly typed, purely functional, with **row-typed records** and **effects**. Its compiler is about 50 KB (gzipped), runs in this page and turns each cell into JavaScript in a few milliseconds.
 
 Tap **Run** on each cell, from top to bottom (with a keyboard, Shift+Enter). Tap the code to change it, then Run again.
 
 After a cell runs, each definition's value is shown faintly at the end of its line (tap it to see all of it), and the **step** button on the selected cell runs it one definition at a time, showing each value as it goes.
 
-qurio works out the type of everything you define, so you rarely write one. In this tour each definition shows its type underneath: the first line of the first cell, `%types on`, asks for that. Other notebooks hide types to keep the page quiet. There, end a definition with `?` to see its type (`xs := [1, 2, 3] ?`), or tap a name. With `??` it shows the value too.
+quiri works out the type of everything you define, so you rarely write one. In this tour each definition shows its type underneath: the first line of the first cell, `%types on`, asks for that. Other notebooks hide types to keep the page quiet. There, end a definition with `?` to see its type (`xs := [1, 2, 3] ?`), or tap a name. With `??` it shows the value too.
 """)
 
 md("""
@@ -229,7 +229,7 @@ A handler is an ordinary function. Its type reads:
 
 A list of effects is always open: `<Fail>` means *at least* `Fail`, so a function that may fail can be used next to code that prints, or anything else, and you never write `| e` to allow that. A name like `e` appears only to say *the same* other effects here and there, like `a` in `List a -> a`: here, whatever else the computation does, the result still does. When nothing needs connecting, the name is left out.
 
-Why a computation for later, and not just a value? Because the handler has to be in place *while* the code runs: by the time a plain value reached `orNone`, the failure would already have happened. Since the type asks for a computation for later, qurio delays the argument for you: `orNone (safeDiv 1 0)` hands `safeDiv 1 0` over without running it, and the handler runs it. (Written out, a computation for later is `\\-> e`, short for `\\() -> e`: a function that takes no real argument. You need it only to keep one in a name, like `job := \\-> safeDiv 1 0`.)
+Why a computation for later, and not just a value? Because the handler has to be in place *while* the code runs: by the time a plain value reached `orNone`, the failure would already have happened. Since the type asks for a computation for later, quiri delays the argument for you: `orNone (safeDiv 1 0)` hands `safeDiv 1 0` over without running it, and the handler runs it. (Written out, a computation for later is `\\-> e`, short for `\\() -> e`: a function that takes no real argument. You need it only to keep one in a name, like `job := \\-> safeDiv 1 0`.)
 """)
 code("""
 [orNone (safeDiv 1 4), orNone (safeDiv 1 0)]
@@ -411,7 +411,7 @@ Next:
 * [bayes.ipynb](bayes.ipynb): probabilistic models as code with effects, and inference as handlers (exact, importance, rejection, Metropolis-Hastings, Sequential Monte Carlo, Hamiltonian Monte Carlo)
 * [calculus.ipynb](calculus.ipynb): exact derivatives of any function (with units), Newton's method and sums with lazy sequences, fitting by gradient, and how a result was computed
 * [penguins.ipynb](penguins.ipynb): a real data set, Palmer penguin measurements typed straight from the CSV
-* [apps.ipynb](apps.ipynb): apps with buttons, sliders and charts (init, update, view), here and as web pages of their own with `qurio build`
+* [apps.ipynb](apps.ipynb): apps with buttons, sliders and charts (init, update, view), here and as web pages of their own with `quiri build`
 * [space.ipynb](space.ipynb): 3D views you can turn, with apps on the stars within 20 parsecs and a brain MRI (isosurfaces from a Zarr store)
 * [gpu.ipynb](gpu.ipynb): steps of a simulation on the graphics card (WebGPU), with heat spreading and crossing ripples, timed against the CPU
 * [fem.ipynb](fem.ipynb): a finite element model of a steel bar in about a hundred lines, with units, against beam theory and Saint-Venant, shown in 3D
@@ -431,8 +431,8 @@ nb = {
         for t, s, tg in cells
     ],
     "metadata": {
-        "kernelspec": {"display_name": "qurio", "language": "qurio", "name": "qurio"},
-        "language_info": {"name": "qurio", "file_extension": ".qurio"},
+        "kernelspec": {"display_name": "quiri", "language": "quiri", "name": "quiri"},
+        "language_info": {"name": "quiri", "file_extension": ".quiri"},
     },
     "nbformat": 4, "nbformat_minor": 5,
 }

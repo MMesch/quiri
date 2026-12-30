@@ -6,7 +6,7 @@
 //    showing its value and what it printed, in a small bar under the cell: next, run the rest, stop. A step changes
 //    nothing in the session; "run the rest" runs the cell as usual.
 //  * peeking inside a line (session.ts): tapping a |> shows what flows into it, through the type bubble.
-// The values come from the kernel's language service (lsp.ts: qurio/lineValues, qurio/step).
+// The values come from the kernel's language service (lsp.ts: quiri/lineValues, quiri/step).
 import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { IEditorExtensionRegistry, EditorExtensionRegistry } from '@jupyterlab/codemirror';
 import { LabIcon } from '@jupyterlab/ui-components';
@@ -14,25 +14,25 @@ import { INotebookTracker, type NotebookPanel } from '@jupyterlab/notebook';
 import { StateEffect, StateField, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { KernelTransport } from './lsp-client.js';
-import type { LineValue, StepResult } from 'qurio/lib/lsp.js';
+import type { LineValue, StepResult } from 'quiri/lib/lsp.js';
 
 const STEP_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path class="jp-icon3" d="M3 4.5l5 3.5-5 3.5z" fill="#616161"/><rect class="jp-icon3" x="10" y="4" width="7.5" height="2" rx="1" fill="#616161"/><rect class="jp-icon3" x="10" y="9" width="7.5" height="2" rx="1" fill="#616161"/><rect class="jp-icon3" x="3" y="14" width="14.5" height="2" rx="1" fill="#616161" opacity=".45"/></svg>';
-const stepIcon = new LabIcon({ name: 'qurio:step', svgstr: STEP_SVG });
+const stepIcon = new LabIcon({ name: 'quiri:step', svgstr: STEP_SVG });
 
-const CSS = `.qurio-hint{opacity:.5;font-size:.86em;margin-left:1.5em;cursor:pointer;white-space:pre;font-variant-numeric:tabular-nums}
-.qurio-hint:hover{opacity:.85}
-.jp-Cell:has(.jpm-dbg-value) .qurio-hint{display:none}
-.qurio-step{background:rgba(255,200,60,.16)}
-.qurio-step-error{background:rgba(236,70,71,.14)}
-.qurio-pop{position:fixed;z-index:1000;max-width:min(92vw,640px);max-height:50vh;overflow:auto;background:var(--jp-layout-color0,#fff);color:var(--jp-ui-font-color0,#222);border:1px solid var(--jp-border-color1,#ccc);border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.18);padding:8px 10px;font-family:var(--jp-code-font-family);font-size:12px}
-.qurio-pop b{display:block;margin-bottom:4px;font-weight:600}
-.qurio-pop pre{margin:0;white-space:pre-wrap;word-break:break-word}
-.qurio-stepbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 2px 0;padding:5px 8px;border-radius:6px;background:var(--jp-layout-color2,#f3f3f3);font:12px var(--jp-ui-font-family)}
-.qurio-stepbar button{font:12px var(--jp-ui-font-family);padding:2px 9px;border-radius:5px;border:1px solid var(--jp-border-color1,#bbb);background:var(--jp-layout-color0,#fff);cursor:pointer}
-.qurio-stepbar .qurio-steplabel{margin-right:auto;color:var(--jp-ui-font-color1,#444)}
-.qurio-stepbar pre{flex-basis:100%;margin:2px 0 0;max-height:12em;overflow:auto;white-space:pre-wrap;font:12px var(--jp-code-font-family)}
-.qurio-stepbar pre.err{color:#c0392b}`;
+const CSS = `.quiri-hint{opacity:.5;font-size:.86em;margin-left:1.5em;cursor:pointer;white-space:pre;font-variant-numeric:tabular-nums}
+.quiri-hint:hover{opacity:.85}
+.jp-Cell:has(.jpm-dbg-value) .quiri-hint{display:none}
+.quiri-step{background:rgba(255,200,60,.16)}
+.quiri-step-error{background:rgba(236,70,71,.14)}
+.quiri-pop{position:fixed;z-index:1000;max-width:min(92vw,640px);max-height:50vh;overflow:auto;background:var(--jp-layout-color0,#fff);color:var(--jp-ui-font-color0,#222);border:1px solid var(--jp-border-color1,#ccc);border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.18);padding:8px 10px;font-family:var(--jp-code-font-family);font-size:12px}
+.quiri-pop b{display:block;margin-bottom:4px;font-weight:600}
+.quiri-pop pre{margin:0;white-space:pre-wrap;word-break:break-word}
+.quiri-stepbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 2px 0;padding:5px 8px;border-radius:6px;background:var(--jp-layout-color2,#f3f3f3);font:12px var(--jp-ui-font-family)}
+.quiri-stepbar button{font:12px var(--jp-ui-font-family);padding:2px 9px;border-radius:5px;border:1px solid var(--jp-border-color1,#bbb);background:var(--jp-layout-color0,#fff);cursor:pointer}
+.quiri-stepbar .quiri-steplabel{margin-right:auto;color:var(--jp-ui-font-color1,#444)}
+.quiri-stepbar pre{flex-basis:100%;margin:2px 0 0;max-height:12em;overflow:auto;white-space:pre-wrap;font:12px var(--jp-code-font-family)}
+.quiri-stepbar pre.err{color:#c0392b}`;
 
 type Step = { lines: [number, number]; error: boolean } | null;
 const setHints = StateEffect.define<LineValue[]>();
@@ -46,7 +46,7 @@ function closePop() {
 function openPop(anchor: HTMLElement, title: string, body: string) {
   closePop();
   const el = document.createElement('div');
-  el.className = 'qurio-pop';
+  el.className = 'quiri-pop';
   const b = document.createElement('b');
   b.textContent = title;
   const pre = document.createElement('pre');
@@ -82,7 +82,7 @@ class Hint extends WidgetType {
   }
   toDOM() {
     const s = document.createElement('span');
-    s.className = 'qurio-hint';
+    s.className = 'quiri-hint';
     s.textContent = `= ${this.v.short}`;
     s.title = this.v.type;
     s.addEventListener('pointerdown', e => {
@@ -127,7 +127,7 @@ const field = StateField.define<{ hints: LineValue[]; step: Step; deco: Decorati
     const lineOf = (n: number) => doc.line(Math.min(Math.max(n, 1), doc.lines));
     if (step)
       for (let n = step.lines[0]; n <= step.lines[1] && n <= doc.lines; n++)
-        ranges.push(Decoration.line({ class: step.error ? 'qurio-step-error' : 'qurio-step' }).range(lineOf(n).from));
+        ranges.push(Decoration.line({ class: step.error ? 'quiri-step-error' : 'quiri-step' }).range(lineOf(n).from));
     for (const h of hints)
       if (h.endLine <= doc.lines)
         ranges.push(Decoration.widget({ widget: new Hint(h), side: 1 }).range(lineOf(h.endLine).to));
@@ -137,23 +137,23 @@ const field = StateField.define<{ hints: LineValue[]; step: Step; deco: Decorati
 });
 
 export const stepperPlugin: JupyterFrontEndPlugin<void> = {
-  id: 'qurio-jupyter:stepper',
+  id: 'quiri-jupyter:stepper',
   autoStart: true,
   requires: [IEditorExtensionRegistry, INotebookTracker],
   activate: (app: JupyterFrontEnd, registry: IEditorExtensionRegistry, tracker: INotebookTracker) => {
     registry.addExtension({
-      name: 'qurio:lines',
+      name: 'quiri:lines',
       factory: () => EditorExtensionRegistry.createImmutableExtension(field)
     });
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
     const transports = new WeakMap<object, KernelTransport>();
-    const isQurio = async (panel: NotebookPanel) => {
+    const isQuiri = async (panel: NotebookPanel) => {
       const k = panel.sessionContext.session?.kernel;
       if (!k) return undefined;
       const info = await k.info.catch(() => undefined);
-      if (info?.language_info?.name !== 'qurio') return undefined;
+      if (info?.language_info?.name !== 'quiri') return undefined;
       let t = transports.get(k);
       if (!t) transports.set(k, (t = new KernelTransport(k)));
       return t;
@@ -162,11 +162,11 @@ export const stepperPlugin: JupyterFrontEndPlugin<void> = {
 
     // ---- values beside lines: asked for after every run
     const refresh = async (panel: NotebookPanel) => {
-      const t = await isQurio(panel);
+      const t = await isQuiri(panel);
       if (!t) return;
       const cells = panel.content.widgets.filter(c => c.model.type === 'code');
       const res = await t
-        .request<Record<string, LineValue[]>>('qurio/lineValues', { cellIds: cells.map(c => c.model.id) })
+        .request<Record<string, LineValue[]>>('quiri/lineValues', { cellIds: cells.map(c => c.model.id) })
         .catch(() => undefined);
       if (!res) return;
       for (const c of cells) {
@@ -200,7 +200,7 @@ export const stepperPlugin: JupyterFrontEndPlugin<void> = {
     const show = (cell: any, r: StepResult) => {
       const s = steps.get(cell)!;
       const view = viewOf(cell);
-      const label = s.bar.querySelector('.qurio-steplabel')!;
+      const label = s.bar.querySelector('.quiri-steplabel')!;
       const out = s.bar.querySelector('pre')!;
       const next = s.bar.querySelector('button[data-k=next]') as HTMLButtonElement;
       const done = r.error || r.index + 1 >= r.count;
@@ -229,10 +229,10 @@ export const stepperPlugin: JupyterFrontEndPlugin<void> = {
     const advance = async (cell: any) => {
       const s = steps.get(cell);
       if (!s) return;
-      const t = await isQurio(s.panel);
+      const t = await isQuiri(s.panel);
       if (!t) return;
       const r = await t
-        .request<StepResult>('qurio/step', { cellId: cell.model.id, code: s.code, index: s.index })
+        .request<StepResult>('quiri/step', { cellId: cell.model.id, code: s.code, index: s.index })
         .catch(
           (e: any) =>
             ({
@@ -256,9 +256,9 @@ export const stepperPlugin: JupyterFrontEndPlugin<void> = {
     const start = (panel: NotebookPanel, cell: any) => {
       if (steps.has(cell)) return void advance(cell);
       const bar = document.createElement('div');
-      bar.className = 'qurio-stepbar';
+      bar.className = 'quiri-stepbar';
       bar.innerHTML =
-        '<span class="qurio-steplabel">stepping</span><button data-k="next" title="run the next definition">next ▸</button><button data-k="rest" title="run the whole cell as usual">run the rest</button><button data-k="stop" title="stop stepping">stop</button><pre style="display:none"></pre>';
+        '<span class="quiri-steplabel">stepping</span><button data-k="next" title="run the next definition">next ▸</button><button data-k="rest" title="run the whole cell as usual">run the rest</button><button data-k="stop" title="stop stepping">stop</button><pre style="display:none"></pre>';
       bar.addEventListener('click', e => {
         const k = (e.target as HTMLElement).closest('button')?.getAttribute('data-k');
         if (k === 'next') void advance(cell);
@@ -275,21 +275,21 @@ export const stepperPlugin: JupyterFrontEndPlugin<void> = {
       void advance(cell);
     };
 
-    // ---- the step button: one command, 'qurio:step'. On a phone, jupyterlab-mobile shows it in the cell's row of
+    // ---- the step button: one command, 'quiri:step'. On a phone, jupyterlab-mobile shows it in the cell's row of
     // buttons (run, step, edit, ⋯); on a desktop, JupyterLab's own cell toolbar shows it (schema/stepper.json).
     const current = () => {
       const panel = tracker.currentWidget;
       const cell = panel?.content.activeCell as any;
       return panel && cell ? { panel, cell } : undefined;
     };
-    const qurioPanels = new WeakSet<object>();
-    app.commands.addCommand('qurio:step', {
+    const quiriPanels = new WeakSet<object>();
+    app.commands.addCommand('quiri:step', {
       label: 'Step through this cell',
       caption: 'Step through this cell, one definition at a time',
       icon: stepIcon,
       isVisible: () => {
         const c = current();
-        return !!c && c.cell.model.type === 'code' && qurioPanels.has(c.panel);
+        return !!c && c.cell.model.type === 'code' && quiriPanels.has(c.panel);
       },
       execute: () => {
         const c = current();
@@ -299,19 +299,19 @@ export const stepperPlugin: JupyterFrontEndPlugin<void> = {
     void app.restored.then(() => {
       if (!app.commands.hasCommand('mobile-notebook:add-cell-action')) return;
       void app.commands.execute('mobile-notebook:add-cell-action', {
-        id: 'qurio-step',
+        id: 'quiri-step',
         label: 'Step through this cell',
         icon: STEP_SVG,
-        command: 'qurio:step',
+        command: 'quiri:step',
         placement: 'row',
         show: 'active',
-        when: { cellType: ['code'], kernel: ['qurio'] }
+        when: { cellType: ['code'], kernel: ['quiri'] }
       });
     });
     const placeChip = async (panel: NotebookPanel) => {
-      if (await isQurio(panel)) qurioPanels.add(panel);
-      else qurioPanels.delete(panel);
-      app.commands.notifyCommandChanged('qurio:step');
+      if (await isQuiri(panel)) quiriPanels.add(panel);
+      else quiriPanels.delete(panel);
+      app.commands.notifyCommandChanged('quiri:step');
     };
 
     const watch = (panel: NotebookPanel) => {
@@ -331,8 +331,8 @@ export const stepperPlugin: JupyterFrontEndPlugin<void> = {
       });
       // editing a cell while stepping stops the stepping (the steps were of other code)
       const hook = (cell: any) => {
-        if (!cell || cell.__qurioSteps) return;
-        cell.__qurioSteps = true;
+        if (!cell || cell.__quiriSteps) return;
+        cell.__quiriSteps = true;
         cell.model.contentChanged.connect(() => {
           const s = steps.get(cell);
           if (s && cell.model.sharedModel.getSource() !== s.code) stop(cell);
@@ -342,7 +342,7 @@ export const stepperPlugin: JupyterFrontEndPlugin<void> = {
       panel.content.model?.cells.changed.connect(() => setTimeout(() => panel.content.widgets.forEach(hook), 0));
       panel.content.activeCellChanged.connect((_, c) => hook(c));
     };
-    tracker.currentChanged.connect(() => app.commands.notifyCommandChanged('qurio:step'));
+    tracker.currentChanged.connect(() => app.commands.notifyCommandChanged('quiri:step'));
     tracker.widgetAdded.connect((_, panel) => watch(panel));
     tracker.forEach(watch);
   }

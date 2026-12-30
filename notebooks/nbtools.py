@@ -1,4 +1,4 @@
-"""Small helpers for writing qurio notebooks from Python scripts."""
+"""Small helpers for writing quiri notebooks from Python scripts."""
 import json
 
 
@@ -23,8 +23,8 @@ class NB:
                 for t, s in self.cells
             ],
             "metadata": {
-                "kernelspec": {"display_name": "qurio", "language": "qurio", "name": "qurio"},
-                "language_info": {"name": "qurio", "file_extension": ".qurio", "mimetype": "text/x-qurio", "codemirror_mode": "qurio"},
+                "kernelspec": {"display_name": "quiri", "language": "quiri", "name": "quiri"},
+                "language_info": {"name": "quiri", "file_extension": ".quiri", "mimetype": "text/x-quiri", "codemirror_mode": "quiri"},
             },
             "nbformat": 4, "nbformat_minor": 5,
         }

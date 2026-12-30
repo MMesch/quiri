@@ -1,7 +1,7 @@
-# Releasing qurio
+# Releasing quiri
 
-A release publishes three packages from one version number: `qurio` (npm), `qurio-kernel` (PyPI,
-with the JupyterLab extension `qurio-jupyter` inside) and `jupyterlite-qurio-kernel` (PyPI).
+A release publishes three packages from one version number: `quiri` (npm), `quiri-kernel` (PyPI,
+with the JupyterLab extension `quiri-jupyter` inside) and `jupyterlite-quiri-kernel` (PyPI).
 
 1. **Check.** On a clean checkout of `main`: `npm ci && npm run build && npm test && npm run lint &&
    npm run check:notebooks && npm run check:examples`. CI runs the same.
@@ -10,7 +10,7 @@ with the JupyterLab extension `qurio-jupyter` inside) and `jupyterlite-qurio-ker
 3. **Version.** Set the same version in `packages/*/package.json` (the Python packages take theirs
    from there) and in `VERSION` in `packages/jupyter/src/replies.ts`. Move the Unreleased section of
    CHANGELOG.md under the new version with today's date.
-4. **Build the packages.** `npm pack -w qurio`, `pip wheel --no-deps ./packages/jupyter -w dist`,
+4. **Build the packages.** `npm pack -w quiri`, `pip wheel --no-deps ./packages/jupyter -w dist`,
    `pip wheel --no-deps ./packages/jupyterlite -w dist`. Install the wheels in a fresh virtual
    environment and run a cell through the kernel (see `packages/jupyter/test/test_kernel.py`).
 5. **Tag and publish.** Commit, tag `vX.Y.Z`, push the tag, then `npm publish` and `twine upload`.

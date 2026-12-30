@@ -9,12 +9,12 @@ export default tseslint.config(
       '**/node_modules/',
       '**/lib/',
       '**/dist/',
-      'packages/qurio/assets/',
-      'packages/qurio/vendor/',
-      'packages/qurio/src/runtime/text.ts',
-      'packages/qurio/src/libs/compiled.ts',
+      'packages/quiri/assets/',
+      'packages/quiri/vendor/',
+      'packages/quiri/src/runtime/text.ts',
+      'packages/quiri/src/libs/compiled.ts',
       '**/labextension/',
-      'packages/jupyter/qurio_kernel/server/',
+      'packages/jupyter/quiri_kernel/server/',
       'site/_build/',
       'site/index.html',
       'site/boot.js',
@@ -37,7 +37,7 @@ export default tseslint.config(
   },
   {
     // the runtimes: one expression each, evaluated as a script in the session's realm
-    files: ['packages/qurio/src/runtime/*.js'],
+    files: ['packages/quiri/src/runtime/*.js'],
     languageOptions: { sourceType: 'script', globals: { ...globals.browser, ...globals.node } },
     rules: { 'no-unused-expressions': 'off', '@typescript-eslint/no-unused-expressions': 'off' }
   }

@@ -11,7 +11,7 @@ The module `space` draws in three dimensions. A **scene** holds layers, as a cha
 This notebook builds up to two apps on real data:
 
 1. the **1497 stars within 20 parsecs** of the Sun, from the HYG catalogue (Hipparcos, Yale and Gliese combined);
-2. a **brain MRI**: the MNI ICBM152 template, the average of the scans of 152 healthy adults that brain imaging uses as its common map. From it, qurio computes the surfaces of the head, the grey matter and the white matter, and measures their volumes.
+2. a **brain MRI**: the MNI ICBM152 template, the average of the scans of 152 healthy adults that brain imaging uses as its common map. From it, quiri computes the surfaces of the head, the grey matter and the white matter, and measures their volumes.
 """)
 n.code("""
 %notes off

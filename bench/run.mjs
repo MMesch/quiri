@@ -1,4 +1,4 @@
-// qurio's size and speed, compared with bench/baseline.json. Run after `npm run build`:
+// quiri's size and speed, compared with bench/baseline.json. Run after `npm run build`:
 //   npm run bench             compare; exits 1 if something got worse than its threshold
 //   npm run bench -- --update write the current numbers as the new baseline
 //   npm run bench -- --json   print the numbers as JSON
@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const Q = join(root, 'packages/qurio');
+const Q = join(root, 'packages/quiri');
 const args = process.argv.slice(2);
 const baselineFile = join(root, 'bench/baseline.json');
 const opt = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -73,7 +73,7 @@ function calibration() {
 /** Bundle entry with esbuild, split: the entry file is what loads at start, the chunks what loads later
  *  (dynamic imports, such as the help texts). Returns [entry, chunks]. */
 function bundle(entry, name) {
-  const dir = mkdtempSync(join(tmpdir(), 'qurio-bench-'));
+  const dir = mkdtempSync(join(tmpdir(), 'quiri-bench-'));
   const ext = ['react', 'react-dom', 'three', '@codemirror/*', '@lezer/*', 'apache-arrow', 'zarrita'];
   execFileSync(
     join(root, 'node_modules/.bin/esbuild'),
@@ -109,8 +109,8 @@ const sized = buf => ({ min: buf.length, gz: gzipSync(buf, { level: 9 }).length 
 
 function sizes() {
   const lib = f => join(Q, 'lib', f);
-  const core = join(mkdtempSync(join(tmpdir(), 'qurio-bench-')), 'core.mjs');
-  // parse, check, codegen: what compiles qurio (it pulls in the prelude and the compiled libraries' types)
+  const core = join(mkdtempSync(join(tmpdir(), 'quiri-bench-')), 'core.mjs');
+  // parse, check, codegen: what compiles quiri (it pulls in the prelude and the compiled libraries' types)
   writeFileSync(
     core,
     `export * from ${JSON.stringify(lib('syntax.js'))};\nexport { Checker } from ${JSON.stringify(lib('check.js'))};\nexport * as codegen from ${JSON.stringify(lib('codegen.js'))};\n`
@@ -131,7 +131,7 @@ function sizes() {
       )
     )
   };
-  const lite = join(root, 'packages/jupyterlite/jupyterlite_qurio_kernel/labextension/static');
+  const lite = join(root, 'packages/jupyterlite/jupyterlite_quiri_kernel/labextension/static');
   if (existsSync(lite)) {
     // at start: remoteEntry, style and the files its exposed modules load (n.e(ID) in "./index":()=>…);
     // every other file is fetched on demand (the help texts, module runtimes)
@@ -184,7 +184,7 @@ async function speedCase(newSession, run, which) {
   );
   const js = {
     fib: n => (n < 2 ? n : js.fib(n - 1) + js.fib(n - 2)),
-    // an indexed loop, as qurio's fused loop is (for…of varied between processes by 30%)
+    // an indexed loop, as quiri's fused loop is (for…of varied between processes by 30%)
     sumSq: xs => {
       let t = 0;
       for (let i = 0; i < xs.length; i++) t += xs[i] * xs[i];
@@ -387,7 +387,7 @@ const table = [
 const note = `Parse, check and codegen apart are shown only; their sum gates. Calibration ${cal.toFixed(1)} ms; ${items} definitions compiled. Thresholds: size +${THRESHOLD.size * 100}%, speed +${THRESHOLD.speed * 100}%, compile +${THRESHOLD.compile * 100}%, memory +${THRESHOLD.memory * 100}%.`;
 console.log(table + '\n\n' + note);
 if (process.env.GITHUB_STEP_SUMMARY)
-  writeFileSync(process.env.GITHUB_STEP_SUMMARY, `## qurio benchmark\n\n${table}\n\n${note}\n`, { flag: 'a' });
+  writeFileSync(process.env.GITHUB_STEP_SUMMARY, `## quiri benchmark\n\n${table}\n\n${note}\n`, { flag: 'a' });
 if (better)
   console.log(
     `\n${better} measure(s) improved past the threshold: run \`npm run bench -- --update\` to keep them there.`

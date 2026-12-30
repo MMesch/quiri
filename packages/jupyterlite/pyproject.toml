@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27", "hatch-nodejs-version>=0.3.2", "hatch-jupyter-bui
 build-backend = "hatchling.build"
 
 [project]
-name = "jupyterlite-qurio-kernel"
+name = "jupyterlite-quiri-kernel"
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
@@ -30,22 +30,22 @@ fields = ["description", "authors", "keywords"]
 [tool.hatch.build.targets.sdist]
 # the built extension (with the compiler and the vendored packages) is part of the sdist,
 # so installing from it needs neither node nor network access
-artifacts = ["jupyterlite_qurio_kernel/labextension"]
+artifacts = ["jupyterlite_quiri_kernel/labextension"]
 exclude = ["node_modules", "lib", "src"]
 
 [tool.hatch.build.targets.wheel.shared-data]
-"jupyterlite_qurio_kernel/labextension" = "share/jupyter/labextensions/jupyterlite-qurio-kernel"
+"jupyterlite_quiri_kernel/labextension" = "share/jupyter/labextensions/jupyterlite-quiri-kernel"
 
 [tool.hatch.build.hooks.version]
-path = "jupyterlite_qurio_kernel/_version.py"
+path = "jupyterlite_quiri_kernel/_version.py"
 
 [tool.hatch.build.hooks.jupyter-builder]
 dependencies = ["hatch-jupyter-builder>=0.5"]
 build-function = "hatch_jupyter_builder.npm_builder"
-# the extension is built beforehand (npm run build in this folder, after the qurio package);
+# the extension is built beforehand (npm run build in this folder, after the quiri package);
 # building the Python package only checks that it is there
 ensured-targets = [
-    "jupyterlite_qurio_kernel/labextension/package.json",
-    "jupyterlite_qurio_kernel/labextension/static/qurio/npm/index.json",
+    "jupyterlite_quiri_kernel/labextension/package.json",
+    "jupyterlite_quiri_kernel/labextension/static/quiri/npm/index.json",
 ]
-skip-if-exists = ["jupyterlite_qurio_kernel/labextension/package.json"]
+skip-if-exists = ["jupyterlite_quiri_kernel/labextension/package.json"]

@@ -1,5 +1,5 @@
-qurio
-Copyright (c) 2026, the qurio contributors. BSD 3-Clause License (see LICENSE).
+quiri
+Copyright (c) 2026, the quiri contributors. BSD 3-Clause License (see LICENSE).
 
 The built kernel extension and built apps bundle third-party code, each under its own licence:
 
@@ -16,8 +16,8 @@ The built kernel extension and built apps bundle third-party code, each under it
 - flatbuffers (a dependency of Apache Arrow): Apache License 2.0, Copyright Google Inc.
 
 Full licence texts: built apps carry THIRD-PARTY-LICENSES.txt (written by
-packages/qurio/build-licenses.mjs); the kernel's vendored packages carry
-assets/qurio/THIRD-PARTY-LICENSES.txt (written by packages/qurio/build-vendor.mjs); the kernel
+packages/quiri/build-licenses.mjs); the kernel's vendored packages carry
+assets/quiri/THIRD-PARTY-LICENSES.txt (written by packages/quiri/build-vendor.mjs); the kernel
 extension carries third-party-licenses.json (written by the JupyterLab builder).
 
 The notebook site also includes:

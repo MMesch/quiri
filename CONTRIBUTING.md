@@ -1,6 +1,6 @@
-# Contributing to qurio
+# Contributing to quiri
 
-Thank you for looking. qurio is young and changes quickly, so open an issue to talk about a larger
+Thank you for looking. quiri is young and changes quickly, so open an issue to talk about a larger
 change before writing it.
 
 ## Before a pull request
@@ -25,7 +25,7 @@ The notebooks in `notebooks/content` are generated. Change `notebooks/make-X.py`
 
 ## Style
 
-- The language's name is written `qurio`, in lowercase.
+- The language's name is written `quiri`, in lowercase.
 - Notebook text is written for newcomers: short sentences, and each term explained before it is used.
 - TypeScript: keep the compiler (`syntax`, `check`, `codegen`, …) free of DOM and Jupyter imports.
 

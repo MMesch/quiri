@@ -2,11 +2,11 @@
 // Which names a notebook uses is decided by the kernel's own parser (free names: used, and bound
 // neither by the notebook nor locally), and the modules come from the kernel's module table.
 // A notebook marked as writing its own imports (the tour) is left alone. Running it again refreshes the cell.
-//   node notebooks/tools/add-imports.mjs notebooks/content/*.ipynb      (after the build: it reads packages/qurio/lib/)
+//   node notebooks/tools/add-imports.mjs notebooks/content/*.ipynb      (after the build: it reads packages/quiri/lib/)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { MODULES } from '../../packages/qurio/lib/modules.js';
-import { cellItems, freeNames } from '../../packages/qurio/lib/names.js';
+import { MODULES } from '../../packages/quiri/lib/modules.js';
+import { cellItems, freeNames } from '../../packages/quiri/lib/names.js';
 
 const ORDER = [
   'frames',
@@ -24,7 +24,7 @@ const ORDER = [
   'ui',
   'gpu'
 ];
-const MARK = 'qurio-imports';
+const MARK = 'quiri-imports';
 const QUALIFIED_ONLY = new Set(['ui']); // modules whose names are written with the module's name, never imported one by one
 const SKIP = new Set(['intro.ipynb', 'bayes.ipynb', 'calculus.ipynb', 'apps.ipynb']); // these write their own imports
 const missing = Object.keys(MODULES).filter(m => !ORDER.includes(m));

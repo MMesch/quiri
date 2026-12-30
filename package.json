@@ -1,10 +1,10 @@
 {
-  "name": "qurio-monorepo",
+  "name": "quiri-monorepo",
   "private": true,
-  "description": "qurio: a typed functional language for notebooks and the browser",
+  "description": "quiri: a typed functional language for notebooks and the browser",
   "license": "BSD-3-Clause",
   "workspaces": [
-    "packages/qurio",
+    "packages/quiri",
     "packages/jupyter",
     "packages/jupyterlite"
   ],
@@ -13,13 +13,13 @@
   },
   "scripts": {
     "build": "bash build.sh",
-    "test": "npm test --workspace qurio && npm run test:kernel",
+    "test": "npm test --workspace quiri && npm run test:kernel",
     "test:kernel": "python3 -m pytest -q packages/jupyter/test",
     "check:notebooks": "node notebooks/check.mjs",
-    "check:examples": "for f in examples/*/main.qr; do node packages/qurio/bin/qurio.mjs check \"$f\" || exit 1; done",
+    "check:examples": "for f in examples/*/main.qi; do node packages/quiri/bin/quiri.mjs check \"$f\" || exit 1; done",
     "notebooks": "bash notebooks/regenerate.sh",
     "site": "bash site/build.sh",
-    "check:core": "! grep -rnE \"from '@(jupyter|jupyterlab|jupyterlite|lumino)/\" packages/qurio/src packages/qurio/bin && echo 'qurio core: no Jupyter imports'",
+    "check:core": "! grep -rnE \"from '@(jupyter|jupyterlab|jupyterlite|lumino)/\" packages/quiri/src packages/quiri/bin && echo 'quiri core: no Jupyter imports'",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "bench": "node --expose-gc bench/run.mjs"

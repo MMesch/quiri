@@ -1,11 +1,11 @@
-# jupyterlite-qurio-kernel
+# jupyterlite-quiri-kernel
 
-The qurio kernel for JupyterLite: qurio is compiled and run in the browser, with no server. Install it
-with `qurio-kernel` (for the editor features and renderers) where `jupyter lite build` runs:
+The quiri kernel for JupyterLite: quiri is compiled and run in the browser, with no server. Install it
+with `quiri-kernel` (for the editor features and renderers) where `jupyter lite build` runs:
 
 ```sh
-pip install jupyterlite-qurio-kernel qurio-kernel
+pip install jupyterlite-quiri-kernel quiri-kernel
 jupyter lite build
 ```
 
-See https://github.com/mmesch/qurio for the language.
+See https://github.com/mmesch/quiri for the language.

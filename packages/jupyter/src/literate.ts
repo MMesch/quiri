@@ -2,7 +2,7 @@
 // that the notebook computes ("the mean mass is {{ round meanMass }} g") and they stay true when the data
 // or the code changes.
 //
-// The values come from the language service (lsp.ts, method qurio/evaluate), which checks each expression
+// The values come from the language service (lsp.ts, method quiri/evaluate), which checks each expression
 // against the notebook's names and runs it only if it does nothing but compute. They are filled in when a
 // markdown cell is rendered, and again after any code cell runs. An expression whose names are not defined
 // yet (cells not run) stays as written, greyed; one with an error is marked, with the message as its tooltip.
@@ -11,9 +11,9 @@ import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/applica
 import { INotebookTracker, type NotebookPanel } from '@jupyterlab/notebook';
 import { KernelTransport } from './lsp-client.js';
 
-const CSS = `.qurio-inline{font-variant-numeric:tabular-nums;border-bottom:1px dotted currentColor;cursor:help}
-.qurio-inline-pending{opacity:.55;font-family:var(--jp-code-font-family);font-size:.92em}
-.qurio-inline-error{opacity:.8;font-family:var(--jp-code-font-family);font-size:.92em;text-decoration:underline wavy #ec4647;text-decoration-skip-ink:none;border-bottom:none}`;
+const CSS = `.quiri-inline{font-variant-numeric:tabular-nums;border-bottom:1px dotted currentColor;cursor:help}
+.quiri-inline-pending{opacity:.55;font-family:var(--jp-code-font-family);font-size:.92em}
+.quiri-inline-error{opacity:.8;font-family:var(--jp-code-font-family);font-size:.92em;text-decoration:underline wavy #ec4647;text-decoration-skip-ink:none;border-bottom:none}`;
 
 const PATTERN = /\{\{([\s\S]+?)\}\}/g;
 type Answer = { text: string } | { error: string };
@@ -23,7 +23,7 @@ function holes(root: Element): Text[] {
   const out: Text[] = [];
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: n =>
-      n.parentElement?.closest('code, pre, .qurio-inline')
+      n.parentElement?.closest('code, pre, .quiri-inline')
         ? NodeFilter.FILTER_REJECT
         : /\{\{[\s\S]+?\}\}/.test(n.nodeValue ?? '')
           ? NodeFilter.FILTER_ACCEPT
@@ -42,7 +42,7 @@ function mark(root: Element): void {
     for (const m of text.matchAll(PATTERN)) {
       frag.append(text.slice(last, m.index));
       const span = document.createElement('span');
-      span.className = 'qurio-inline qurio-inline-pending';
+      span.className = 'quiri-inline quiri-inline-pending';
       span.dataset.expr = m[1].trim();
       span.textContent = m[0];
       span.title = 'run the cells above to see this value';
@@ -57,19 +57,19 @@ function mark(root: Element): void {
 function show(span: HTMLElement, a: Answer): void {
   const expr = span.dataset.expr!;
   if ('text' in a) {
-    span.className = 'qurio-inline';
+    span.className = 'quiri-inline';
     span.textContent = a.text;
     span.title = `{{ ${expr} }}`;
   } else {
     const pending = /unknown name|run the cell/.test(a.error);
-    span.className = 'qurio-inline ' + (pending ? 'qurio-inline-pending' : 'qurio-inline-error');
+    span.className = 'quiri-inline ' + (pending ? 'quiri-inline-pending' : 'quiri-inline-error');
     span.textContent = `{{ ${expr} }}`;
     span.title = pending ? `run the cells above to see this value (${a.error})` : a.error;
   }
 }
 
 export const literatePlugin: JupyterFrontEndPlugin<void> = {
-  id: 'qurio-jupyter:literate',
+  id: 'quiri-jupyter:literate',
   autoStart: true,
   requires: [INotebookTracker],
   activate: (_app: JupyterFrontEnd, tracker: INotebookTracker) => {
@@ -84,14 +84,14 @@ export const literatePlugin: JupyterFrontEndPlugin<void> = {
       const kernel = panel.sessionContext.session?.kernel;
       if (!kernel || !node.querySelector('.jp-MarkdownCell')) return;
       const info = await kernel.info.catch(() => undefined);
-      if (info?.language_info?.name !== 'qurio') return;
+      if (info?.language_info?.name !== 'quiri') return;
       node.querySelectorAll('.jp-MarkdownCell .jp-RenderedMarkdown').forEach(mark);
-      const spans = [...node.querySelectorAll<HTMLElement>('.jp-MarkdownCell .qurio-inline[data-expr]')];
+      const spans = [...node.querySelectorAll<HTMLElement>('.jp-MarkdownCell .quiri-inline[data-expr]')];
       if (!spans.length) return;
       let t = transports.get(kernel);
       if (!t) transports.set(kernel, (t = new KernelTransport(kernel)));
       const answers = await t
-        .request<Answer[]>('qurio/evaluate', { expressions: spans.map(s => s.dataset.expr) })
+        .request<Answer[]>('quiri/evaluate', { expressions: spans.map(s => s.dataset.expr) })
         .catch(() => undefined);
       answers?.forEach((a, i) => {
         if (spans[i].isConnected) show(spans[i], a);
@@ -112,7 +112,7 @@ export const literatePlugin: JupyterFrontEndPlugin<void> = {
           records.some(r =>
             [...r.addedNodes].some(n =>
               n.nodeType === 1
-                ? !(n as Element).classList.contains('qurio-inline')
+                ? !(n as Element).classList.contains('quiri-inline')
                 : n.nodeType === 3 && /\{\{/.test(n.nodeValue ?? '')
             )
           )

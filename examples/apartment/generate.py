@@ -1,4 +1,4 @@
-"""Write examples/apartment/main.qr: fresh air in a 3-room apartment, in 3D (lattice Boltzmann D3Q19 + a tracer).
+"""Write examples/apartment/main.qi: fresh air in a 3-room apartment, in 3D (lattice Boltzmann D3Q19 + a tracer).
 The nineteen directions are written out by this script, so that none is mistyped."""
 import sys
 

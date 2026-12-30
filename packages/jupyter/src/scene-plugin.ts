@@ -2,15 +2,15 @@
 import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { IRenderMimeRegistry, type IRenderMime } from '@jupyterlab/rendermime';
 import { Widget } from '@lumino/widgets';
-import { SCENES } from 'qurio/lib/apps.js';
+import { SCENES } from 'quiri/lib/apps.js';
 
-export const SCENE_MIME = 'application/vnd.qurio.scene+json';
+export const SCENE_MIME = 'application/vnd.quiri.scene+json';
 
 class SceneOutput extends Widget implements IRenderMime.IRenderer {
   private stop?: () => void;
   constructor() {
     super();
-    this.addClass('qurio-scene-output');
+    this.addClass('quiri-scene-output');
   }
   async renderModel(model: IRenderMime.IMimeModel): Promise<void> {
     this.stop?.();
@@ -25,7 +25,7 @@ class SceneOutput extends Widget implements IRenderMime.IRenderer {
         return;
       }
     }
-    const { mountScene } = await import('qurio/lib/scene-render.js');
+    const { mountScene } = await import('quiri/lib/scene-render.js');
     this.stop = mountScene(this.node, data);
   }
   dispose(): void {
@@ -35,7 +35,7 @@ class SceneOutput extends Widget implements IRenderMime.IRenderer {
 }
 
 export const scenePlugin: JupyterFrontEndPlugin<void> = {
-  id: 'qurio-jupyter:scenes',
+  id: 'quiri-jupyter:scenes',
   autoStart: true,
   requires: [IRenderMimeRegistry],
   activate: (_app: JupyterFrontEnd, registry: IRenderMimeRegistry) => {

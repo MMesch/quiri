@@ -1,4 +1,4 @@
-"""Write site/content/fem.ipynb: a 3D finite element model of a steel bar, in qurio, with units."""
+"""Write site/content/fem.ipynb: a 3D finite element model of a steel bar, in quiri, with units."""
 import sys
 from nbtools import NB
 
@@ -6,7 +6,7 @@ n = NB()
 n.md(r"""
 # Finite elements: a steel bar, and seismic waves
 
-A **finite element** model cuts a solid into small bricks, describes how each brick resists being stretched and sheared, and solves for the displacements that balance the forces on all of them at once. This notebook writes a complete one in qurio, about a hundred lines: a steel bar 1 m long with a 10 cm square cross-section, clamped at one end. It is loaded twice:
+A **finite element** model cuts a solid into small bricks, describes how each brick resists being stretched and sheared, and solves for the displacements that balance the forces on all of them at once. This notebook writes a complete one in quiri, about a hundred lines: a steel bar 1 m long with a 10 cm square cross-section, clamped at one end. It is loaded twice:
 
 1. **bending**: 10 kN pushing the free end down, compared with beam theory (Euler–Bernoulli and Timoshenko);
 2. **torsion**: a torque twisting the free end, compared with Saint-Venant's solution for a square bar;
@@ -385,7 +385,7 @@ waveApp
 n.md(r"""
 ## In short
 
-| step | in qurio | checked |
+| step | in quiri | checked |
 |---|---|---|
 | material | λ and μ from E and ν | in pascals |
 | one brick | the stiffness formula in index notation, Gauss quadrature | N/m; rigid motions cost nothing |

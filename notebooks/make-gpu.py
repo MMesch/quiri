@@ -8,7 +8,7 @@ n.md(r"""
 
 Simulations on a grid repeat one step thousands of times: every cell looks at its neighbours and changes a little. A graphics card (GPU) has thousands of small processors made for exactly this: each one takes a cell, and they all work at once.
 
-qurio can run such a step there with no new language to learn. You write the step as ordinary vector arithmetic, and `gpu.run` repeats it:
+quiri can run such a step there with no new language to learn. You write the step as ordinary vector arithmetic, and `gpu.run` repeats it:
 
 ```
 result <- gpu.run 1000 step start
@@ -145,7 +145,7 @@ plot [ diverging .x .y .t (range 0 (side / 2 * side / 2) |> map (\j ->
   |> titled "Two rings of waves, crossing" "" |> size 320 320
 """)
 n.md(r"""
-Where a crest of one ring meets a crest of the other, the water is twice as high; where a crest meets a trough, it is flat. That is interference, the same as in the [double slit](https://github.com/mmesch/qurio/tree/main/examples/double-slit) app, which runs its wave with `gpu.repeat` (the same thing as a command in an app).
+Where a crest of one ring meets a crest of the other, the water is twice as high; where a crest meets a trough, it is flat. That is interference, the same as in the [double slit](https://github.com/mmesch/quiri/tree/main/examples/double-slit) app, which runs its wave with `gpu.repeat` (the same thing as a command in an app).
 
 A slice through the middle row, across both stones:
 """)

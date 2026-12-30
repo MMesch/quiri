@@ -12,8 +12,8 @@ def notebook(cells):
             for t, s in cells
         ],
         "metadata": {
-            "kernelspec": {"display_name": "qurio", "language": "qurio", "name": "qurio"},
-            "language_info": {"name": "qurio", "file_extension": ".qurio"},
+            "kernelspec": {"display_name": "quiri", "language": "quiri", "name": "quiri"},
+            "language_info": {"name": "quiri", "file_extension": ".quiri"},
         },
         "nbformat": 4, "nbformat_minor": 5,
     }
@@ -26,11 +26,11 @@ class NB:
 # ------------------------------------------------------------------ proofs
 p = NB()
 p.md("""
-# Facts in types: how qurio checks what code assumes
+# Facts in types: how quiri checks what code assumes
 
 Every program relies on things being true without saying so. A division assumes the divisor is not zero. An average assumes the list is not empty. A square root assumes its argument is not negative. In most languages nobody checks: in JavaScript `1 / 0` is `Infinity`, the mean of an empty list is `NaN`, and the wrong number travels on, quietly, into a table or a chart.
 
-qurio writes each of these assumptions down and tries to show that it holds every time the code runs. This notebook goes through how that works, one step at a time. It needs no background in logic or proofs: if you can read an `if`, you can follow it.
+quiri writes each of these assumptions down and tries to show that it holds every time the code runs. This notebook goes through how that works, one step at a time. It needs no background in logic or proofs: if you can read an `if`, you can follow it.
 """)
 p.md("""
 ## Three words
@@ -41,7 +41,7 @@ p.md("""
 
 For each obligation, there are three outcomes:
 
-| shown as | means | what qurio does |
+| shown as | means | what quiri does |
 |---|---|---|
 | `✓` proved | it holds on every run | nothing: no check, no cost |
 | `→` asked for | inside a function, it depends on what the function is given | makes it part of the function's type, so each caller has to show it |
@@ -134,7 +134,7 @@ The solver works with exact fractions, not floating-point numbers, so there is n
 p.md("""
 ## Step 5: when it always fails, and when nobody can be asked
 
-Outside a function there is nobody to pass a question on to. If what is known makes the obligation false on every run, running the code is pointless, and qurio says so before anything runs. **This cell fails on purpose:**
+Outside a function there is nobody to pass a question on to. If what is known makes the obligation false on every run, running the code is pointless, and quiri says so before anything runs. **This cell fails on purpose:**
 """)
 p.code("""
 %proofs
@@ -345,9 +345,9 @@ Where it falls short, nothing breaks: inside a function the fact goes into its t
 
 ## Compared with a proof assistant
 
-A proof assistant such as Lean, Coq or Isabelle can state and prove facts about anything a program does, and nothing in it is left to a check at run time. The price is work: the programmer writes the statements, and proofs where the automation does not find them. qurio makes the opposite choice:
+A proof assistant such as Lean, Coq or Isabelle can state and prove facts about anything a program does, and nothing in it is left to a check at run time. The price is work: the programmer writes the statements, and proofs where the automation does not find them. quiri makes the opposite choice:
 
-| | qurio | Lean |
+| | quiri | Lean |
 |---|---|---|
 | which facts | comparisons of numbers and lengths, with `+`, `-`, multiples, `&&`, `\\|\\|` and `implies`, about values and elements of lists | any statement, about any values, functions or data |
 | who proves them | a solver for linear arithmetic, automatically | you, helped by automation (`omega` decides the same linear arithmetic; `simp`, `decide`, Mathlib's tactics go further) |
@@ -355,7 +355,7 @@ A proof assistant such as Lean, Coq or Isabelle can state and prove facts about 
 | numbers | exact numbers; floating-point rounding is not modelled | usually proved about exact numbers too; proofs about floating point are possible but laborious |
 | trust | the compiler's solver and verifier | a small kernel that re-checks every proof |
 
-So a `✓` in qurio means: this fact holds on every run, as far as exact arithmetic goes, and the compiler's reasoning about it is right. A theorem in Lean means: this statement holds, checked by a kernel small enough to inspect. [Curry–Howard](curry-howard.ipynb) shows the idea both rest on, and how far qurio's types take it.
+So a `✓` in quiri means: this fact holds on every run, as far as exact arithmetic goes, and the compiler's reasoning about it is right. A theorem in Lean means: this statement holds, checked by a kernel small enough to inspect. [Curry–Howard](curry-howard.ipynb) shows the idea both rest on, and how far quiri's types take it.
 
 ## In short
 
@@ -385,7 +385,7 @@ l.md("""
 
 A test checks one example that you chose: converting 100 °C to Fahrenheit and back gives 100. A **law** states the rule for every value at once: converting *any* temperature there and back gives the same temperature.
 
-qurio handles a law in up to three steps:
+quiri handles a law in up to three steps:
 
 1. It tries to **prove** it, with the solver from [facts in types](proofs.ipynb). A proof covers every value.
 2. If it cannot, it **tests** the law on 300 random values.
@@ -435,7 +435,7 @@ celsiusTypo f := (f - 23) * 5 / 9
 law roundTripTypo c : celsiusTypo (fahrenheit c) == c
 """)
 l.md("""
-The solver could not prove the law (it is false), so qurio tested it. The first random value that broke it was probably something like `37.25`. Then it **shrank** it: it tried simpler values (whole numbers before fractions, small before large) and kept any that still broke the law. It ended at `c = 0`: 0 °C is 32 °F, and `celsiusTypo 32` is 5, not 0. The simplest failing value is usually the quickest to understand.
+The solver could not prove the law (it is false), so quiri tested it. The first random value that broke it was probably something like `37.25`. Then it **shrank** it: it tried simpler values (whole numbers before fractions, small before large) and kept any that still broke the law. It ended at `c = 0`: 0 °C is 32 °F, and `celsiusTypo 32` is 5, not 0. The simplest failing value is usually the quickest to understand.
 """)
 l.md("""
 ## Step 3: reading a proof

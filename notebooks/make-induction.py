@@ -18,7 +18,7 @@ A test is good evidence, not a proof. Here you write the proof, and the compiler
 
 In languages with **dependent types** (Agda, Lean, Idris, Coq) a type can speak of values. A statement such as "for every list `xs` and `ys`, `sum (append xs ys)` equals `sum xs + sum ys`" is then a type, and a proof of it is a program of that type: give it any `xs` and `ys`, and it produces evidence that the equation holds. Checking the proof is type checking the program.
 
-qurio already has types that speak of values: `(xs : List a) -> List a where length it == length xs` says something about every list. A `proof` goes further: its statement is an equation for every value of its parameters, and its body is a program by cases, whose recursion is a proof by induction. It reads as a chain of equal terms, the way you would write it on paper.
+quiri already has types that speak of values: `(xs : List a) -> List a where length it == length xs` says something about every list. A `proof` goes further: its statement is an equation for every value of its parameters, and its body is a program by cases, whose recursion is a proof by induction. It reads as a chain of equal terms, the way you would write it on paper.
 
 ## Step 1: a proof by cases
 
@@ -214,7 +214,7 @@ A step may unfold a definition once, in either direction, use the induction hypo
 
 These proofs are deliberately narrow: each is an equation, a chain of steps that the verifier checks one at a time, by induction over lists or your own types. In a proof assistant such as Lean, a statement can be any proposition (an inequality, "for every … there is …", a property of a function), induction works over every inductive type with any statement as the hypothesis, and the proof is a program whose type is the statement, re-checked by a small kernel. The [Curry–Howard](curry-howard.ipynb) notebook compares the two in more detail.
 
-As in the rest of qurio, numbers are reasoned about exactly, without rounding: a proof about `x + (y + z) == (x + y) + z` is a proof about numbers, which floating point follows only approximately.
+As in the rest of quiri, numbers are reasoned about exactly, without rounding: a proof about `x + (y + z) == (x + y) + z` is a proof about numbers, which floating point follows only approximately.
 
 ## In short
 

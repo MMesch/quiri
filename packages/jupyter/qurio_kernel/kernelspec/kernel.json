@@ -1,6 +1,0 @@
-{
-  "argv": ["python", "-m", "qurio_kernel", "-f", "{connection_file}"],
-  "display_name": "qurio",
-  "language": "qurio",
-  "metadata": { "debugger": true }
-}

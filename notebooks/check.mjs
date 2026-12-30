@@ -1,10 +1,10 @@
-// Run every notebook in notebooks/content in a Node qurio session and check that a cell fails exactly
+// Run every notebook in notebooks/content in a Node quiri session and check that a cell fails exactly
 // when it is meant to: when it carries the 'raises-exception' tag (set by tools/tag-errors.py from
 // "fails on purpose" in the markdown before it). Exit code 1 on any difference.
-//   node notebooks/check.mjs [notebook.ipynb ...]      (after building: cd packages/qurio && npx tsc)
+//   node notebooks/check.mjs [notebook.ipynb ...]      (after building: cd packages/quiri && npx tsc)
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, basename } from 'node:path';
-import { newSession, run } from '../packages/qurio/test/node-session.mjs';
+import { newSession, run } from '../packages/quiri/test/node-session.mjs';
 
 const here = new URL('.', import.meta.url).pathname;
 const files = process.argv.slice(2).length

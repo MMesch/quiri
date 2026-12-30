@@ -56,12 +56,12 @@ for (let i = 0; i < Number(secs) * 2; i++) {
   await sleep(500);
   const s =
     await ev(`(()=>{const a=window.jupyterapp;if(!a)return null;const w=[...a.shell.widgets('main')].find(w=>w.context?.path===${JSON.stringify(nb)});
-    if(!w){if(!window.__op){window.__op=1;a.commands.execute('docmanager:open',{path:${JSON.stringify(nb)},factory:'Notebook',kernel:{name:'qurio'}})}return null}if(!w.sessionContext.session?.kernel)return null;const t=Date.now();const started=[...w.content.model.cells].some(c=>c.type==='code'&&c.executionCount!=null)||!!w.content.node.querySelector('.jp-InputPrompt')?.textContent.includes('*');
+    if(!w){if(!window.__op){window.__op=1;a.commands.execute('docmanager:open',{path:${JSON.stringify(nb)},factory:'Notebook',kernel:{name:'quiri'}})}return null}if(!w.sessionContext.session?.kernel)return null;const t=Date.now();const started=[...w.content.model.cells].some(c=>c.type==='code'&&c.executionCount!=null)||!!w.content.node.querySelector('.jp-InputPrompt')?.textContent.includes('*');
     if(!window.__ran||(t-window.__ran>15000&&!started)){if(a.shell.currentWidget!==w){a.shell.activateById(w.id);w.content.activeCellIndex=0;w.content.activeCell?.node.focus();return null}window.__ran=t;a.commands.execute('notebook:run-all-cells');return null}
     const d=w.content.node;const cs=[...w.content.model.cells].filter(c=>c.type==='code');
     const outs=c=>{const o=c.outputs;return Array.from({length:o.length},(_,i)=>o.get(i).toJSON())};
     const busy=[...d.querySelectorAll('.jp-CodeCell .jp-InputPrompt')].filter(x=>x.textContent.includes('*')).length;
-    return {cells:cs.length,ran:cs.filter(c=>c.executionCount!=null).length,busy,errors:cs.filter(c=>outs(c).some(o=>o.output_type==='error'||(o.output_type==='stream'&&o.name==='stderr'))).length,apps:cs.filter(c=>outs(c).some(o=>o.data&&o.data['application/vnd.qurio.app+json'])).length,appsNotDrawn:[...d.querySelectorAll('.qurio-app-output')].filter(o=>o.textContent.includes('Run the cell to start it')).length}})()`);
+    return {cells:cs.length,ran:cs.filter(c=>c.executionCount!=null).length,busy,errors:cs.filter(c=>outs(c).some(o=>o.output_type==='error'||(o.output_type==='stream'&&o.name==='stderr'))).length,apps:cs.filter(c=>outs(c).some(o=>o.data&&o.data['application/vnd.quiri.app+json'])).length,appsNotDrawn:[...d.querySelectorAll('.quiri-app-output')].filter(o=>o.textContent.includes('Run the cell to start it')).length}})()`);
   if (s) {
     result = s;
     if (s.ran === s.cells && !s.busy && s.cells) break;

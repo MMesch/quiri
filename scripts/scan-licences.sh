@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scan the committed files with ScanCode Toolkit for licences and copyrights, and print a summary.
 # Run before a release:   pip install scancode-toolkit && bash scripts/scan-licences.sh
-# Expected: BSD-3-Clause for qurio's files; data credits (CC0, CC BY, CC BY-SA, the MNI notice)
+# Expected: BSD-3-Clause for quiri's files; data credits (CC0, CC BY, CC BY-SA, the MNI notice)
 # in DATA-LICENSES.md and the notebooks that cite them; the bundled packages' licences in NOTICE.
 # Known false positives: "JSON" (the words "license" and ".json" side by side) and low-score "NCSA".
 set -euo pipefail

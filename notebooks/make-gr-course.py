@@ -16,7 +16,7 @@ An intermediate course in seven parts. General relativity says that gravity is t
 6. the bending of starlight, and the 1919 eclipse, weighed with Bayesian inference;
 7. gravitational waves: the first detection, GW150914, analysed from the detectors' data.
 
-What qurio adds: **units** (G M / c² is checked to be a length, a frequency to the power −8/3 a time to the 8/3); **exact derivatives** (the curvature of spacetime from the metric, without deriving formulas by hand); **records as vectors** (a state of motion is a record that can be added and scaled, so a Runge–Kutta step reads as the formula); **laws** for the theorems; and **Bayesian inference** for old data. The first cell turns off the notes about facts qurio checks when the code runs rather than proves (that a radius is not zero, say); the checks still happen. Remove `%notes off` to see them.
+What quiri adds: **units** (G M / c² is checked to be a length, a frequency to the power −8/3 a time to the 8/3); **exact derivatives** (the curvature of spacetime from the metric, without deriving formulas by hand); **records as vectors** (a state of motion is a record that can be added and scaled, so a Runge–Kutta step reads as the formula); **laws** for the theorems; and **Bayesian inference** for old data. The first cell turns off the notes about facts quiri checks when the code runs rather than proves (that a radius is not zero, say); the checks still happen. Remove `%notes off` to see them.
 """)
 n.code("""
 %notes off

@@ -1,6 +1,6 @@
-// The debugger in JupyterLite: debug requests through JupyterLab's kernel connection to qurio's in-browser
-// kernel (which catches them; JupyterLite's base kernel drops them). Serve a site with qurio's kernel and a
-// notebook qurio.ipynb (jupyterlab-reactive's test/e2e/build-site.sh makes one), then:
+// The debugger in JupyterLite: debug requests through JupyterLab's kernel connection to quiri's in-browser
+// kernel (which catches them; JupyterLite's base kernel drops them). Serve a site with quiri's kernel and a
+// notebook quiri.ipynb (jupyterlab-reactive's test/e2e/build-site.sh makes one), then:
 //   node site/test/debug-lite.mjs PORT
 import assert from 'node:assert/strict';
 import { browser, sleep } from '../../../jupyterlab-reactive/test/e2e/cdp.mjs';
@@ -10,19 +10,19 @@ const b = await browser({ port: 9370 });
 await b.send('Page.navigate', { url: `http://127.0.0.1:${port}/lab/index.html` });
 for (let i = 0; i < 120 && !(await b.eval('!!window.jupyterapp')); i++) await sleep(500);
 await b.eval(
-  `window.jupyterapp.commands.execute('docmanager:open', {path: 'qurio.ipynb', factory: 'Notebook', kernel: {name: 'qurio'}}).then(() => 1)`
+  `window.jupyterapp.commands.execute('docmanager:open', {path: 'quiri.ipynb', factory: 'Notebook', kernel: {name: 'quiri'}}).then(() => 1)`
 );
 for (let i = 0; i < 120; i++) {
   await sleep(500);
   if (
     await b.eval(
-      `(() => { const p = [...window.jupyterapp.shell.widgets('main')].find(w => w.context?.path === 'qurio.ipynb'); return p?.sessionContext.session?.kernel?.status === 'idle' })()`
+      `(() => { const p = [...window.jupyterapp.shell.widgets('main')].find(w => w.context?.path === 'quiri.ipynb'); return p?.sessionContext.session?.kernel?.status === 'idle' })()`
     )
   )
     break;
 }
 const result = await b.eval(`(async () => {
-  const p = [...window.jupyterapp.shell.widgets('main')].find(w => w.context?.path === 'qurio.ipynb');
+  const p = [...window.jupyterapp.shell.widgets('main')].find(w => w.context?.path === 'quiri.ipynb');
   const k = p.sessionContext.session.kernel;
   const info = await k.info;
   const events = [];
@@ -30,7 +30,7 @@ const result = await b.eval(`(async () => {
   let seq = 0;
   const dap = async (command, args = {}) => (await k.requestDebug({ type: 'request', seq: ++seq, command, arguments: args }).done).content;
   const out = { features: info.supported_features, debugger: info.debugger };
-  out.init = (await dap('initialize', { clientID: 't', adapterID: 'qurio' })).body.supportsInlineValues;
+  out.init = (await dap('initialize', { clientID: 't', adapterID: 'quiri' })).body.supportsInlineValues;
   out.attach = (await dap('attach')).success;
   const code = 'da := 2\\ndb := da * 10\\ndc := db + 1';
   const path = (await dap('dumpCell', { code })).body.sourcePath;

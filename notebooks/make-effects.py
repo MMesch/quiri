@@ -148,7 +148,7 @@ Underneath, yes. "May fail" is the same idea as `Opt`. "Asks for gravity" is a f
 
 The difference is who writes the plumbing:
 
-| | monads (Haskell, PureScript) | effects (qurio, Koka) |
+| | monads (Haskell, PureScript) | effects (quiri, Koka) |
 |---|---|---|
 | a function that may fail | `Num -> Maybe Num` | `Num -> <Fail> Num` |
 | using its result | `x <- halve n` or `>>=` | just use it: `halve (halve n)` |
@@ -418,13 +418,13 @@ n.md(r"""
 
 A clause that only answers or stops compiles to a plain JavaScript call, so `counter`, `seeded` and `traced` cost almost nothing, however often they're used.
 
-A clause that uses `resume` any other way needs "the rest of the computation" as something it can call. qurio gets it by **replay**. The handler records every answer the computation receives. To resume, it runs the computation again from the start, feeds back the recorded answers, then continues with the new one. Printing during replay is skipped, so nothing appears twice:
+A clause that uses `resume` any other way needs "the rest of the computation" as something it can call. quiri gets it by **replay**. The handler records every answer the computation receives. To resume, it runs the computation again from the start, feeds back the recorded answers, then continues with the new one. Printing during replay is skipped, so nothing appears twice:
 """)
 n.code(r"""
 allResults (print "choosing"; let x = Flip () in print ("got " ++ show x); x)
 """)
 n.md(r"""
-"choosing" appears once, although the computation ran twice. Replay is only correct because qurio functions are pure: given the same answers, a computation takes exactly the same steps. That's a guarantee the type system already gives.
+"choosing" appears once, although the computation ran twice. Replay is only correct because quiri functions are pure: given the same answers, a computation takes exactly the same steps. That's a guarantee the type system already gives.
 
 The cost: each resume reruns the computation up to that point. That's fine for choices, probabilities and searches of notebook size, and for up to about a thousand resumes in a row. To collect a long stream of values, keep them in the handler (Step 11) instead of using `append [x] (resume ())`. One caution: a JavaScript function with `IO` called inside such a computation is called again on replay.
 

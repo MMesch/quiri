@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27", "hatch-nodejs-version>=0.3.2", "hatch-jupyter-bui
 build-backend = "hatchling.build"
 
 [project]
-name = "qurio-kernel"
+name = "quiri-kernel"
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
@@ -18,12 +18,12 @@ classifiers = [
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
 ]
-# the kernel runs qurio in Node.js (18 or later), which must be installed; ipykernel does the protocol
+# the kernel runs quiri in Node.js (18 or later), which must be installed; ipykernel does the protocol
 dependencies = ["ipykernel>=6.20"]
 dynamic = ["version", "description", "authors", "keywords"]
 
 [project.scripts]
-qurio-kernel = "qurio_kernel.__main__:main"
+quiri-kernel = "quiri_kernel.__main__:main"
 
 [tool.hatch.version]
 source = "nodejs"
@@ -34,25 +34,25 @@ fields = ["description", "authors", "keywords"]
 [tool.hatch.build.targets.sdist]
 # the built extension and the bundled Node server are part of the sdist,
 # so installing from it needs neither npm nor network access
-artifacts = ["qurio_kernel/labextension", "qurio_kernel/server"]
+artifacts = ["quiri_kernel/labextension", "quiri_kernel/server"]
 exclude = ["node_modules", "lib", "src"]
 
 [tool.hatch.build.targets.wheel]
-artifacts = ["qurio_kernel/server"]
+artifacts = ["quiri_kernel/server"]
 
 [tool.hatch.build.targets.wheel.shared-data]
-"qurio_kernel/labextension" = "share/jupyter/labextensions/qurio-jupyter"
-"qurio_kernel/kernelspec" = "share/jupyter/kernels/qurio"
+"quiri_kernel/labextension" = "share/jupyter/labextensions/quiri-jupyter"
+"quiri_kernel/kernelspec" = "share/jupyter/kernels/quiri"
 
 [tool.hatch.build.hooks.version]
-path = "qurio_kernel/_version.py"
+path = "quiri_kernel/_version.py"
 
 [tool.hatch.build.hooks.jupyter-builder]
 dependencies = ["hatch-jupyter-builder>=0.5"]
 build-function = "hatch_jupyter_builder.npm_builder"
 # built beforehand with npm run build (TypeScript, the labextension and the Node server bundle)
 ensured-targets = [
-    "qurio_kernel/labextension/package.json",
-    "qurio_kernel/server/server.mjs",
+    "quiri_kernel/labextension/package.json",
+    "quiri_kernel/server/server.mjs",
 ]
-skip-if-exists = ["qurio_kernel/labextension/package.json"]
+skip-if-exists = ["quiri_kernel/labextension/package.json"]

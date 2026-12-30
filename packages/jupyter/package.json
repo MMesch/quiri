@@ -1,19 +1,19 @@
 {
-  "name": "qurio-jupyter",
+  "name": "quiri-jupyter",
   "version": "0.1.0",
-  "description": "Jupyter support for qurio: a kernel for Jupyter servers and JupyterLite, and JupyterLab renderers and editor features",
+  "description": "Jupyter support for quiri: a kernel for Jupyter servers and JupyterLite, and JupyterLab renderers and editor features",
   "keywords": [
     "jupyterlab-extension",
     "jupyterlite",
     "jupyter",
     "kernel",
-    "qurio"
+    "quiri"
   ],
-  "author": "the qurio contributors",
+  "author": "the quiri contributors",
   "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mmesch/qurio.git",
+    "url": "https://github.com/mmesch/quiri.git",
     "directory": "packages/jupyter"
   },
   "private": true,
@@ -41,7 +41,7 @@
     "@jupyterlab/services": "~7.6.0",
     "@jupyterlab/ui-components": "~4.6.0",
     "@lumino/widgets": "^2.0.0",
-    "qurio": "0.1.0",
+    "quiri": "0.1.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "@codemirror/language": "^6.13.1"
@@ -53,13 +53,13 @@
   },
   "jupyterlab": {
     "extension": true,
-    "outputDir": "qurio_kernel/labextension",
+    "outputDir": "quiri_kernel/labextension",
     "sharedPackages": {
-      "qurio": {
+      "quiri": {
         "bundled": true,
         "singleton": true
       },
-      "qurio-jupyter": {
+      "quiri-jupyter": {
         "bundled": true,
         "singleton": true
       }

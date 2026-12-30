@@ -1,6 +1,6 @@
-// The qurio kernel: a JupyterLite kernel around a Session. The compiler runs in the kernel's
+// The quiri kernel: a JupyterLite kernel around a Session. The compiler runs in the kernel's
 // thread (it is small and fast); compiled code runs in a hidden page (realm.ts).
-import { LanguageService } from 'qurio/lib/lsp.js';
+import { LanguageService } from 'quiri/lib/lsp.js';
 import {
   KERNEL_INFO,
   VERSION,
@@ -9,13 +9,13 @@ import {
   planOf,
   Reactive,
   REACTIVE_TARGET
-} from 'qurio-jupyter/lib/replies.js';
+} from 'quiri-jupyter/lib/replies.js';
 import { KernelMessage } from '@jupyterlab/services';
-import { Debugger, type DapRequest } from 'qurio-jupyter/lib/debug.js';
+import { Debugger, type DapRequest } from 'quiri-jupyter/lib/debug.js';
 import { BaseKernel, type IKernel } from '@jupyterlite/services';
 
 import { IframeRealm } from './realm.js';
-import { Session, type ExecuteResult, type Package } from 'qurio/lib/session.js';
+import { Session, type ExecuteResult, type Package } from 'quiri/lib/session.js';
 
 export interface IFiles {
   read(path: string): Promise<string | undefined>;
@@ -23,26 +23,26 @@ export interface IFiles {
   write?(path: string, bytes: Uint8Array): Promise<void>;
 }
 
-export interface IQurioKernelOptions extends IKernel.IOptions {
-  /** the extension's static/qurio/ folder (with npm/) */
+export interface IQuiriKernelOptions extends IKernel.IOptions {
+  /** the extension's static/quiri/ folder (with npm/) */
   assetsUrl: string;
   files?: IFiles;
 }
 
 export { VERSION };
 
-export class QurioKernel extends BaseKernel {
+export class QuiriKernel extends BaseKernel {
   private realm = new IframeRealm();
   private session!: Session;
   private lsp!: LanguageService;
   private _ready: Promise<void>;
 
-  constructor(options: IQurioKernelOptions) {
+  constructor(options: IQuiriKernelOptions) {
     super(options);
     this._ready = this.start(options);
   }
 
-  private async start(options: IQurioKernelOptions): Promise<void> {
+  private async start(options: IQuiriKernelOptions): Promise<void> {
     await this.realm.ready;
     const npm = new URL('npm/', options.assetsUrl).href;
     const index: Record<string, { js: string; types: string }> = await fetch(npm + 'index.json').then(
@@ -104,7 +104,7 @@ export class QurioKernel extends BaseKernel {
     super.dispose();
   }
 
-  // ---- the debugger (qurio-jupyter's debug.ts): JupyterLite's BaseKernel drops debug_request, so it is
+  // ---- the debugger (quiri-jupyter's debug.ts): JupyterLite's BaseKernel drops debug_request, so it is
   // caught here, answered, and the reply sent on the control channel; events go out as debug_event
   private debugger: Debugger | null = null;
   private get dbg(): Debugger {
@@ -156,7 +156,7 @@ export class QurioKernel extends BaseKernel {
   }
 
   async kernelInfoRequest(): Promise<KernelMessage.IInfoReplyMsg['content']> {
-    return { implementation: 'jupyterlite-qurio', implementation_version: VERSION, status: 'ok', ...KERNEL_INFO };
+    return { implementation: 'jupyterlite-quiri', implementation_version: VERSION, status: 'ok', ...KERNEL_INFO };
   }
 
   async executeRequest(
@@ -243,7 +243,7 @@ export class QurioKernel extends BaseKernel {
       this.updateDisplayData({
         data: { 'application/vnd.jupyter.run-plan+json': data } as any,
         metadata: {},
-        transient: { display_id: 'qurio-run-plan-' + data.type }
+        transient: { display_id: 'quiri-run-plan-' + data.type }
       });
   }
   private sendPreview(): void {

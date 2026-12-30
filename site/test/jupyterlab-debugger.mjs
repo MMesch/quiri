@@ -1,4 +1,4 @@
-// JupyterLab's own debugger UI with the qurio JupyterLite kernel (JupyterLite >= 0.10 ships the debugger).
+// JupyterLab's own debugger UI with the quiri JupyterLite kernel (JupyterLite >= 0.10 ships the debugger).
 // Usage: node site/test/jupyterlab-debugger.mjs PORT  (a site built with jupyterlab-reactive's test/e2e/build-site.sh)
 import { browser, sleep } from '../../../jupyterlab-reactive/test/e2e/cdp.mjs';
 const fails = [];
@@ -16,19 +16,19 @@ for (
 )
   await sleep(500);
 await b.eval(
-  `window.jupyterapp.commands.execute('docmanager:open', {path: 'qurio.ipynb', factory: 'Notebook', kernel: {name: 'qurio'}}).then(() => 1)`
+  `window.jupyterapp.commands.execute('docmanager:open', {path: 'quiri.ipynb', factory: 'Notebook', kernel: {name: 'quiri'}}).then(() => 1)`
 );
 for (let i = 0; i < 120; i++) {
   await sleep(500);
   if (
     await b.eval(
-      `(() => { const p = [...window.jupyterapp.shell.widgets('main')].find(w => w.context?.path === 'qurio.ipynb'); return p?.sessionContext.session?.kernel?.status === 'idle' })()`
+      `(() => { const p = [...window.jupyterapp.shell.widgets('main')].find(w => w.context?.path === 'quiri.ipynb'); return p?.sessionContext.session?.kernel?.status === 'idle' })()`
     )
   )
     break;
 }
 await sleep(1500);
-const P = `[...window.jupyterapp.shell.widgets('main')].find(w => w.context?.path === 'qurio.ipynb')`;
+const P = `[...window.jupyterapp.shell.widgets('main')].find(w => w.context?.path === 'quiri.ipynb')`;
 
 {
   const r = await b.eval(
@@ -90,4 +90,4 @@ if (fails.length) {
   console.log('FAILED\n' + fails.join('\n'));
   process.exit(1);
 }
-console.log("ok JupyterLab's debugger with qurio");
+console.log("ok JupyterLab's debugger with quiri");

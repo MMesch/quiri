@@ -1,6 +1,6 @@
 // Open a built GPU app (such as the double slit) on an emulated phone in headless Chrome without a GPU, to check the CPU fallback.
 // Build and serve it first:
-//   node packages/qurio/bin/qurio.mjs build examples/double-slit/main.qr -o out/double-slit
+//   node packages/quiri/bin/quiri.mjs build examples/double-slit/main.qi -o out/double-slit
 //   (cd out/double-slit && python3 -m http.server 8790 --bind 127.0.0.1) &
 //   node examples/test/probe-cpu.mjs 8790 out/shot
 import { spawn } from 'node:child_process';
@@ -79,10 +79,10 @@ const shot = async name => {
   writeFileSync(`${out}-${name}.png`, Buffer.from(result.data, 'base64'));
 };
 await sleep(12000);
-console.log('status', await ev(`new Promise(r=>$quriogpu.device().then(d=>r(d?'GPU '+$quriogpu.info:'none')))`));
-console.log('stats', JSON.stringify(await ev(`$quriogpu.stats`)));
-console.log('check 8', JSON.stringify(await ev(`$quriogpu.check(8)||'no gpu'`)));
-console.log('check 400', JSON.stringify(await ev(`$quriogpu.check(400)`)));
+console.log('status', await ev(`new Promise(r=>$quirigpu.device().then(d=>r(d?'GPU '+$quirigpu.info:'none')))`));
+console.log('stats', JSON.stringify(await ev(`$quirigpu.stats`)));
+console.log('check 8', JSON.stringify(await ev(`$quirigpu.check(8)||'no gpu'`)));
+console.log('check 400', JSON.stringify(await ev(`$quirigpu.check(400)`)));
 console.log('text', await ev(`document.body.innerText.slice(0,300)`));
 await shot('ds');
 console.log(logs.join('\n'));

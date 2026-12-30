@@ -6,8 +6,8 @@ import { IRenderMimeRegistry, MimeModel, type IRenderMime } from '@jupyterlab/re
 import { Widget } from '@lumino/widgets';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { APPS, APP_MIME } from 'qurio/lib/apps.js';
-import { mountApp } from 'qurio/lib/ui-render.js';
+import { APPS, APP_MIME } from 'quiri/lib/apps.js';
+import { mountApp } from 'quiri/lib/ui-render.js';
 
 const VEGA = 'application/vnd.vegalite.v5+json';
 
@@ -15,7 +15,7 @@ class AppOutput extends Widget implements IRenderMime.IRenderer {
   private stop?: () => void;
   constructor(private registry: IRenderMimeRegistry) {
     super();
-    this.addClass('qurio-app-output');
+    this.addClass('quiri-app-output');
   }
   async renderModel(model: IRenderMime.IMimeModel): Promise<void> {
     this.stop?.();
@@ -48,7 +48,7 @@ class AppOutput extends Widget implements IRenderMime.IRenderer {
 }
 
 export const appPlugin: JupyterFrontEndPlugin<void> = {
-  id: 'qurio-jupyter:apps',
+  id: 'quiri-jupyter:apps',
   autoStart: true,
   requires: [IRenderMimeRegistry],
   activate: (_app: JupyterFrontEnd, registry: IRenderMimeRegistry) => {

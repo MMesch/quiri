@@ -1,6 +1,6 @@
-// The qurio side of the kernel for Jupyter servers: a Node process that runs one qurio session and
-// talks to the Python kernel (qurio_kernel/kernel.py, which speaks the Jupyter protocol) through
-// JSON lines on stdin and stdout. Built into one file, qurio_kernel/server/server.mjs.
+// The quiri side of the kernel for Jupyter servers: a Node process that runs one quiri session and
+// talks to the Python kernel (quiri_kernel/kernel.py, which speaks the Jupyter protocol) through
+// JSON lines on stdin and stdout. Built into one file, quiri_kernel/server/server.mjs.
 //
 // Requests: {"id": 1, "type": "execute" | "complete" | "inspect" | "cells", ...}
 // Answers:  {"id": 1, "type": "stream" | "display" | "plan", ...} while it runs, then {"id": 1, "type": "reply", ...}
@@ -8,10 +8,10 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
-import { Session, type ExecuteResult, type Output, type Package } from 'qurio/lib/session.js';
-import { LanguageService } from 'qurio/lib/lsp.js';
-import { APP_MIME } from 'qurio/lib/apps.js';
-import { atOf as _atOf, messageOf, stackOf } from 'qurio/lib/errors.js';
+import { Session, type ExecuteResult, type Output, type Package } from 'quiri/lib/session.js';
+import { LanguageService } from 'quiri/lib/lsp.js';
+import { APP_MIME } from 'quiri/lib/apps.js';
+import { atOf as _atOf, messageOf, stackOf } from 'quiri/lib/errors.js';
 import { completeReply, inspectReply, planOf, Reactive } from './replies.js';
 import { Debugger, type DapRequest } from './debug.js';
 
@@ -45,10 +45,10 @@ const dbg = () => (debuggerState ??= new Debugger(session));
 /** jupyterlab-reactive's comm, when the notebook opened one (the Python side owns the comm) */
 let reactive: Reactive | null = null;
 
-const SCENE_MIME = 'application/vnd.qurio.scene+json';
+const SCENE_MIME = 'application/vnd.quiri.scene+json';
 
 // The protocol owns stdout: keep a private writer, and send everything else that is printed (by
-// qurio's print, or by a JavaScript library) to the running cell as a stream.
+// quiri's print, or by a JavaScript library) to the running cell as a stream.
 const write = process.stdout.write.bind(process.stdout);
 const send = (msg: Record<string, unknown>) => {
   write(JSON.stringify(msg) + '\n');
@@ -83,9 +83,9 @@ function safe(x: unknown): string {
 }
 
 // Where the vendored packages and arrow.js are: next to this file once built (server/assets), or in
-// the qurio package when run from a source checkout (QURIO_ASSETS).
+// the quiri package when run from a source checkout (QUIRI_ASSETS).
 const here = dirname(fileURLToPath(import.meta.url));
-const assets = process.env.QURIO_ASSETS ?? join(here, 'assets');
+const assets = process.env.QUIRI_ASSETS ?? join(here, 'assets');
 
 function packages(): Record<string, Package> {
   const dir = join(assets, 'npm');
@@ -123,10 +123,10 @@ const io = {
   },
   arrowUrl: pathToFileURL(join(assets, 'arrow.js')).href,
   // a chart that fills a JupyterLab output makes the output grow without end: draw it at a set width
-  chartWidth: () => Number(process.env.QURIO_CHART_WIDTH) || 640,
+  chartWidth: () => Number(process.env.QUIRI_CHART_WIDTH) || 640,
   chartFill: false,
-  // QURIO_OFFLINE=1: only the vendored packages, nothing fetched from esm.sh
-  remotePackages: !/^(1|true|yes)$/i.test(process.env.QURIO_OFFLINE ?? '')
+  // QUIRI_OFFLINE=1: only the vendored packages, nothing fetched from esm.sh
+  remotePackages: !/^(1|true|yes)$/i.test(process.env.QUIRI_OFFLINE ?? '')
 };
 const session = new Session(realm, packages(), async path => readFileSync(resolve(cwd, path), 'utf8'), io);
 const lsp = new LanguageService(session);
@@ -136,13 +136,13 @@ const ready = session.init();
 // server, so it shows a note in their place, with whatever text the output also has.
 const APP_NOTE =
   '<div style="padding:10px 12px;border:1px dashed #999;border-radius:8px;font-size:13px">' +
-  'An interactive qurio app. Apps and 3D views run in the browser: open this notebook in JupyterLite, ' +
-  'or build the app with <code>qurio build</code>. This kernel shows the other outputs.</div>';
+  'An interactive quiri app. Apps and 3D views run in the browser: open this notebook in JupyterLite, ' +
+  'or build the app with <code>quiri build</code>. This kernel shows the other outputs.</div>';
 function forJupyter(data: Record<string, unknown>): Record<string, unknown> {
   if (!(APP_MIME in data) && !(SCENE_MIME in data)) return data;
   const { [APP_MIME]: _a, [SCENE_MIME]: _s, ...rest } = data;
   return {
-    'text/plain': 'An interactive qurio app (runs in JupyterLite or as a built app).',
+    'text/plain': 'An interactive quiri app (runs in JupyterLite or as a built app).',
     ...rest,
     'text/html': APP_NOTE
   };

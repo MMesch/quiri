@@ -1,13 +1,13 @@
 // jupyterlab-mobile's debugger with a kernel, in a phone viewport with touch events: Debug, a breakpoint by
 // tapping a line number, run, stop, values beside lines, step over, the Variables drawer, continue; then at
 // desktop size, values beside lines without a debug session (if the kernel offers them).
-// Usage: node site/test/mobile-debugger.mjs PORT [qurio|xpython] [NOTEBOOK]
+// Usage: node site/test/mobile-debugger.mjs PORT [quiri|xpython] [NOTEBOOK]
 // (a JupyterLite >= 0.10 site with jupyterlab-mobile; jupyterlab-reactive's test/e2e/build-site.sh builds one)
 import { browser, sleep } from '../../../jupyterlab-reactive/test/e2e/cdp.mjs';
 
-const [port, kernel = 'qurio', path = kernel === 'qurio' ? 'qurio.ipynb' : 'debug.ipynb'] = process.argv.slice(2);
+const [port, kernel = 'quiri', path = kernel === 'quiri' ? 'quiri.ipynb' : 'debug.ipynb'] = process.argv.slice(2);
 const K = {
-  qurio: { setup: 'x := 1', cell: 'a := x\nb := a + 41\nc := b * 2', stop: 'b := a + 41', next: 'c := b * 2' },
+  quiri: { setup: 'x := 1', cell: 'a := x\nb := a + 41\nc := b * 2', stop: 'b := a + 41', next: 'c := b * 2' },
   xpython: { setup: 'x = 1', cell: 'a = x\nb = a + 41\nc = b * 2', stop: 'b = a + 41', next: 'c = b * 2' }
 }[kernel];
 const fails = [];
@@ -145,7 +145,7 @@ if (offers) {
   );
   // the kernel's own extension may show values too: there should be one set, not two
   const own = await b.eval(
-    `[...${P}.content.widgets[1].node.querySelectorAll('.qurio-hint')].filter(e => e.offsetParent !== null).length`
+    `[...${P}.content.widgets[1].node.querySelectorAll('.quiri-hint')].filter(e => e.offsetParent !== null).length`
   );
   check('desktop: values shown once (not also by the kernel extension)', own === 0, own);
   await b.screenshot('/tmp/shots/mobile-debugger-desktop-' + kernel + '.png');

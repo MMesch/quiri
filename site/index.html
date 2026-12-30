@@ -4,7 +4,7 @@
   Distributed under the terms of the Modified BSD License.
 --><html>
 <head>
-    <title>qurio notebooks</title>
+    <title>quiri notebooks</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="Description" content="WASM powered Jupyter running in the browser.">
@@ -234,7 +234,7 @@
         app.restored.then(() => {
           const docs = Array.from(app.shell.widgets('main')).filter(w => !/launcher/i.test(w.id));
           if (docs.length) return;
-          app.commands.execute('docmanager:open', { path: 'intro.ipynb', kernel: { name: 'qurio' } }).then(nb => {
+          app.commands.execute('docmanager:open', { path: 'intro.ipynb', kernel: { name: 'quiri' } }).then(nb => {
             if (nb) {
               app.shell.activateById(nb.id);
               // make it the current document, so jupyterlab-mobile shows its notebook bar
@@ -252,5 +252,5 @@
         });
       })();
     </script>
-    <script src="./qurio-cells.js"></script>
+    <script src="./quiri-cells.js"></script>
   </body></html>

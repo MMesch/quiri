@@ -6,7 +6,7 @@ n = NB()
 n.md("""
 # Optics and Arrow: calibrating muons
 
-An **optic** is a path into a value, made into a value itself: you can name it, compose it, and use it to read, replace or transform whatever it points at, without rebuilding the records around it by hand. **Apache Arrow** is the column format that pandas, Polars, R, DuckDB and Spark share; qurio reads and writes it, and its nested columns (Arrow *structs*) are qurio's nested records.
+An **optic** is a path into a value, made into a value itself: you can name it, compose it, and use it to read, replace or transform whatever it points at, without rebuilding the records around it by hand. **Apache Arrow** is the column format that pandas, Polars, R, DuckDB and Spark share; quiri reads and writes it, and its nested columns (Arrow *structs*) are quiri's nested records.
 
 The task: take the 10,583 Z-boson candidates from the [particles notebook](particles.ipynb), correct every muon's momentum by the calibration that notebook's fit suggests, check the result, and hand it back as an Arrow file that Python can open.
 """)
@@ -43,7 +43,7 @@ The type of `pt` says what it needs: any record with a field `mu1` that has a fi
 
 ## The laws a lens obeys
 
-A lens is only trustworthy if reading and writing agree. The three classical laws: reading what you just wrote gives it back; writing back what you read changes nothing; writing twice is the same as writing the last value. They are laws in qurio's sense, tested on random nested records:
+A lens is only trustworthy if reading and writing agree. The three classical laws: reading what you just wrote gives it back; writing back what you read changes nothing; writing twice is the same as writing the last value. They are laws in quiri's sense, tested on random nested records:
 """)
 n.code("""
 law viewAfterSet (e : { mu1 : { pt : Num, eta : Num }, mu2 : { pt : Num } }) (v : Num) :
@@ -150,7 +150,7 @@ n.md("""
 * An optic's **type follows its path**: `lens .mu1.pt` works on any record with that path, and nothing else type-checks.
 * The **number of targets is in the type**, so reading one value through a path that may hold many is caught before running.
 * The **lens laws** were stated and tested, so the optics can be trusted like any other part of the analysis.
-* **Arrow schemas became types**: struct columns turned into nested records, and every file qurio wrote reads back with the type it was written with.
+* **Arrow schemas became types**: struct columns turned into nested records, and every file quiri wrote reads back with the type it was written with.
 
 A traversal handed to `view` is refused, with a suggestion. This last cell fails on purpose:
 """)

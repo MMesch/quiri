@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shorten one-parameter lambdas in qurio code with the language's shortcuts:
+"""Shorten one-parameter lambdas in quiri code with the language's shortcuts:
 
   (\\_ -> 0), (\\s -> 0)            ->  (\\-> 0)                 the argument is not used
   (\\p -> p.name)                   ->  .name                    a field of the argument
@@ -11,20 +11,20 @@ changed, and only when nothing in its body could change meaning: no lambda insid
 field of its own, no name bound again, no record field written as the bare name ({ t, … }).
 
 Works on the notebook generators (scripts/make-*.py, where a backslash is written \\\\ inside Python
-strings) and on .qr files. Prints each change; --dry shows them without writing.
+strings) and on .qi files. Prints each change; --dry shows them without writing.
 """
 import re, sys, pathlib
 
 def find_close(s, i):
-    """index of the ) matching the ( at s[i], skipping qurio text in quotes; None if not found"""
+    """index of the ) matching the ( at s[i], skipping quiri text in quotes; None if not found"""
     depth, j, n = 0, i, len(s)
     while j < n:
         ch = s[j]
-        if ch == '"':  # qurio text: up to the next unescaped quote (in Python source, \" may stand for ")
+        if ch == '"':  # quiri text: up to the next unescaped quote (in Python source, \" may stand for ")
             j += 1
             while j < n and s[j] != '"':
                 j += 2 if s[j] == '\\' else 1
-        elif ch == '-' and s.startswith('--', j):  # a qurio comment, to the end of the line
+        elif ch == '-' and s.startswith('--', j):  # a quiri comment, to the end of the line
             while j < n and s[j] != '\n': j += 1
             continue
         elif ch in '([{': depth += 1

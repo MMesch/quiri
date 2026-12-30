@@ -6,7 +6,7 @@ n = NB()
 n.md(r"""
 # Calculus: exact derivatives of any function
 
-qurio can take the derivative of any function you write: a formula, a function that calls other functions, one with `if`s and `match`es, a whole statistical model. The answer is exact, not an estimate from nearby values. This is **automatic differentiation**, a technique from functional programming: because qurio code is pure, running a function on a number that also carries "how fast it changes" gives the derivative along with the value.
+quiri can take the derivative of any function you write: a formula, a function that calls other functions, one with `if`s and `match`es, a whole statistical model. The answer is exact, not an estimate from nearby values. This is **automatic differentiation**, a technique from functional programming: because quiri code is pure, running a function on a number that also carries "how fast it changes" gives the derivative along with the value.
 
 This notebook uses it for physics with units, root finding, sums that run until they stop changing, and fitting a line to data. At the end, `%why` shows how a result was computed, step by step.
 """)
@@ -51,7 +51,7 @@ After 2 s its speed is -19.62 m/s (negative: it is falling) and its acceleration
 
 The `ε` part, 12, is the derivative at 2, and nothing was approximated: the terms that vanished were exactly zero. Every rule of differentiation falls out of the same arithmetic. Adding adds the slopes; multiplying gives the product rule, (a + bε)(c + dε) = ac + (ad + bc)ε; and a function such as `sin` follows the chain rule, sin(a + bε) = sin a + (cos a)·bε.
 
-These "dual numbers" are easy to write in qurio as records, which shows there is no magic:
+These "dual numbers" are easy to write in quiri as records, which shows there is no magic:
 """)
 n.code(r"""
 dual v d := { v = v, d = d }
@@ -60,7 +60,7 @@ dualCube x := times x (times x x)
 dualCube (dual 2 1)
 """)
 n.md(r"""
-qurio does this inside every arithmetic operation of every function, so you never write it. Each `+`, `*` or `sqrt` checks whether its inputs are plain numbers (then it does the usual arithmetic, at full speed) or numbers with a slope (then it follows the rules above). `derivative f x` runs `f` on `x + 1ε` and reads off the `ε` part. A derivative of a derivative attaches a second, separate `ε`, so the two never get mixed up.
+quiri does this inside every arithmetic operation of every function, so you never write it. Each `+`, `*` or `sqrt` checks whether its inputs are plain numbers (then it does the usual arithmetic, at full speed) or numbers with a slope (then it follows the rules above). `derivative f x` runs `f` on `x + 1ε` and reads off the `ε` part. A derivative of a derivative attaches a second, separate `ε`, so the two never get mixed up.
 
 **Reverse mode.** Forward mode follows one input at a time: for a function of many numbers, it needs one run per number. Reverse mode gets all the slopes from one run. While the function runs, each operation is written on a list, a "tape", with its local slopes. Then a single pass backwards over the tape applies the chain rule from the result towards the inputs. For `a * b + sin a` at a = 2, b = 3:
 
@@ -76,7 +76,7 @@ n.code(r"""
 gradient (match it with | [a, b] -> a * b + sin a | _ -> 0) [2, 3]
 """)
 n.md(r"""
-qurio uses each where it is cheap: `derivative` (one input) uses forward mode; `gradient`, `minimize` and the `hmc` method of the bayes notebook (many inputs, one result) use reverse mode; a gradient inside a derivative goes forward, with all its slopes carried at once.
+quiri uses each where it is cheap: `derivative` (one input) uses forward mode; `gradient`, `minimize` and the `hmc` method of the bayes notebook (many inputs, one result) use reverse mode; a gradient inside a derivative goes forward, with all its slopes carried at once.
 
 ## Step 3: Newton's method, run until it settles
 
@@ -138,7 +138,7 @@ gradient loss best
 n.md(r"""
 ## Step 6: how was that computed?
 
-Every value in a notebook was computed from code and other values. Because qurio code is pure, that is the whole story: there is no hidden state that could have changed it. `%why` prints the story of a value, down to the data that was read in. Tapping a name shows its first step.
+Every value in a notebook was computed from code and other values. Because quiri code is pure, that is the whole story: there is no hidden state that could have changed it. `%why` prints the story of a value, down to the data that was read in. Tapping a name shows its first step.
 """)
 n.code(r"""
 %why best

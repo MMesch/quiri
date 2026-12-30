@@ -8,14 +8,14 @@ n.md("""
 
 An intermediate course in six parts. Each idea is computed rather than only stated: the Schrödinger equation becomes a matrix, its solutions come out of the computer, and the theorems (the virial theorem, Noether's theorem, the uncertainty principle, the degeneracy of hydrogen) are checked on those solutions. The last part compares with measured spectra of hydrogen and deuterium.
 
-What qurio adds:
+What quiri adds:
 
 * **units** in every formula: an energy is `Num<J>`, ħ²/(2m dx²) is checked to be one, and a Hamiltonian is a matrix of energies;
 * **sizes** in types: a state on a grid of 150 points is a `Vec 150 Num`, and an operator is a `Matrix 150 150`; mixing grids is an error before anything runs;
 * **laws** for the theorems: stated once, tested on hundreds of random states;
 * **apps** for what moves: a wave packet you can scrub through in time.
 
-It assumes calculus, linear algebra, and a first course in quantum mechanics. The first cell turns off the notes qurio prints about facts it checks when the code runs rather than proves (a division by a norm that could be zero, for instance): the checks still happen, but this course is about physics, not proofs. Remove `%notes off` to see them.
+It assumes calculus, linear algebra, and a first course in quantum mechanics. The first cell turns off the notes quiri prints about facts it checks when the code runs rather than proves (a division by a norm that could be zero, for instance): the checks still happen, but this course is about physics, not proofs. Remove `%notes off` to see them.
 """)
 n.code("""
 %notes off

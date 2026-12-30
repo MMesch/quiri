@@ -6,19 +6,19 @@ __pycache__/
 
 # build output of the packages
 packages/*/lib/
-packages/qurio/dist/
-packages/qurio/assets/
-packages/qurio/vendor/
-packages/qurio/src/runtime/text*.ts
-packages/jupyter/qurio_kernel/labextension/
-packages/jupyter/qurio_kernel/server/
-packages/jupyter/qurio_kernel/_version.py
-packages/jupyterlite/jupyterlite_qurio_kernel/labextension/
-packages/jupyterlite/jupyterlite_qurio_kernel/_version.py
+packages/quiri/dist/
+packages/quiri/assets/
+packages/quiri/vendor/
+packages/quiri/src/runtime/text*.ts
+packages/jupyter/quiri_kernel/labextension/
+packages/jupyter/quiri_kernel/server/
+packages/jupyter/quiri_kernel/_version.py
+packages/jupyterlite/jupyterlite_quiri_kernel/labextension/
+packages/jupyterlite/jupyterlite_quiri_kernel/_version.py
 .pytest_cache/
 
 # site build and app builds
 site/_build/
 out/
 .jupyterlite.doit.db
-packages/qurio/src/libs/*.ts
+packages/quiri/src/libs/*.ts

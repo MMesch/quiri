@@ -10,7 +10,7 @@ The [proofs](proofs.ipynb) notebook let the compiler prove facts about values, a
 
 > **A type is a statement. A program of that type is a proof of it. Checking the program's type is checking the proof.**
 
-This notebook shows the correspondence with ordinary qurio types, before any facts about numbers: the plain logic of *and*, *or*, *if … then*, *true*, *false* and *not*. Nothing new is added to the language. Every proof below is a function, and the type checker is the proof checker.
+This notebook shows the correspondence with ordinary quiri types, before any facts about numbers: the plain logic of *and*, *or*, *if … then*, *true*, *false* and *not*. Nothing new is added to the language. Every proof below is a function, and the type checker is the proof checker.
 """)
 n.md(r"""
 ## Step 1: implication is a function
@@ -95,7 +95,7 @@ byPair := uncurry area
 n.md(r"""
 ## Step 4: *or* is a choice
 
-Evidence for "a or b" is evidence for one of the two, together with which one it is. That is a type with two constructors. qurio has none built in for this, so here it is:
+Evidence for "a or b" is evidence for one of the two, together with which one it is. That is a type with two constructors. quiri has none built in for this, so here it is:
 """)
 n.code(r"""
 type Or a b = Left a | Right b
@@ -170,7 +170,7 @@ notNotExcludedMiddle k := k (Right (\x -> k (Left x)))
 n.md(r"""
 ## Step 7: the honest catch, and why proofs check for a smaller case
 
-There is one way to write a program of any type: let it call itself forever. qurio's types accept this one, because a type says what a function returns *if* it returns:
+There is one way to write a program of any type: let it call itself forever. quiri's types accept this one, because a type says what a function returns *if* it returns:
 """)
 n.code(r"""
 loop : a -> b
@@ -185,7 +185,7 @@ That is the check you met in the [induction](induction.ipynb) notebook. In a `pr
 
 Everything above is **propositional logic**: statements built from *and*, *or*, *not* and *if … then*, about statements left open (the type variables). That is as far as ordinary types go. The statements mathematics is made of speak about values: "for every whole number n, n + 0 = n", "this list is sorted", "there is a prime larger than n". To write those as types, a type must be able to mention values. That is what **dependent types** do, in languages such as Lean, Agda, Coq and Idris:
 
-| | qurio's types | Lean |
+| | quiri's types | Lean |
 |---|---|---|
 | "for every statement a" | a type variable | `∀ (a : Prop)` |
 | "for every number n" | not a type; a `proof` or a `law` states it (see [induction](induction.ipynb), [laws](laws.ipynb)) | `∀ (n : Nat), n + 0 = n`, a type like any other |
@@ -199,7 +199,7 @@ Everything above is **propositional logic**: statements built from *and*, *or*, 
 
 In Lean, then, the proofs of the [induction](induction.ipynb) notebook would be ordinary functions whose types are the equations: `xs ++ [] = xs` is a type, and a proof of it is a recursive function on `xs` that returns evidence of equality. The library Mathlib proves a large part of undergraduate and research mathematics this way.
 
-qurio takes a different trade. It keeps types that are inferred and checked automatically, adds the pieces of dependency that scientific code needs most (sizes and units in types, facts in refinements), and lets a solver prove what it can and check the rest when the code runs. It cannot express most of mathematics as types; it can check everyday numerical code without asking you to write proofs.
+quiri takes a different trade. It keeps types that are inferred and checked automatically, adds the pieces of dependency that scientific code needs most (sizes and units in types, facts in refinements), and lets a solver prove what it can and check the rest when the code runs. It cannot express most of mathematics as types; it can check everyday numerical code without asking you to write proofs.
 
 ## The dictionary
 

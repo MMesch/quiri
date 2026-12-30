@@ -2,7 +2,7 @@
 # Write every notebook in notebooks/content from its generator (make-*.py), then refresh the
 # import cells, the tags of cells that fail on purpose, and the cells that show types.
 # The generators are the source: never edit a notebook in content/ by hand.
-# Needs the compiler built first (cd packages/qurio && npx tsc), since add-imports reads its lib/.
+# Needs the compiler built first (cd packages/quiri && npx tsc), since add-imports reads its lib/.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; c="$here/content"
 for g in "$here"/make-*.py; do

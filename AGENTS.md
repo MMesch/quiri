@@ -1,9 +1,9 @@
-# Working on qurio
+# Working on quiri
 
 Notes for anyone changing the code, people and coding assistants alike: commands, architecture,
 conventions and pitfalls.
 
-qurio is a typed functional language for notebooks and the browser. It compiles to JavaScript in the
+quiri is a typed functional language for notebooks and the browser. It compiles to JavaScript in the
 page. The name is always written in lowercase, also at the start of a sentence and in titles.
 
 ## Commands
@@ -12,18 +12,18 @@ All from the repository root unless noted.
 
 | What | Command |
 |---|---|
-| Install | `npm install` (workspaces: `packages/qurio`, `packages/jupyter`, `packages/jupyterlite`) |
+| Install | `npm install` (workspaces: `packages/quiri`, `packages/jupyter`, `packages/jupyterlite`) |
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
-| TypeScript only (enough for tests and notebooks) | `npm run tsc -w qurio` (embeds the runtime files, then tsc) |
+| TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
 | Unit tests (96, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
-| Print every cell's output of one notebook | `node packages/qurio/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
+| Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
 | Regenerate all notebooks from their generators | `bash notebooks/regenerate.sh` (needs tsc first) |
-| Type-check an example | `node packages/qurio/bin/qurio.mjs check examples/X/main.qr` |
-| Build an app | `node packages/qurio/bin/qurio.mjs build examples/X/main.qr -o out/X` |
-| Regenerate the apartment app | `python3 examples/apartment/generate.py examples/apartment/main.qr` |
+| Type-check an example | `node packages/quiri/bin/quiri.mjs check examples/X/main.qi` |
+| Build an app | `node packages/quiri/bin/quiri.mjs build examples/X/main.qi -o out/X` |
+| Regenerate the apartment app | `python3 examples/apartment/generate.py examples/apartment/main.qi` |
 | Build the site | `npm run site` → `site/_build/app` |
 | Serve it like the artifact host | `python3 site/test/serve.py 8771 eval sameorigin` (the kernel needs eval) |
 | Smoke-test a notebook in headless Chrome | `node site/test/smoke.mjs 8771 units.ipynb` |
@@ -33,7 +33,7 @@ While working, run only what the change touches (seconds, not minutes):
 
 | Changed | Quick check |
 |---|---|
-| compiler or runtime (`packages/qurio/src`) | `npm run tsc -w qurio`, then `node --test --test-name-pattern 'tail loop' packages/qurio/test/*.test.mjs` |
+| compiler or runtime (`packages/quiri/src`) | `npm run tsc -w quiri`, then `node --test --test-name-pattern 'tail loop' packages/quiri/test/*.test.mjs` |
 | generated code speed | `npm run bench -- --only speed --case 'tail' --quick` |
 | sizes | `npm run bench -- --only size` (sizes of the browser kernel need `npm run build`) |
 | one notebook | `node notebooks/check.mjs notebooks/content/units.ipynb` |
@@ -65,14 +65,14 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 
 ## Packages
 
-- `packages/qurio` (npm `qurio`): everything about the language. **No Jupyter imports here**, ever;
+- `packages/quiri` (npm `quiri`): everything about the language. **No Jupyter imports here**, ever;
   CodeMirror (editor.ts) and React/three (renderers) are fine.
-- `packages/jupyter` (npm `qurio-jupyter`, PyPI `qurio-kernel`, module `qurio_kernel`): the JupyterLab
+- `packages/jupyter` (npm `quiri-jupyter`, PyPI `quiri-kernel`, module `quiri_kernel`): the JupyterLab
   extension (language, diagnostics, stepper, literate markdown, app and scene renderers) and the kernel
-  for Jupyter servers: `qurio_kernel/kernel.py` (ipykernel) starts `server/server.mjs` (src/server.ts,
+  for Jupyter servers: `quiri_kernel/kernel.py` (ipykernel) starts `server/server.mjs` (src/server.ts,
   bundled by build-server.mjs) and talks JSON lines with it. `src/replies.ts` holds the reply logic
   both kernels share.
-- `packages/jupyterlite` (npm and PyPI `jupyterlite-qurio-kernel`): the in-browser kernel (kernel.ts,
+- `packages/jupyterlite` (npm and PyPI `jupyterlite-quiri-kernel`): the in-browser kernel (kernel.ts,
   realm.ts). Separate because `@jupyterlite/services` does not exist in a regular JupyterLab.
 - Both kernels speak jupyterlab-reactive's cell graph protocol (comm `jupyterlab_reactive`; `Reactive` in
   `src/replies.ts`): facts per cell from `cellFacts` (names.ts: defines, free names used, effectful when it
@@ -93,23 +93,23 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   bool, and other types are left out. JupyterLite ships that debugger from 0.10. Tests:
   `site/test/debug-lite.mjs` (the protocol in JupyterLite), `site/test/jupyterlab-debugger.mjs` (JupyterLab's
   debugger UI on a 0.10 site; headless Chrome needs focus emulation, or JupyterLab never has a current
-  notebook), `site/test/mobile-debugger.mjs PORT [qurio|xpython]` (jupyterlab-mobile's debugger in a phone
+  notebook), `site/test/mobile-debugger.mjs PORT [quiri|xpython]` (jupyterlab-mobile's debugger in a phone
   viewport with touch events, and its values beside lines at desktop size) and `test_debugger` (server).
   `inlineValues` text is `name = value` (fullText the value alone), as jupyterlab-mobile's spec has it.
-  Where jupyterlab-mobile shows values in a cell (`.jpm-dbg-value`), qurio's own hints hide (CSS `:has`).
+  Where jupyterlab-mobile shows values in a cell (`.jpm-dbg-value`), quiri's own hints hide (CSS `:has`).
 - Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
   renderer come from different bundles. The server kernel cannot share them: it shows a note instead.
 - In a regular JupyterLab a chart that fills its container makes the output grow without end, so the
-  server kernel sets `chartFill: false` (fixed width, `QURIO_CHART_WIDTH`, default 640).
+  server kernel sets `chartFill: false` (fixed width, `QUIRI_CHART_WIDTH`, default 640).
 
-## Architecture (packages/qurio/src)
+## Architecture (packages/quiri/src)
 
 - `syntax.ts` lexer and parser → AST; `types.ts` types, unification helpers.
 - `check.ts` type checker: HM inference, row records, effects, index types (units and sizes),
   refinements via `solver.ts`/`verify.ts`, type classes, exhaustiveness.
 - `codegen.ts` JS code generation, including the GPU planner (`gpuCall`/`gpuPlan`/`gpuPlanOf`).
 - `inline.ts` whole-program specialisation for built apps (`spec`).
-- `prelude.ts` BUILTINS (types of built-ins) and the qurio-source prelude; imports `UI_BUILTINS`
+- `prelude.ts` BUILTINS (types of built-ins) and the quiri-source prelude; imports `UI_BUILTINS`
   (ui.ts) and `GPU_BUILTINS` (gpu.ts).
 - `runtime/*.js` the runtimes (core `rt`, ad, gpu, ui, space, bayes, lazy, tables, grids): plain
   JavaScript, one expression per file, evaluated in the session's realm. `embed-runtime.mjs` turns
@@ -120,7 +120,7 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   build each is its own file. Built-in JavaScript may use these runtimes inside function bodies; one that
   reads one as it is defined (`$rt.ui.none`) is defined on import (`READS_LATER_RUNTIME`). A module's names
   are usable only after `import`, so nothing reaches a runtime before it is loaded.
-- `libs/<name>/` the libraries written in qurio: `*.qr` source and `lib.json` (`module`, `about`,
+- `libs/<name>/` the libraries written in quiri: `*.qi` source and `lib.json` (`module`, `about`,
   optional `after: [...]`). `compile-libs.mjs` (part of `npm run tsc`) compiles them after tsc into
   generated files (`src/libs/*.ts` and `lib/libs/*.js`, not committed): `index` (module, about, exported
   names, their help: what a session knows before an import), `files` (module -> dynamic import) and
@@ -151,16 +151,16 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   `model-render.ts` (`ui.model`), space (3D views, three.js).
 - `gpu.ts` the GPU built-ins; its runtime (`rt.gpu`: device, buffer pool, resident results, error
   scope) is `runtime/gpu.js`.
-- `bin/qurio.mjs` the command line: run, check, build (`--sourcemap`, `--general` reach the page as
-  `window.QURIO`).
-- Source maps (opt-in: `%sourcemaps on` in a notebook, `qurio build --sourcemap`): codegen writes a comment
+- `bin/quiri.mjs` the command line: run, check, build (`--sourcemap`, `--general` reach the page as
+  `window.QUIRI`).
+- Source maps (opt-in: `%sourcemaps on` in a notebook, `quiri build --sourcemap`): codegen writes a comment
   `/*@line:col*/` before each call, name and operator (GenEnv `marks`; never before code that starts with `{`),
   and `sourcemap.ts` (a dynamic import, loaded only then) replaces them with an inline version 3 map and a
-  `sourceURL` (`qurio/cell-<id>.qr`, a module file by its name, a built app's `main.qr`). The engine puts two
+  `sourceURL` (`quiri/cell-<id>.qi`, a module file by its name, a built app's `main.qi`). The engine puts two
   lines before a `new Function` body; the map skips them. Off, nothing of this is in the generated code.
 
 A possible further split
-of `packages/qurio`: compiler (syntax…inline, no DOM), runtime, ui (ui, gpu,
+of `packages/quiri`: compiler (syntax…inline, no DOM), runtime, ui (ui, gpu,
 volume, model, space renderers), `libs/*`. The seams are the imports named above: the prelude's
 UI_BUILTINS/GPU_BUILTINS and the session's module runtimes (RUNTIME_FILES).
 
@@ -191,10 +191,10 @@ UI_BUILTINS/GPU_BUILTINS and the session's module runtimes (RUNTIME_FILES).
   captured on substitution: rename.
 - Test WebGPU headless: Chrome with `--enable-unsafe-webgpu --enable-features=Vulkan
   --use-angle=swiftshader --use-webgpu-adapter=swiftshader` on an http://127.0.0.1 page.
-  `globalThis.$quriogpu` exposes `check(k)` and `stats`. See `examples/test/probe-gpu.mjs`.
+  `globalThis.$quirigpu` exposes `check(k)` and `stats`. See `examples/test/probe-gpu.mjs`.
   Known agreement GPU vs CPU: double slit ~1e-8, wind tunnel 7e-7, apartment 2.8e-7.
 
-## Moving a library from JavaScript to qurio
+## Moving a library from JavaScript to quiri
 
 Write it in `src/libs/<name>/`, remove its BUILTINS entries, runtime code and DOCS lines, check that
 `npm test` and the notebooks pass, and compare speed with the old version (a session timing each
@@ -230,7 +230,7 @@ call them. lazy (libs/lazy) is written this way on three primitives (delaySeq, u
 JavaScript (best of 15 runs): mapSeq 1.7x faster, takeWhile, firstWhere and settle equal, prefix,
 filterSeq and scanSeq 1.1-1.25x slower.
 
-What made compiled qurio fast (all outside built apps too):
+What made compiled quiri fast (all outside built apps too):
 - constructor values keep their fields in the object, `{ $: "Some", _0: x }` (one allocation, not an
   object plus an array); a full constructor application is built in place, without a call (the
   session passes `ctorArity`, since effect operations are capitalised too)

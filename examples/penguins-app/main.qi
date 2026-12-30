@@ -1,0 +1,99 @@
+-- Palmer penguins explorer: an app in quiri (init, update, view).
+import ui
+import chart
+import measures
+import frames (readCsv)
+import stats (mean)
+import units (second)
+
+all <- readCsv "penguins.csv"
+penguins := all |> filter (not (isNaN .bill_length_mm || isNaN .body_mass_g))
+
+-- row: the type of a penguin, worked out from the file
+type Msg row = Island Str | Species Str | MinMass Num | X Str | Y Str | Rows Bool
+             | Reload | Loaded (List row) | Failed Str | Lucky | Drew Num | Play Bool | Tick
+
+start := { island = "All", species = "All", minMass = 2.5, x = "Bill length", y = "Flipper length", rows = false,
+           data = penguins, status = "", lucky = 1000000, playing = false }
+
+speciesNames := ["All", "Adelie", "Chinstrap", "Gentoo"]
+
+-- the species after this one, round and round (for Play)
+following v := match v with
+  | "All"       -> "Adelie"
+  | "Adelie"    -> "Chinstrap"
+  | "Chinstrap" -> "Gentoo"
+  | _           -> "All"
+
+matches choice v := choice == "All" || choice == v
+
+chosen s := s.data |> filter (matches s.island .island && matches s.species .species && .body_mass_g / 1000 >= s.minMass)
+
+update msg s := match msg with
+  | Island v  -> ui.only { s with island = v }
+  | Species v -> ui.only { s with species = v }
+  | MinMass v -> ui.only { s with minMass = v }
+  | X v       -> ui.only { s with x = v }
+  | Y v       -> ui.only { s with y = v }
+  | Rows v    -> ui.only { s with rows = v }
+  | Reload    -> { state = { s with status = "Loading…" }, cmd = ui.fetchCsv "penguins.csv" penguins Loaded Failed }
+  | Loaded rs -> ui.only { s with data = rs |> filter (not (isNaN .bill_length_mm || isNaN .body_mass_g)), status = "Loaded " ++ show (length rs) ++ " rows." }
+  | Failed e  -> ui.only { s with status = "Could not load: " ++ e }
+  | Lucky     -> { state = s, cmd = ui.random Drew }
+  | Drew r    -> ui.only { s with lucky = floor (r * length (chosen s)) }
+  | Play on   -> { state = { s with playing = on }, cmd = if on then ui.after (2 * second) Tick else ui.none }
+  | Tick      -> if s.playing then { state = { s with species = following s.species }, cmd = ui.after (2 * second) Tick } else ui.only s
+
+-- the penguin the dice picked, if it is still among the chosen
+luckyCard s ps := match head (drop s.lucky ps) with
+  | Some p -> [ ui.card "A penguin at random"
+                [ ui.heading (p.species ++ " from " ++ p.island),
+                  ui.row [ ui.stat "Body mass (kg)" (p.body_mass_g / 1000), ui.stat "Flipper (mm)" p.flipper_length_mm, ui.stat "Bill (mm)" p.bill_length_mm ] ] ]
+  | None   -> []
+
+axis name := name ++ " (" ++ measures.unit name ++ ")"
+
+stats s ps :=
+  let xs = map (measures.pick s.x) ps in
+  let ys = map (measures.pick s.y) ps in
+  match measures.fit xs ys with
+  | Some f -> [ ui.stat "Penguins" (length ps),
+                ui.stat "Mean body mass (kg)" (mean (map (.body_mass_g / 1000) ps)),
+                ui.stat "Correlation" (fmt 2 f.r),
+                ui.stat ("Slope (" ++ measures.unit s.y ++ " per " ++ measures.unit s.x ++ ")") (fmt 2 f.b) ]
+  | None   -> [ ui.stat "Penguins" (length ps), ui.note "Too few penguins to fit a line: widen the filters." ]
+
+scatter s ps :=
+  let xs = map (measures.pick s.x) ps in
+  let ys = map (measures.pick s.y) ps in
+  let dots = chart.pointsBy (measures.pick s.x) (measures.pick s.y) (.species) ps in
+  match measures.fit xs ys with
+  | Some f -> chart.plot [dots, chart.curve (f.a + f.b * it) (minimum xs) (maximum xs)]
+  | None   -> chart.plot [dots]
+
+view s :=
+  let ps = chosen s in
+  ui.page "Palmer penguins"
+    [ ui.choose "Island" ["All", "Biscoe", "Dream", "Torgersen"] s.island Island,
+      ui.choose "Species" speciesNames s.species Species,
+      ui.toggle "Play through the species" s.playing Play,
+      ui.slider "Body mass at least (kg)" 2.5 6.5 s.minMass MinMass,
+      ui.choose "Across" measures.names s.x X,
+      ui.choose "Up" measures.names s.y Y,
+      ui.toggle "Show the penguins" s.rows Rows,
+      ui.row [ui.button "A penguin at random" Lucky, ui.button "Reload the data" Reload],
+      ui.note s.status,
+      ui.note "Data: Gorman, Williams and Fraser (2014), Palmer Station LTER." ]
+    (concat [
+     [ ui.grid (stats s ps) ],
+     luckyCard s ps,
+     [
+       ui.card (s.y ++ " against " ++ s.x)
+         [ ui.view (scatter s ps |> chart.xLabel (axis s.x) |> chart.yLabel (axis s.y)) ],
+       ui.card "Body mass by species"
+         [ ui.view (chart.plot [chart.histogramBy (.body_mass_g / 1000) (.species) ps] |> chart.xLabel "Body mass (kg)") ] ],
+     if s.rows then [ui.table ps] else [] ])
+
+-- a program: update gives a command with each state; the filters are kept between visits
+-- (start: a first Tick, so that Play goes on after a visit that left it on)
+main := ui.kept "penguins-explorer" (ui.program { init = start, start = ui.after (2 * second) Tick, update = update, view = view })

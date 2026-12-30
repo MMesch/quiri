@@ -1,13 +1,13 @@
 node_modules/
 package-lock.json
 packages/*/lib/
-packages/qurio/dist/
-packages/qurio/assets/
-packages/qurio/vendor/
-packages/qurio/src/runtime/text*.ts
-packages/jupyter/qurio_kernel/labextension/
-packages/jupyter/qurio_kernel/server/
-packages/jupyterlite/jupyterlite_qurio_kernel/labextension/
+packages/quiri/dist/
+packages/quiri/assets/
+packages/quiri/vendor/
+packages/quiri/src/runtime/text*.ts
+packages/jupyter/quiri_kernel/labextension/
+packages/jupyter/quiri_kernel/server/
+packages/jupyterlite/jupyterlite_quiri_kernel/labextension/
 site/_build/
 site/index.html
 site/boot.js
@@ -17,6 +17,6 @@ notebooks/content/
 *.md
 *.py
 examples/**/*.csv
-packages/qurio/src/libs/*.ts
+packages/quiri/src/libs/*.ts
 # written by npm run bench -- --update
 bench/baseline.json

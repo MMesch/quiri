@@ -1,19 +1,19 @@
-// The parts of a qurio kernel's replies that do not depend on where it runs: shared by the JupyterLite
+// The parts of a quiri kernel's replies that do not depend on where it runs: shared by the JupyterLite
 // kernel (kernel.ts, in the browser) and the kernel for Jupyter servers (server.ts, in Node).
-import { LanguageService, offsetAt, positionAt, wordAt, type JsonRpc } from 'qurio/lib/lsp.js';
-import type { ExecuteResult, Session } from 'qurio/lib/session.js';
-import { cellFacts } from 'qurio/lib/names.js';
-import { messageOf } from 'qurio/lib/errors.js';
+import { LanguageService, offsetAt, positionAt, wordAt, type JsonRpc } from 'quiri/lib/lsp.js';
+import type { ExecuteResult, Session } from 'quiri/lib/session.js';
+import { cellFacts } from 'quiri/lib/names.js';
+import { messageOf } from 'quiri/lib/errors.js';
 
 export const VERSION = '0.1.0';
 
 export const KERNEL_INFO = {
   language_info: {
-    name: 'qurio',
+    name: 'quiri',
     version: VERSION,
-    mimetype: 'text/x-qurio',
-    file_extension: '.qurio',
-    codemirror_mode: 'qurio'
+    mimetype: 'text/x-quiri',
+    file_extension: '.quiri',
+    codemirror_mode: 'quiri'
   },
   protocol_version: '5.3',
   // the Jupyter Debug Protocol (debug.ts): both the old flag and JEP 92's list; values beside lines also
@@ -21,7 +21,7 @@ export const KERNEL_INFO = {
   debugger: true,
   supported_features: ['debugger'],
   inline_values: true,
-  banner: `qurio ${VERSION}: a typed functional language with row-typed records and effects, compiled to JavaScript. %help for help.`,
+  banner: `quiri ${VERSION}: a typed functional language with row-typed records and effects, compiled to JavaScript. %help for help.`,
   help_links: [] as { text: string; url: string }[]
 };
 
@@ -52,7 +52,7 @@ export class Reactive {
     const hello = {
       type: 'hello',
       version: REACTIVE_VERSION,
-      language: 'qurio',
+      language: 'quiri',
       supplies: 'facts',
       names: 'page',
       analyses: 'source',
@@ -141,7 +141,7 @@ export async function inspectReply(lsp: LanguageService, code: string, cursor: n
     } catch (e) {
       reply = { jsonrpc: '2.0', id: msg.id ?? null, error: { code: -32603, message: messageOf(e) } };
     }
-    return { status: 'ok', found: true, data: { 'application/vnd.qurio.lsp+json': reply }, metadata: {} };
+    return { status: 'ok', found: true, data: { 'application/vnd.quiri.lsp+json': reply }, metadata: {} };
   }
   const pos = positionAt(code, cursor);
   const hover = lsp.hover(code, pos);
@@ -154,7 +154,7 @@ export async function inspectReply(lsp: LanguageService, code: string, cursor: n
     data: {
       'text/plain': hover.contents.value,
       ...(def
-        ? { 'application/vnd.qurio.definition+json': { cellId: def.uri.slice(5), name, line: def.range.start.line } }
+        ? { 'application/vnd.quiri.definition+json': { cellId: def.uri.slice(5), name, line: def.range.start.line } }
         : {})
     },
     metadata: {}

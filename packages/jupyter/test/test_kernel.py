@@ -1,4 +1,4 @@
-"""The qurio kernel for Jupyter servers, driven through jupyter_client like any front end would."""
+"""The quiri kernel for Jupyter servers, driven through jupyter_client like any front end would."""
 import json
 import os
 import sys
@@ -15,16 +15,16 @@ PKG = HERE.parent
 def kernel(tmp_path_factory):
     # a kernel spec that runs this source checkout's kernel with this Python
     base = tmp_path_factory.mktemp("jupyter")
-    (base / "kernels" / "qurio").mkdir(parents=True)
-    (base / "kernels" / "qurio" / "kernel.json").write_text(json.dumps({
-        "argv": [sys.executable, "-m", "qurio_kernel", "-f", "{connection_file}"],
-        "display_name": "qurio", "language": "qurio",
+    (base / "kernels" / "quiri").mkdir(parents=True)
+    (base / "kernels" / "quiri" / "kernel.json").write_text(json.dumps({
+        "argv": [sys.executable, "-m", "quiri_kernel", "-f", "{connection_file}"],
+        "display_name": "quiri", "language": "quiri",
         "env": {"PYTHONPATH": str(PKG)},
     }))
     work = tmp_path_factory.mktemp("work")
     (work / "data.csv").write_text("x,y\n1,2\n3,4\n")
     os.environ["JUPYTER_PATH"] = str(base)
-    km, kc = start_new_kernel(kernel_name="qurio", cwd=str(work), startup_timeout=60)
+    km, kc = start_new_kernel(kernel_name="quiri", cwd=str(work), startup_timeout=60)
     yield kc
     kc.stop_channels()
     km.shutdown_kernel(now=True)
@@ -63,8 +63,8 @@ def texts(outputs):
 def test_kernel_info(kernel):
     kernel.kernel_info()
     info = kernel.get_shell_msg(timeout=30)["content"]
-    assert info["language_info"]["name"] == "qurio"
-    assert info["implementation"] == "qurio-kernel"
+    assert info["language_info"]["name"] == "quiri"
+    assert info["implementation"] == "quiri-kernel"
 
 
 def test_values_and_types(kernel):
@@ -112,15 +112,15 @@ def test_language_service_channel(kernel):
            "params": {"textDocument": {"uri": "cell:a"}, "position": {"line": 0, "character": 1}}}
     kernel.inspect(json.dumps(msg), -1)
     i = kernel.get_shell_msg(timeout=30)["content"]
-    assert i["found"] and "application/vnd.qurio.lsp+json" in i["data"]
+    assert i["found"] and "application/vnd.quiri.lsp+json" in i["data"]
 
 
 def test_apps_show_a_note(kernel):
     reply, out = run(kernel, 'import ui\nui.text "an app"')
     assert reply["status"] == "ok", texts(out)
     shown = [m["content"]["data"] for m in out if m["msg_type"] == "display_data"]
-    assert shown and all("application/vnd.qurio.app+json" not in d for d in shown)
-    assert any("interactive qurio app" in d.get("text/html", "").lower() for d in shown)
+    assert shown and all("application/vnd.quiri.app+json" not in d for d in shown)
+    assert any("interactive quiri app" in d.get("text/html", "").lower() for d in shown)
 
 
 def comm_messages(kc, timeout=10):
@@ -187,12 +187,12 @@ def test_debugger(kernel):
         reply = kernel.get_shell_msg(timeout=30)
     assert "debugger" in reply["content"]["supported_features"]
 
-    caps = dap("initialize", clientID="test", adapterID="qurio", linesStartAt1=True)
+    caps = dap("initialize", clientID="test", adapterID="quiri", linesStartAt1=True)
     assert caps["success"] and caps["body"]["supportsInlineValues"]
     assert dap("attach")["success"]
     code = "da := 2\ndb := da * 10\ndc := db + 1"
     path = dap("dumpCell", code=code)["body"]["sourcePath"]
-    assert path.startswith("/qurio/cells/") and path.endswith(".qr")
+    assert path.startswith("/quiri/cells/") and path.endswith(".qi")
     bp = dap("setBreakpoints", source={"path": path}, breakpoints=[{"line": 2}])
     assert bp["body"]["breakpoints"][0]["verified"]
     dap("configurationDone")

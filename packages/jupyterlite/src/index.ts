@@ -1,11 +1,11 @@
-// The qurio kernel for JupyterLite: it runs in the browser, beside JupyterLab. The renderers and editor
-// features come from qurio-jupyter, which works with this kernel and with the one for Jupyter servers.
+// The quiri kernel for JupyterLite: it runs in the browser, beside JupyterLab. The renderers and editor
+// features come from quiri-jupyter, which works with this kernel and with the one for Jupyter servers.
 import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { PageConfig, URLExt } from '@jupyterlab/coreutils';
 import { IKernelSpecs } from '@jupyterlite/services';
-import { QurioKernel } from './kernel.js';
+import { QuiriKernel } from './kernel.js';
 
-const PACKAGE = 'jupyterlite-qurio-kernel';
+const PACKAGE = 'jupyterlite-quiri-kernel';
 const LOGO =
   'data:image/svg+xml,' +
   encodeURIComponent(
@@ -56,20 +56,20 @@ const plugin: JupyterFrontEndPlugin<void> = {
       }
     };
     const assetsUrl = new URL(
-      URLExt.join(PageConfig.getOption('fullLabextensionsUrl'), PACKAGE, 'static', 'qurio') + '/',
+      URLExt.join(PageConfig.getOption('fullLabextensionsUrl'), PACKAGE, 'static', 'quiri') + '/',
       location.href
     ).href;
     kernelspecs.register({
       spec: {
-        name: 'qurio',
-        display_name: 'qurio',
-        language: 'qurio',
+        name: 'quiri',
+        display_name: 'quiri',
+        language: 'quiri',
         argv: [],
         // JupyterLab's debugger looks here, not at kernel_info
         metadata: { debugger: true },
         resources: { 'logo-32x32': LOGO, 'logo-64x64': LOGO }
       },
-      create: async options => new QurioKernel({ ...options, assetsUrl, files })
+      create: async options => new QuiriKernel({ ...options, assetsUrl, files })
     });
   }
 };

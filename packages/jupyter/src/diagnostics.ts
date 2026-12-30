@@ -22,7 +22,7 @@ const field = StateField.define<DecorationSet>({
             .filter(d => d.to > d.from)
             .map(d =>
               Decoration.mark({
-                class: d.severity === 'error' ? 'qurio-error' : 'qurio-warning',
+                class: d.severity === 'error' ? 'quiri-error' : 'quiri-warning',
                 attributes: { title: d.message }
               }).range(d.from, d.to)
             ),
@@ -33,16 +33,16 @@ const field = StateField.define<DecorationSet>({
   provide: f => EditorView.decorations.from(f)
 });
 
-const CSS = `.qurio-error{text-decoration:underline wavy #ec4647;text-decoration-skip-ink:none;text-underline-offset:3px}
-.qurio-warning{text-decoration:underline wavy #d99a00;text-decoration-skip-ink:none;text-underline-offset:3px}`;
+const CSS = `.quiri-error{text-decoration:underline wavy #ec4647;text-decoration-skip-ink:none;text-underline-offset:3px}
+.quiri-warning{text-decoration:underline wavy #d99a00;text-decoration-skip-ink:none;text-underline-offset:3px}`;
 
 export const diagnosticsPlugin: JupyterFrontEndPlugin<void> = {
-  id: 'qurio-jupyter:diagnostics',
+  id: 'quiri-jupyter:diagnostics',
   autoStart: true,
   requires: [IEditorExtensionRegistry, INotebookTracker],
   activate: (_app: JupyterFrontEnd, registry: IEditorExtensionRegistry, tracker: INotebookTracker) => {
     registry.addExtension({
-      name: 'qurio:diagnostics',
+      name: 'quiri:diagnostics',
       factory: () => EditorExtensionRegistry.createImmutableExtension(field)
     });
     const style = document.createElement('style');
@@ -54,7 +54,7 @@ export const diagnosticsPlugin: JupyterFrontEndPlugin<void> = {
       const kernel = panel.sessionContext.session?.kernel;
       if (!kernel || cell.model.type !== 'code') return;
       const info = await kernel.info.catch(() => undefined);
-      if (info?.language_info?.name !== 'qurio') return;
+      if (info?.language_info?.name !== 'quiri') return;
       const code: string = cell.model.sharedModel.getSource();
       let client = clients.get(kernel);
       if (!client) clients.set(kernel, (client = new LspClient(new KernelTransport(kernel))));
@@ -78,8 +78,8 @@ export const diagnosticsPlugin: JupyterFrontEndPlugin<void> = {
     };
     const watch = (panel: NotebookPanel) => {
       const hook = (cell: any) => {
-        if (!cell || (cell as any).__qurioDiag) return;
-        (cell as any).__qurioDiag = true;
+        if (!cell || (cell as any).__quiriDiag) return;
+        (cell as any).__quiriDiag = true;
         cell.model.contentChanged.connect(() => {
           clearTimeout(timers.get(cell));
           timers.set(

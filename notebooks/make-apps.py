@@ -1,4 +1,4 @@
-"""Write site/content/apps.ipynb: apps in qurio (the ui module), in a notebook and outside it."""
+"""Write site/content/apps.ipynb: apps in quiri (the ui module), in a notebook and outside it."""
 import sys
 from nbtools import NB
 
@@ -6,13 +6,13 @@ n = NB()
 n.md("""
 # Apps: init, update, view
 
-A notebook is good for working something out. To let someone else explore the result, with buttons and sliders instead of code, you want an app. In qurio an app is three ordinary functions, in the style of the language Elm:
+A notebook is good for working something out. To let someone else explore the result, with buttons and sliders instead of code, you want an app. In quiri an app is three ordinary functions, in the style of the language Elm:
 
 * **init**: the state when the app starts, a value like any other;
 * **update**: given a message (what the person did) and the state, the next state;
 * **view**: given the state, what to show, including controls that send messages.
 
-Everything about the state is typed and pure, so update can be tested, given laws and explained like any function. Only the drawing is not qurio's: React draws the view. An app shows here in the notebook, and `qurio build` turns the same code into a web page of its own (the end of this notebook).
+Everything about the state is typed and pure, so update can be tested, given laws and explained like any function. Only the drawing is not quiri's: React draws the view. An app shows here in the notebook, and `quiri build` turns the same code into a web page of its own (the end of this notebook).
 """)
 n.code("""
 import ui
@@ -132,7 +132,7 @@ explorer
 n.md("""
 ## Step 3: talking to the world
 
-So far update only computed the next state. An app also needs things that are not pure computation: a random number, a timer, a file fetched from the web. In qurio such a thing is a **command**: a value that says what to do. With `ui.program`, update returns the next state *and* a command; the app carries the command out and sends what came of it back, as a message.
+So far update only computed the next state. An app also needs things that are not pure computation: a random number, a timer, a file fetched from the web. In quiri such a thing is a **command**: a value that says what to do. With `ui.program`, update returns the next state *and* a command; the app carries the command out and sends what came of it back, as a message.
 
 * `ui.random Rolled`: draw a number between 0 and 1, then send `Rolled` with it;
 * `ui.after (1 * second) Tick`: wait, then send `Tick`;
@@ -189,14 +189,14 @@ Everything a control sends is a message of the app's type, checked when the code
 
 ## Outside the notebook
 
-The same code runs from a terminal with the `qurio` command (in the kernel package):
+The same code runs from a terminal with the `quiri` command (in the kernel package):
 
 ```
-qurio run   analysis.qr          run a program and print what it shows
-qurio check analysis.qr          check types, units, proofs and laws; print only problems
-qurio build penguins.qr          make a web page of the program's app
+quiri run   analysis.qi          run a program and print what it shows
+quiri check analysis.qi          check types, units, proofs and laws; print only problems
+quiri build penguins.qi          make a web page of the program's app
 ```
 
-`qurio build` shows the program's `main`, so a program for it ends with `main := ui.app { … }`. The page compiles the program in the browser, reads its data files from the same folder, and needs no server of its own. A program can be split into files: `import measures` reads `measures.qr` next to it, and its names are then `measures.pick` and so on, like a library module's.
+`quiri build` shows the program's `main`, so a program for it ends with `main := ui.app { … }`. The page compiles the program in the browser, reads its data files from the same folder, and needs no server of its own. A program can be split into files: `import measures` reads `measures.qi` next to it, and its names are then `measures.pick` and so on, like a library module's.
 """)
 print(n.write(sys.argv[1]), 'cells')

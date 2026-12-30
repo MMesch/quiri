@@ -1,4 +1,4 @@
-// Open a notebook in a running JupyterLab server (with the qurio kernel and extension installed) in
+// Open a notebook in a running JupyterLab server (with the quiri kernel and extension installed) in
 // headless Chrome, run all cells, and print each cell's outputs and any extension errors.
 //   node test/lab-smoke.mjs http://127.0.0.1:8890 test.ipynb
 import { spawn } from 'node:child_process';
@@ -78,8 +78,8 @@ if (!ok) {
   chrome.kill();
   process.exit(1);
 }
-const plugins = await ev(`[...window.jupyterapp.listPlugins()].filter(p=>p.startsWith('qurio-jupyter')).join(', ')`);
-console.log('qurio plugins:', plugins);
+const plugins = await ev(`[...window.jupyterapp.listPlugins()].filter(p=>p.startsWith('quiri-jupyter')).join(', ')`);
+console.log('quiri plugins:', plugins);
 await ev(
   `(()=>{const w=${W};window.jupyterapp.shell.activateById(w.id);return window.jupyterapp.commands.execute('notebook:run-all-cells')})()`
 );
@@ -91,10 +91,10 @@ for (let i = 0; i < 60; i++) {
   if (!busy && i > 2) break;
 }
 const cells = await ev(
-  `(()=>{const w=${W};return w.content.widgets.map(c=>({prompt:c.node.querySelector('.jp-InputPrompt')?.textContent.trim(), out:[...c.node.querySelectorAll('.jp-OutputArea-output')].map(o=>(o.querySelector('.qurio-app-output')?'[app widget] ':'')+(o.querySelector('canvas,svg')?'[chart] ':'')+o.textContent.trim().slice(0,160))}))})()`
+  `(()=>{const w=${W};return w.content.widgets.map(c=>({prompt:c.node.querySelector('.jp-InputPrompt')?.textContent.trim(), out:[...c.node.querySelectorAll('.jp-OutputArea-output')].map(o=>(o.querySelector('.quiri-app-output')?'[app widget] ':'')+(o.querySelector('canvas,svg')?'[chart] ':'')+o.textContent.trim().slice(0,160))}))})()`
 );
 for (const c of cells) console.log(c.prompt, JSON.stringify(c.out));
-const own = errors.filter(e => /qurio/i.test(e));
-console.log(own.length ? 'qurio errors:\n' + own.join('\n') : 'no qurio errors in the console');
+const own = errors.filter(e => /quiri/i.test(e));
+console.log(own.length ? 'quiri errors:\n' + own.join('\n') : 'no quiri errors in the console');
 chrome.kill();
 process.exit(0);

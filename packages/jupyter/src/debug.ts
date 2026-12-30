@@ -1,15 +1,15 @@
-// The Jupyter Debug Protocol for qurio (the Debug Adapter Protocol in debug_request / debug_reply, events in
+// The Jupyter Debug Protocol for quiri (the Debug Adapter Protocol in debug_request / debug_reply, events in
 // debug_event), shared by the JupyterLite kernel and the server kernel. Each kernel passes a request's content
 // to request() and sends back the reply and the events; after each run it calls afterRun().
 //
-// qurio code is pure, so a stop does not need to freeze a running cell: a cell with breakpoints runs to the end
+// quiri code is pure, so a stop does not need to freeze a running cell: a cell with breakpoints runs to the end
 // as always, and then the debugger stops at the first item (a definition or an expression) that holds a
 // breakpoint, as a replay. Stepping goes from item to item; the variables are the names defined so far. The
 // call stack is the cell: stepping into functions is not offered. Values beside lines (`inlineValues`, a
 // custom request; see jupyterlab-mobile's DEBUGGER.md) come from the values the session records on each run.
-import type { Session } from 'qurio/lib/session.js';
-import type { LineValue } from 'qurio/lib/lsp.js';
-import { itemSpans } from 'qurio/lib/assist.js';
+import type { Session } from 'quiri/lib/session.js';
+import type { LineValue } from 'quiri/lib/lsp.js';
+import { itemSpans } from 'quiri/lib/assist.js';
 
 /** A DAP request, as it comes in a debug_request's content. */
 export interface DapRequest {
@@ -22,8 +22,8 @@ type Json = Record<string, unknown>;
 
 /** How cells map to paths: the same scheme as ipykernel (dumpCell gives prefix + murmur2(code, seed) + suffix). */
 const HASH_SEED = 3339675911;
-const PREFIX = '/qurio/cells/';
-const SUFFIX = '.qr';
+const PREFIX = '/quiri/cells/';
+const SUFFIX = '.qi';
 const THREAD = 1;
 const CELL_SCOPE = 1;
 const NOTEBOOK_SCOPE = 2;
@@ -197,7 +197,7 @@ export class Debugger {
           return { reply: ok({ allThreadsContinued: true }), events };
         }
         case 'pause':
-          return { reply: fail('qurio cells run to the end; set a breakpoint to stop in one'), events };
+          return { reply: fail('quiri cells run to the end; set a breakpoint to stop in one'), events };
         case 'inlineValues':
           return { reply: ok(this.inlineValues(a)), events };
         case 'evaluate':

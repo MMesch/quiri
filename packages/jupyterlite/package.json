@@ -1,18 +1,18 @@
 {
-  "name": "jupyterlite-qurio-kernel",
+  "name": "jupyterlite-quiri-kernel",
   "version": "0.1.0",
-  "description": "The qurio kernel for JupyterLite: qurio compiled and run in the browser",
+  "description": "The quiri kernel for JupyterLite: quiri compiled and run in the browser",
   "keywords": [
     "jupyterlab-extension",
     "jupyterlite",
     "kernel",
-    "qurio"
+    "quiri"
   ],
-  "author": "the qurio contributors",
+  "author": "the quiri contributors",
   "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
-    "url": "https://github.com/mmesch/qurio.git",
+    "url": "https://github.com/mmesch/quiri.git",
     "directory": "packages/jupyterlite"
   },
   "private": true,
@@ -27,8 +27,8 @@
     "build:labextension": "node \"$(node -p \"require.resolve('@jupyter/builder/lib/build-labextension.js')\")\" --core-package-file $JUPYTERLAB_CORE_PACKAGE ."
   },
   "dependencies": {
-    "qurio": "0.1.0",
-    "qurio-jupyter": "0.1.0",
+    "quiri": "0.1.0",
+    "quiri-jupyter": "0.1.0",
     "@jupyterlab/application": "~4.6.0",
     "@jupyterlab/coreutils": "~6.6.0",
     "@jupyterlab/services": "~7.6.0",
@@ -40,17 +40,17 @@
   },
   "jupyterlab": {
     "extension": true,
-    "outputDir": "jupyterlite_qurio_kernel/labextension",
+    "outputDir": "jupyterlite_quiri_kernel/labextension",
     "sharedPackages": {
       "@jupyterlite/services": {
         "bundled": false,
         "singleton": true
       },
-      "qurio": {
+      "quiri": {
         "bundled": true,
         "singleton": true
       },
-      "qurio-jupyter": {
+      "quiri-jupyter": {
         "bundled": true,
         "singleton": true
       }

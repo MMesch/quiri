@@ -8,7 +8,7 @@ n.md(r"""
 
 Weather, climate, images and simulations come as arrays with several dimensions: temperature by month, latitude and longitude. Most code identifies those dimensions by **position**: axis 0, axis 1, axis 2. Python's xarray made a simple observation: the data already has labels, so use them. Average "over months", not "over axis 0".
 
-qurio goes one step further and puts the dimension names in the **type**. Averaging over a dimension the data doesn't have, or lining up two arrays along the wrong dimensions, is caught before anything runs. This notebook works through one real dataset, step by step.
+quiri goes one step further and puts the dimension names in the **type**. Averaging over a dimension the data doesn't have, or lining up two arrays along the wrong dimensions, is caught before anything runs. This notebook works through one real dataset, step by step.
 
 **The data.** Air temperature near the ground over North America, from the NCEP/NCAR reanalysis of NOAA's Physical Sciences Laboratory, on a 2.5° grid. The original has four values a day for 2013–2014; this file holds the monthly means for 2014, computed with xarray from the copy in xarray's tutorial datasets. Temperatures are in kelvin. NCEP Reanalysis data provided by the NOAA PSL, Boulder, Colorado, USA, from [psl.noaa.gov](https://psl.noaa.gov).
 """)

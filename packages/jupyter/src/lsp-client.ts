@@ -10,7 +10,7 @@ export interface Transport {
   notify(method: string, params: unknown): Promise<void>;
 }
 
-const MIME = 'application/vnd.qurio.lsp+json';
+const MIME = 'application/vnd.quiri.lsp+json';
 
 /** JSON-RPC inside kernel inspect requests: cursor position -1, the message as the code. */
 export class KernelTransport implements Transport {
@@ -39,7 +39,7 @@ export class LspClient {
     const v = this.versions.get(uri);
     if (v === undefined)
       await this.transport.notify('textDocument/didOpen', {
-        textDocument: { uri, languageId: 'qurio', version: 1, text }
+        textDocument: { uri, languageId: 'quiri', version: 1, text }
       });
     else
       await this.transport.notify('textDocument/didChange', {

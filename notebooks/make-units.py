@@ -11,7 +11,7 @@ Two mistakes are common in scientific code, and neither announces itself.
 * **Mixing units.** Kilometres added to miles, an energy in joules passed where electronvolts were meant. The program runs and prints a number; the number is wrong. In 1999 NASA lost the Mars Climate Orbiter because one program reported impulse in pound-force seconds and the next read it as newton seconds.
 * **Mixing shapes.** Two lists of measurements that should match but do not, a matrix multiplied the wrong way round. At best the program stops deep inside a calculation; at worst it quietly uses the wrong rows.
 
-qurio puts both into types, so the compiler checks them before anything runs. As with the rest of its types, you rarely have to write them: the compiler works them out. This notebook goes slowly, one idea per step. It assumes you have seen the [tour](intro.ipynb), and nothing about units in types.
+quiri puts both into types, so the compiler checks them before anything runs. As with the rest of its types, you rarely have to write them: the compiler works them out. This notebook goes slowly, one idea per step. It assumes you have seen the [tour](intro.ipynb), and nothing about units in types.
 """)
 n.md("""
 # Part 1: units
@@ -306,7 +306,7 @@ plot [ points (.flipper_length_mm) (.body_mass_g) measured,
 n.md("""
 ## Complex numbers, with units
 
-`2i` is an imaginary number, and `3 + 4i` has the type `Complex`. Complex numbers carry units like any other number. An AC circuit's impedance is Z = R + iωL: a 50 Ω resistor in series with a 20 mH coil, at 1 kHz. qurio has no ohm or henry, so they are written from volts, amperes and seconds; the type comes out as `Complex<V/A>`, and `abs` and `phase` give the size and the angle:
+`2i` is an imaginary number, and `3 + 4i` has the type `Complex`. Complex numbers carry units like any other number. An AC circuit's impedance is Z = R + iωL: a 50 Ω resistor in series with a 20 mH coil, at 1 kHz. quiri has no ohm or henry, so they are written from volts, amperes and seconds; the type comes out as `Complex<V/A>`, and `abs` and `phase` give the size and the angle:
 """)
 n.code("""
 ohm := volt / ampere
@@ -333,7 +333,7 @@ What the types do not do:
 
 `Vec n a` and `Size n` are a small part of what **dependent types** allow, in languages and proof assistants such as Lean, Agda, Idris or Coq. There, a type can depend on any value, and the type checker computes with the program's own functions to compare types:
 
-| | qurio | Lean |
+| | quiri | Lean |
 |---|---|---|
 | what a size can be | a whole number, size variables, sums and whole multiples of them | any term of type `Nat`, computed with any function |
 | how two sizes are compared | solving linear equations, automatically | by computing both sides; when that is not enough, by a proof you write (`n + 0 = n` holds by computation, `0 + n = n` needs a short proof) |
@@ -341,7 +341,7 @@ What the types do not do:
 | types that depend on other values | refinements (`Num where it > 0`), checked by a solver or when the code runs | any statement, such as "this list is sorted", proved before running |
 | what you write | almost nothing: sizes are inferred | the types, and proofs where the checker cannot find them itself (with tactics such as `omega` for linear arithmetic, and a large library, Mathlib) |
 
-The trade is deliberate. Because qurio's sizes are linear arithmetic, the compiler can always decide whether two sizes are equal, infer them without signatures, and fall back to a check at run time where it cannot know. Fully dependent types can say much more, but type checking then needs annotations, and sometimes proofs, from the programmer. The [Curry–Howard](curry-howard.ipynb) notebook says what that extra power is for.
+The trade is deliberate. Because quiri's sizes are linear arithmetic, the compiler can always decide whether two sizes are equal, infer them without signatures, and fall back to a check at run time where it cannot know. Fully dependent types can say much more, but type checking then needs annotations, and sometimes proofs, from the programmer. The [Curry–Howard](curry-howard.ipynb) notebook says what that extra power is for.
 
 ## In short
 

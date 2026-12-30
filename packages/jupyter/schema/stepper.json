@@ -1,8 +1,8 @@
 {
-  "title": "qurio stepping",
-  "description": "Step through a qurio cell, one definition at a time.",
+  "title": "quiri stepping",
+  "description": "Step through a quiri cell, one definition at a time.",
   "jupyter.lab.toolbars": {
-    "Cell": [{ "name": "qurio-step", "command": "qurio:step", "rank": 45 }]
+    "Cell": [{ "name": "quiri-step", "command": "quiri:step", "rank": 45 }]
   },
   "properties": {},
   "additionalProperties": false,
