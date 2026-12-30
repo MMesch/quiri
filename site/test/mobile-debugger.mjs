@@ -1,14 +1,14 @@
 // jupyterlab-mobile's debugger with a kernel, in a phone viewport with touch events: Debug, a breakpoint by
-// tapping a line number, run, stop, values beside lines, step over, the Variables drawer, continue; then at
-// desktop size, values beside lines without a debug session (if the kernel offers them).
+// tapping a line number, run, stop, values beside lines, step over, the Variables drawer, continue; stepping
+// through a cell (with the debugger on, a cell's run button starts it paused on its first line); then at desktop size, values beside lines without a debug session (if the kernel offers them).
 // Usage: node site/test/mobile-debugger.mjs PORT [quiri|xpython] [NOTEBOOK]
 // (a JupyterLite >= 0.10 site with jupyterlab-mobile; site/test/build-test-site.sh builds one, given jupyterlab-mobile's labextension)
 import { browser, sleep } from './cdp.mjs';
 
 const [port, kernel = 'quiri', path = kernel === 'quiri' ? 'quiri.ipynb' : 'debug.ipynb'] = process.argv.slice(2);
 const K = {
-  quiri: { setup: 'x := 1', cell: 'a := x\nb := a + 41\nc := b * 2', stop: 'b := a + 41', next: 'c := b * 2' },
-  xpython: { setup: 'x = 1', cell: 'a = x\nb = a + 41\nc = b * 2', stop: 'b = a + 41', next: 'c = b * 2' }
+  quiri: { setup: 'x := 1', cell: 'a := x\nb := a + 41\nc := b * 2', first: 'a := x', stop: 'b := a + 41', next: 'c := b * 2' },
+  xpython: { setup: 'x = 1', cell: 'a = x\nb = a + 41\nc = b * 2', first: 'a = x', stop: 'b = a + 41', next: 'c = b * 2' }
 }[kernel];
 const fails = [];
 const check = (name, ok, detail) => {
@@ -48,6 +48,11 @@ const values = i =>
   b.eval(`[...${P}.content.widgets[${i}].node.querySelectorAll('.jpm-dbg-value')].map(e => e.textContent)`);
 const runCell = async i =>
   tap(`.jp-NotebookPanel:not(.lm-mod-hidden) .jp-CodeCell:nth-child(${i + 1}) .jpm-cellbtn-run`);
+// run a cell the notebook's way (not its own button, which steps through it while the debugger is on)
+const runCellCommand = i =>
+  b.eval(
+    `(() => { const p = ${P}; p.content.activeCellIndex = ${i}; void window.jupyterapp.commands.execute('notebook:run-cell'); return 1 })()`
+  );
 
 await b.send('Page.navigate', { url: `http://127.0.0.1:${port}/lab/index.html` });
 await wait("window.jupyterapp?.commands.hasCommand('docmanager:open')", 90000);
@@ -76,7 +81,7 @@ check(
   'tapping line number 2 sets a breakpoint',
   (await b.eval(`${P}.content.widgets[1].node.querySelectorAll('.jpm-dbg-bp').length`)) === 1
 );
-await runCell(1);
+await runCellCommand(1);
 const stopped = await wait(
   `document.querySelector('.jp-NotebookPanel:not(.lm-mod-hidden) .jpm-dbg-current')?.textContent.trim().startsWith(${JSON.stringify(K.stop)})`
 );
@@ -122,6 +127,29 @@ check(
   await wait(`!document.querySelector('${action('dbg-continue')}') && document.querySelector('${action('debug')}')`)
 );
 check('the cell finished', await wait(`${P}.content.widgets[1].model.executionCount`));
+// stepping through: the cell's own button starts it paused on its first line, then the breakpoint still holds
+const count = await b.eval(`${P}.content.widgets[1].model.executionCount`);
+await runCell(1);
+check(
+  'step through: the cell button stops on the first line',
+  await wait(
+    `document.querySelector('.jp-NotebookPanel:not(.lm-mod-hidden) .jpm-dbg-current')?.textContent.trim().startsWith(${JSON.stringify(K.first)})`
+  ),
+  await current()
+);
+await tap(action('dbg-continue'));
+check(
+  'step through: continue goes on to the breakpoint',
+  await wait(
+    `document.querySelector('.jp-NotebookPanel:not(.lm-mod-hidden) .jpm-dbg-current')?.textContent.trim().startsWith(${JSON.stringify(K.stop)})`
+  ),
+  await current()
+);
+await tap(action('dbg-continue'));
+check(
+  'step through: the cell finished',
+  await wait(`${P}.content.widgets[1].model.executionCount > ${count} && !document.querySelector('${action('dbg-continue')}')`)
+);
 await tap(action('debug'));
 await sleep(1000);
 
