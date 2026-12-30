@@ -42,7 +42,8 @@ While working, run only what the change touches (seconds, not minutes):
 Before calling a change done, the full set: `npm run build`, `npm test`, `npm run lint`,
 `npm run check:notebooks`, `npm run check:examples` and `npm run bench` (`--update` only on a full run).
 
-**Size and speed only go down.** `bench/run.mjs` measures bundle sizes (exact; +1% fails), generated code
+**Size and speed only go down.** `bench/run.mjs` measures bundle sizes (exact; +1% fails; what loads at start
+and what loads later, apart), generated code
 against the same task in JavaScript (median of five fresh processes; +20%), compile time per definition and session startup against a
 fixed JavaScript workload (+30%), and a new session's heap (+15%), against `bench/baseline.json`. A change
 that makes something worse on purpose updates the baseline in the same commit and says why; a change that
@@ -125,7 +126,10 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 - `generators.ts` random values for testing laws; `help.ts` the help texts; `errors.ts` reading
   thrown values (`messageOf`, `stackOf`, `atOf`): use these instead of `catch (e: any)`.
 - `modules.ts` library modules (what `import` brings in); `names.ts` free names per cell;
-  `docs.ts` the help texts (`%help`).
+  `docs.ts` the help texts (`%help`). `docs.ts` and `help.ts` are loaded only through `helptexts.ts` (a dynamic
+  import the session starts after init: a separate file in the browser build, 9 KB gzipped off the start).
+  Never import them statically; read them with `helpTexts()` (undefined until they arrive) or await
+  `loadHelpTexts()`.
 - `session.ts` a notebook session: cells, running and checking items, loads `UI_RUNTIME` and
   `GPU_RUNTIME`. Parts of the class live in their own files as functions taking the session first
   (`fn(ses, ...)`); the session keeps a one-line delegate for those others call:

@@ -2,30 +2,34 @@
  "size": {
   "compiler core (min)": 221771,
   "compiler core (gzip)": 65949,
-  "session (min)": 468638,
-  "session (gzip)": 152274,
+  "session at start (min)": 446860,
+  "session at start (gzip)": 143235,
+  "session, loaded later (min)": 22376,
+  "session, loaded later (gzip)": 8974,
   "runtime text (min)": 75165,
   "runtime text (gzip)": 27426,
   "compiled libraries (min)": 72385,
   "compiled libraries (gzip)": 16172,
-  "jupyterlite kernel (min)": 500180,
-  "jupyterlite kernel (gzip)": 159885
+  "jupyterlite kernel at start (min)": 478501,
+  "jupyterlite kernel at start (gzip)": 150704,
+  "jupyterlite kernel, loaded later (min)": 22481,
+  "jupyterlite kernel, loaded later (gzip)": 9101
  },
  "speed": {
-  "recursion (fib 27)": 2.349,
-  "fused loop (sum of squares, 1e6)": 0.567,
-  "tail loop (1e7 steps)": 1.001,
-  "match in foldl (1e6 shapes)": 2.291,
-  "record updates (1e6)": 1.338
+  "recursion (fib 27)": 2.36,
+  "fused loop (sum of squares, 1e6)": 0.579,
+  "tail loop (1e7 steps)": 1.004,
+  "match in foldl (1e6 shapes)": 2.31,
+  "record updates (1e6)": 1.357
  },
  "compile": {
-  "compile per item": 0.04,
-  "parse per item": 0.0019,
-  "check per item": 0.0358,
-  "codegen per item": 0.0022,
-  "new session": 0.211
+  "compile per item": 0.0436,
+  "parse per item": 0.0021,
+  "check per item": 0.039,
+  "codegen per item": 0.0025,
+  "new session": 0.166
  },
  "memory": {
-  "new session heap (MB)": 1.96
+  "new session heap (MB)": 2.06
  }
 }

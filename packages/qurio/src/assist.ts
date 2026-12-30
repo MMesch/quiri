@@ -7,14 +7,17 @@ import { showExpr, showType } from './verify.js';
 import { rowExpressions } from './rows.js';
 import { cellItems, endsInQuestion, itemDefines, questionMarks, withoutQuestion } from './names.js';
 import { BUILTINS } from './prelude.js';
-import { DOCS, docOf } from './docs.js';
+import { helpTexts } from './helptexts.js';
+
 import { MODULES, qualified, resolveExpr, resolveModules } from './modules.js';
 import { traceable, traceLines } from './why.js';
 import { QurioError, lex, parseItem, splitItems, type Expr, type Item, type Tok } from './syntax.js';
 import { atOf, messageOf } from './errors.js';
-import { KEYWORD_HELP, OPERATOR_HELP } from './help.js';
 import { generalize, instantiate, unify, Printer, prune, unitsMode, lin, type Scheme, type Type } from './types.js';
 import { SILENT, recordLabels, type Output, type Session } from './session.js';
+
+/** a library function's help text, once the help texts are in (helptexts.ts) */
+const docOf = (n: string): string | undefined => helpTexts()?.docs.docOf(n);
 
 /** The token at a position, as the kernel's lexer reads the cell: a name, a field accessor (.a.b), a number,
  *  a text in quotes or an operator; with the tokens just before it (for p.name and stats.mean). */
@@ -105,7 +108,7 @@ export function complete(
 export function libNames(ses: Session): { name: string; module?: string }[] {
   if (ses.libCache) return ses.libCache;
   const inModule = new Set(Object.values(MODULES).flatMap(m => m.names));
-  const core = [...BUILTINS.map(b => b[0]), ...Object.keys(DOCS)].filter(
+  const core = [...BUILTINS.map(b => b[0]), ...Object.keys(helpTexts()?.docs.DOCS ?? {})].filter(
     n =>
       !n.includes('.') &&
       !n.startsWith('$') &&
@@ -118,7 +121,9 @@ export function libNames(ses: Session): { name: string; module?: string }[] {
       .map(n => ({ name: qualified(m, n), module: m }))
       .filter(x => ses.checker.values.get(x.name)?.kind === 'value')
   );
-  return (ses.libCache = [...[...new Set(core)].map(name => ({ name })), ...mods]);
+  const all = [...[...new Set(core)].map(name => ({ name })), ...mods];
+  if (helpTexts()) ses.libCache = all; // not before the help texts are in: their names belong in the list
+  return all;
 }
 
 /** Whether a name is a library function here (not one the notebook defined in its place). */
@@ -379,7 +384,8 @@ export function inspectAt0(ses: Session, code: string, cursor: number): string |
   const tok = tokenAt(code, cursor);
   if (!tok) return undefined;
   const { text, line, col, kind, toks, i } = tok;
-  if (kind === 'word' && KEYWORD_HELP[text]) return `${text}: ${KEYWORD_HELP[text]}`;
+  if (kind === 'word' && helpTexts()?.help.KEYWORD_HELP[text])
+    return `${text}: ${helpTexts()!.help.KEYWORD_HELP[text]}`;
   if (text === '|>') {
     const v = peekPipe(ses, code, line, col);
     if (v) return v;
@@ -445,7 +451,10 @@ export function inspectAt0(ses: Session, code: string, cursor: number): string |
       return `${text} : ${show(t.t === 'fun' ? t.to : t)}${t.t === 'fun' ? `\n  (the field of each row: ${show(t)})` : ''}`;
     }
   }
-  if (kind === 'op') return OPERATOR_HELP[text] ? `${text} : ${OPERATOR_HELP[text]}` : undefined;
+  if (kind === 'op') {
+    const h = helpTexts()?.help.OPERATOR_HELP[text];
+    return h ? `${text} : ${h}` : undefined;
+  }
   if (kind === 'word') {
     // a field of a record written out, { name = "Earth" }: the type of its value (the expression after =)
     const prev = toks[i - 1],

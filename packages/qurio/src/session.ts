@@ -25,7 +25,7 @@ import { Provenance } from './why.js';
 import { QurioError, parseItem, parseType, splitItems, type Expr, type Item } from './syntax.js';
 import { COMPILED_LIBS } from './libs/compiled.js';
 import { type CompiledLibrary, type Primitive } from './library.js';
-import { HELP } from './help.js';
+import { loadHelpTexts } from './helptexts.js';
 import {
   BOOL,
   JS,
@@ -45,7 +45,6 @@ import {
   type Type
 } from './types.js';
 
-export { HELP };
 
 export interface Realm {
   /** new Function(params..., body) in the realm */
@@ -284,6 +283,7 @@ export class Session {
         }
     this.checker.markLayout();
     this.checker.markCore();
+    void loadHelpTexts(); // in the background: a separate file in the browser build (helptexts.ts)
     this.stats = { items: 0, parseMs: 0, checkMs: 0, genMs: 0, runMs: 0, jsBytes: 0 };
     this.base = this.capture();
     this.cells.clear();

@@ -67,24 +67,40 @@ function calibration() {
 
 // ---------------------------------------------------------------- sizes
 
+/** Bundle entry with esbuild, split: the entry file is what loads at start, the chunks what loads later
+ *  (dynamic imports, such as the help texts). Returns [entry, chunks]. */
 function bundle(entry, name) {
-  const out = join(mkdtempSync(join(tmpdir(), 'qurio-bench-')), name + '.js');
+  const dir = mkdtempSync(join(tmpdir(), 'qurio-bench-'));
   const ext = ['react', 'react-dom', 'three', '@codemirror/*', '@lezer/*', 'apache-arrow', 'zarrita'];
   execFileSync(
     join(root, 'node_modules/.bin/esbuild'),
     [
       entry,
       '--bundle',
+      '--splitting',
       '--format=esm',
       '--minify',
       '--target=es2020',
-      `--outfile=${out}`,
+      `--outdir=${dir}`,
+      `--entry-names=${name}`,
       '--log-level=error',
       ...ext.map(e => `--external:${e}`)
     ],
     { stdio: ['ignore', 'ignore', 'inherit'] }
   );
-  return readFileSync(out);
+  const files = readdirSync(dir).filter(f => f.endsWith('.js'));
+  // at start: the entry and every file it imports statically (esbuild puts shared code in its own file)
+  const start = new Set();
+  const visit = f => {
+    if (start.has(f)) return;
+    start.add(f);
+    const text = readFileSync(join(dir, f), 'utf8');
+    for (const m of text.matchAll(/(?:^|[;}\s])(?:import|export)\s*(?:[^"';]*?from\s*)?"\.\/([^"]+\.js)"/g))
+      visit(m[1]);
+  };
+  visit(name + '.js');
+  const read = fs => Buffer.concat(fs.map(f => readFileSync(join(dir, f))));
+  return [read([...start]), read(files.filter(f => !start.has(f)))];
 }
 const sized = buf => ({ min: buf.length, gz: gzipSync(buf, { level: 9 }).length });
 
@@ -97,15 +113,26 @@ function sizes() {
     `export * from ${JSON.stringify(lib('syntax.js'))};\nexport { Checker } from ${JSON.stringify(lib('check.js'))};\nexport * as codegen from ${JSON.stringify(lib('codegen.js'))};\n`
   );
   const out = {
-    'compiler core': sized(bundle(core, 'core')),
-    session: sized(bundle(lib('session.js'), 'session')),
-    'runtime text': sized(bundle(lib('runtime/text.js'), 'runtime')),
-    'compiled libraries': sized(bundle(lib('libs/compiled.js'), 'libs'))
+    'compiler core': sized(bundle(core, 'core')[0]),
+    'session at start': sized(bundle(lib('session.js'), 'session')[0]),
+    'session, loaded later': sized(bundle(lib('session.js'), 'session')[1]),
+    'runtime text': sized(bundle(lib('runtime/text.js'), 'runtime')[0]),
+    'compiled libraries': sized(bundle(lib('libs/compiled.js'), 'libs')[0])
   };
   const lite = join(root, 'packages/jupyterlite/jupyterlite_qurio_kernel/labextension/static');
   if (existsSync(lite)) {
+    // the files that hold the help texts load later (helptexts.ts); the rest at start
     const files = readdirSync(lite).filter(f => f.endsWith('.js'));
-    out['jupyterlite kernel'] = sized(Buffer.concat(files.map(f => readFileSync(join(lite, f)))));
+    const later = f => {
+      const t = readFileSync(join(lite, f), 'utf8');
+      return t.includes('Syntax (part of the language') || t.includes('apply f to each element and join the lists');
+    };
+    out['jupyterlite kernel at start'] = sized(
+      Buffer.concat(files.filter(f => !later(f)).map(f => readFileSync(join(lite, f))))
+    );
+    out['jupyterlite kernel, loaded later'] = sized(
+      Buffer.concat(files.filter(later).map(f => readFileSync(join(lite, f))))
+    );
   }
   return out;
 }

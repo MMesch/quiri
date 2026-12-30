@@ -6,7 +6,7 @@ import { rowExpressions } from './rows.js';
 import { BUILTINS } from './prelude.js';
 import { resolveExpr } from './modules.js';
 import { QurioError, parseItem, splitItems } from './syntax.js';
-import { HELP } from './help.js';
+import { loadHelpTexts } from './helptexts.js';
 import { PRELUDE_NAMES, type ExecuteResult, type Output, type Session } from './session.js';
 
 // ---------------------------------------------------------------- magics
@@ -14,9 +14,11 @@ export async function magic(ses: Session, magicLine: string, rest: string, out: 
   const [name, ...args] = magicLine.split(/\s+/);
   const arg = args.join(' ');
   switch (name) {
-    case '%help':
-      out.log(arg.trim() ? ses.helpFor(arg.trim()) : HELP, 'stdout');
+    case '%help': {
+      const { help } = await loadHelpTexts();
+      out.log(arg.trim() ? ses.helpFor(arg.trim()) : help.HELP, 'stdout');
       break;
+    }
     case '%find':
       out.log(ses.findByType(arg || rest), 'stdout');
       break;
