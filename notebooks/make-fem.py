@@ -32,14 +32,12 @@ lame steel
 n.md(r"""
 ## Step 2: one brick
 
-The bar is cut into bricks of size hx × hy × hz, each with a node at its eight corners. Inside a brick, the displacement is interpolated from the corners by **shape functions**: on the brick scaled to [−1, 1]³, the one for the corner (sx, sy, sz) is N = (1 + sx ξ)(1 + sy η)(1 + sz ζ) / 8, which is 1 at its own corner and 0 at the other seven. Their gradients, in physical units (1/m):
+The bar is cut into bricks of size hx × hy × hz, each with a node at its eight corners. Inside a brick, the displacement is interpolated from the corners by **shape functions**: on the brick scaled to [−1, 1]³, the one for the corner (sx, sy, sz) is N = (1 + sx ξ)(1 + sy η)(1 + sz ζ) / 8, which is 1 at its own corner and 0 at the other seven. Their gradients come from automatic differentiation of N itself (`gradient`, from the module `calculus`); the factor 2/h turns the scaled brick back into metres, so they are in 1/m:
 """)
 n.code(r"""
 corners := [-1, 1] |> flatMap (\sz -> [-1, 1] |> flatMap (\sy -> [-1, 1] |> map ({ x = it, y = sy, z = sz })))
-grad h c q := {
-  x = c.x * (1 + c.y * q.y) * (1 + c.z * q.z) / 8 * (2 / h.x),
-  y = c.y * (1 + c.x * q.x) * (1 + c.z * q.z) / 8 * (2 / h.y),
-  z = c.z * (1 + c.x * q.x) * (1 + c.y * q.y) / 8 * (2 / h.z) }
+shape c [x, y, z] := (1 + c.x * x) * (1 + c.y * y) * (1 + c.z * z) / 8
+grad h c q := gradient (shape c) [q.x, q.y, q.z] |> (\[gx, gy, gz] -> { x = gx * 2 / h.x, y = gy * 2 / h.y, z = gz * 2 / h.z })
 along v p := if p == 0 then v.x else if p == 1 then v.y else v.z
 """)
 n.md(r"""
@@ -270,13 +268,12 @@ Along a free surface there is a third wave, found by Lord Rayleigh in 1885: it r
 
 (2 − ξ²)² = 4 √(1 − k² ξ²) √(1 − ξ²)
 
-Solved by bisection (50 halvings of [0.5, 1]):
+Solved by Newton's method: from a guess x, the next is x − f(x) / f′(x). The derivative f′ is exact, by automatic differentiation, and `settle` runs the steps until the answer stops changing:
 """)
 n.code(r"""
-rayleighRatio k :=
-  let f x = (2 - x ^ 2) ^ 2 - 4 * sqrt (1 - k ^ 2 * x ^ 2) * sqrt (1 - x ^ 2) in
-  range 0 50 |> foldl (\b _ -> let mid = (b.lo + b.hi) / 2 in if f mid < 0 then { lo = mid, hi = b.hi } else { lo = b.lo, hi = mid }) { lo = 0.5, hi = 1 } |> (\b -> (b.lo + b.hi) / 2)
-xi := rayleighRatio ((speeds rock).s / (speeds rock).p)
+rayleigh k x := (2 - x ^ 2) ^ 2 - 4 * sqrt (1 - k ^ 2 * x ^ 2) * sqrt (1 - x ^ 2)
+newtonStep f x := x - f x / derivative f x
+xi := iterate (newtonStep (rayleigh ((speeds rock).s / (speeds rock).p))) 0.9 |> settle 1e-12
 { ratio = xi, rayleigh = xi * (speeds rock).s }
 """)
 n.md(r"""
@@ -340,10 +337,8 @@ A number to check: when each seismometer from 0.6 to 1.8 km from the source saw 
 n.code(r"""
 peaks := receivers |> filter (.x - sourceX >= 600 * meter && .x - sourceX <= 1800 * meter) |> map (\nd ->
   let col = run.trace |> map (nth it nd.ix) in
-  let best = col |> sortBy (0 - abs .uz / mm) |> head in
-  { x = nd.x, t = (withDefault (nth col 0) best).t })
-fitSlope ps := let mx = mean (map (.x) ps) in let mt = mean (map (.t) ps) in
-  sum (map ((.x - mx) * (.t - mt)) ps) / sum (map ((.x - mx) ^ 2) ps)
+  { x = nd.x, t = (first (sortBy (0 - abs .uz / mm) col)).t })
+fitSlope ps := correlation (map .x ps) (map .t ps) * sd (map .t ps) / sd (map .x ps)
 { measured = 1 / fitSlope peaks, rayleigh = xi * (speeds rock).s }
 """)
 n.md(r"""

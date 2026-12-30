@@ -22,7 +22,8 @@ Everything comes from one import:
 """)
 n.code(r"""
 import bayes (*)
-import chart (plot, bars, points, curve, heat, named, xLabel, yLabel)
+import chart (plot, bars, points, line, curve, heat, named, xLabel, yLabel)
+import stats (mean)
 """)
 
 n.md(r"""
@@ -52,26 +53,25 @@ One in three, not one in two: of the three equally likely ways to get at least o
 
 `condition`, `observe` and the inference methods can look like magic. They are not. Underneath they do something simple: **run the model many times, give each run a weight, and average with the weights.** This step does exactly that by hand, with nothing from the `bayes` module, and gets the same answers.
 
-First, random numbers. A computer makes them with a formula: each number comes from the one before (here the Park–Miller generator, divided so they fall between 0 and 1). Starting from the same seed gives the same numbers every time, which is why this notebook always shows the same results.
+First, random numbers. A computer makes them with a formula: each number comes from the one before (here the Park–Miller generator, divided so they fall between 0 and 1). Starting from the same seed gives the same numbers every time, which is why this notebook always shows the same results. Different seeds give different streams:
 """)
 n.code(r"""
 %notes off
 nextRandom s := (s * 16807) % 2147483647
 randoms n seed := scanl (\s _ -> nextRandom s) seed (range 0 n) |> drop 1 |> map (it / 2147483647)
-us := randoms 20000 987654
-take 5 us
+randoms 5 987654
 """)
 n.md(r"""
-(`%notes off` hides the compiler's notes about checks it leaves until the code runs, such as that `nth us k` stays inside the list: this step uses many of them, and they are not its subject.)
+(`%notes off` hides, from here on, the compiler's notes about checks it leaves until the code runs, such as that a total weight is not zero: they are not this notebook's subject.)
 """)
 n.md(r"""
-**`condition` is a weight of 1 or 0.** Here are 2,000 runs of the two-coin model by hand. A random number below 0.5 is heads. Each run gets weight 1 if it satisfies the condition (at least one head) and weight 0 if not:
+**`condition` is a weight of 1 or 0.** Here are 2,000 runs of the two-coin model by hand, each coin with a stream of its own. A random number below 0.5 is heads. Each run gets weight 1 if it satisfies the condition (at least one head) and weight 0 if not:
 """)
 n.code(r"""
-coinRuns := range 0 2000 |> map (\k ->
-  let a = nth us (2 * k) < 0.5 in
-  let b = nth us (2 * k + 1) < 0.5 in
-  { a = a, b = b, weight = if a || b then 1 else 0, bothHeads = a && b })
+coinRuns := zipWith (\u v ->
+  let a = u < 0.5 in
+  let b = v < 0.5 in
+  { a = a, b = b, weight = if a || b then 1 else 0, bothHeads = a && b }) (randoms 2000 987654) (randoms 2000 123457)
 take 6 coinRuns
 """)
 n.md(r"""
@@ -85,7 +85,7 @@ n.md(r"""
 """)
 n.code(r"""
 likelihood p := 120 * p ^ 7 * (1 - p) ^ 3
-biasRuns := range 0 3000 |> map (\k -> { p = nth us k, weight = likelihood (nth us k) })
+biasRuns := randoms 3000 24680 |> map ({ p = it, weight = likelihood it })
 take 5 biasRuns
 """)
 n.md(r"""
@@ -119,23 +119,24 @@ weighed (\-> observe (binomial 10 0.6) 7; observe (binomial 10 0.6) 7; "two obse
 n.md(r"""
 `condition false` sends `Factor` with log weight −∞, which is a weight of e^−∞ = 0, so that run counts for nothing. The other request, `Sample d`, says "give me a value drawn from `d`". `importance` answers it by drawing at random, `enumerate` by trying every possible value in turn, running the model once for each.
 
-**Metropolis–Hastings by hand.** Weighing runs drawn from the prior wastes effort when most of them weigh almost nothing, as soon as there are many unknowns or much data. Metropolis–Hastings walks instead. It starts somewhere (here at 0.5), proposes a small random step (up to 0.2 either way), and accepts the step with probability (new weight) / (old weight). A step to a better explanation is always taken, a worse one only sometimes. Over time the walk visits each value of `p` as often as the posterior says. It only ever compares two weights, so the total weight (the division above) is never needed. Here it is in five lines, as one step of a fold:
+**Metropolis–Hastings by hand.** Weighing runs drawn from the prior wastes effort when most of them weigh almost nothing, as soon as there are many unknowns or much data. Metropolis–Hastings walks instead. It starts somewhere (here at 0.5), proposes a small random step (up to 0.2 either way), and accepts the step with probability (new weight) / (old weight). A step to a better explanation is always taken, a worse one only sometimes. Over time the walk visits each value of `p` as often as the posterior says. It only ever compares two weights, so the total weight (the division above) is never needed. Each step takes two random numbers, one for the proposal and one to decide; here it is in five lines, as one step of a fold:
 """)
 n.code(r"""
-mhStep st k :=
-  let proposal = st.p + 0.4 * (nth us (2 * k) - 0.5) in
+draws := zipWith (\a b -> { move = 0.4 * (a - 0.5), decide = b }) (randoms 9999 13579) (randoms 9999 97531)
+mhStep st d :=
+  let proposal = st.p + d.move in
   let ratio = if proposal < 0 || proposal > 1 then 0 else likelihood proposal / likelihood st.p in
-  if nth us (2 * k + 1) < ratio then { p = proposal, accepted = st.accepted + 1 } else st
+  let next = if d.decide < ratio then { st with p = proposal, accepted = st.accepted + 1 } else st in
+  { next with step = st.step + 1 }
 
-walk := scanl mhStep { p = 0.5, accepted = 0 } (range 0 9999)
-plot [curve (\t -> (nth walk (round t)).p) 0 9999] |> xLabel "step" |> yLabel "p"
+walk := scanl mhStep { p = 0.5, accepted = 0, step = 0 } draws
+plot [line .step .p walk] |> xLabel "step" |> yLabel "p"
 """)
 n.md(r"""
 The walk wanders around 0.67, where the posterior is. After leaving out the first 500 steps (the *burn-in*, before the walk has found its way there), its average is the answer again:
 """)
 n.code(r"""
-settled := drop 500 walk |> map .p
-sum settled / length settled
+mean (drop 500 walk |> map .p)
 """)
 n.md(r"""
 That is all there is to it. The module's `mh` does the same with every `Sample` in a model: it changes one of the drawn values, runs the model again, and accepts or rejects using the total weight of the new run. `smc` runs many walkers side by side and copies the heavy ones. `hmc` uses the slope of the weight to take longer steps in a good direction. The model code stays the same: only the handler changes.

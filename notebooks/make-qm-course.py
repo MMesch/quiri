@@ -42,14 +42,15 @@ points := vec (range 0 n |> map (\\i -> { i = i, x = (i + 1) * dx - width / 2 })
 hop := hbar ^ 2 / (2 * electronMass * dx ^ 2)
 """)
 n.md("""
-`hop`, the energy scale of one grid step, has the units of an energy: the compiler worked out kg m² / s² from ħ²/(m · m²). An operator is a matrix over the grid, made by `tabulate` from a function of two points. The Hamiltonian has 2·hop + V on the diagonal and −hop next to it:
+`hop`, the energy scale of one grid step, has the units of an energy: the compiler worked out kg m² / s² from ħ²/(m · m²). An operator is a matrix over the grid, made by `tabulate` from a function of two points. The Hamiltonian has 2·hop + V on the diagonal and −hop next to it; written for any grid and step energy, so that Part 5 can use it again:
 """)
 n.code("""
 operator f := tabulate points points f
-hamiltonian v := operator (\\p q ->
-  if p.i == q.i then 2 * hop + v p.x
-  else if abs (p.i - q.i) == 1 then -hop
-  else 0 * hop)
+hamiltonianOn grid h v := tabulate grid grid (\\p q ->
+  if p.i == q.i then 2 * h + v p
+  else if abs (p.i - q.i) == 1 then -h
+  else 0 * h)
+hamiltonian v := hamiltonianOn points hop (v .x)
 onGrid f := vmap (f .x) points
 expect a psi := dot psi (mulVec a psi)
 """)
@@ -205,7 +206,7 @@ In three dimensions, a state of a spherically symmetric potential is a radial fu
 
 −ħ²/(2m) u″ + [ V(r) + ħ² l(l+1)/(2 m r²) ] u = E u, with V(r) = −α ħ c / r for hydrogen.
 
-The Bohr radius, a₀ = ħ / (m c α), sets the scale; the grid reaches 45 a₀.
+The Bohr radius, a₀ = ħ / (m c α), sets the scale; the grid reaches 45 a₀. The matrix is Part 1's, on a grid of radii, with the centrifugal term added to the potential:
 """)
 n.code("""
 alpha := 1 / 137.035999
@@ -215,9 +216,7 @@ dr := 45 * bohr / (m + 1)
 radii := vec (range 0 m |> map (\\i -> { i = i, r = (i + 1) * dr }))
 hopR := hbar ^ 2 / (2 * electronMass * dr ^ 2)
 coulomb r := 0 - alpha * hbar * speedOfLight / r
-radial l := tabulate radii radii (\\p q ->
-  if p.i == q.i then 2 * hopR + coulomb p.r + hbar ^ 2 * l * (l + 1) / (2 * electronMass * p.r ^ 2)
-  else if abs (p.i - q.i) == 1 then -hopR else 0 * hopR)
+radial l := hamiltonianOn radii hopR (coulomb .r + hbar ^ 2 * l * (l + 1) / (2 * electronMass * .r ^ 2))
 levels := [0, 1, 2] |> flatMap (\\l -> eigen (radial l) |> take (4 - l) |> zipWith (\\k s -> { n = k + l, l = l, energy = s.value }) (range 1 5))
 levels |> map ({ n = .n, l = .l, energy = .energy as eV })
 """)
@@ -241,7 +240,8 @@ The NIST wavelengths of hydrogen's Lyman lines (the falls to n = 1) measure the 
 n.code("""
 nist <- readCsv "hydrogen.csv"
 lyman := nist |> filter (.lower == 1) |> map ({ n = .upper, measured = planck * speedOfLight / (.wavelength_A * angstrom) })
-computedGap k := (levels |> filter (.n == k && .l == 0) |> map (.energy) |> sum) - (levels |> filter (.n == 1 && .l == 0) |> map (.energy) |> sum)
+sLevel k := first (levels |> filter (.n == k && .l == 0))
+computedGap k := (sLevel k).energy - (sLevel 1).energy
 lyman |> filter (.n <= 4) |> map ({ n = .n, measured = .measured as eV, grid = computedGap .n as eV, bohr = bohrLevel .n - bohrLevel 1 as eV })
 """)
 n.md("""
