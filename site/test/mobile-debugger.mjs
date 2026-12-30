@@ -7,8 +7,20 @@ import { browser, sleep } from './cdp.mjs';
 
 const [port, kernel = 'quiri', path = kernel === 'quiri' ? 'quiri.ipynb' : 'debug.ipynb'] = process.argv.slice(2);
 const K = {
-  quiri: { setup: 'x := 1', cell: 'a := x\nb := a + 41\nc := b * 2', first: 'a := x', stop: 'b := a + 41', next: 'c := b * 2' },
-  xpython: { setup: 'x = 1', cell: 'a = x\nb = a + 41\nc = b * 2', first: 'a = x', stop: 'b = a + 41', next: 'c = b * 2' }
+  quiri: {
+    setup: 'x := 1',
+    cell: 'a := x\nb := a + 41\nc := b * 2',
+    first: 'a := x',
+    stop: 'b := a + 41',
+    next: 'c := b * 2'
+  },
+  xpython: {
+    setup: 'x = 1',
+    cell: 'a = x\nb = a + 41\nc = b * 2',
+    first: 'a = x',
+    stop: 'b = a + 41',
+    next: 'c = b * 2'
+  }
 }[kernel];
 const fails = [];
 const check = (name, ok, detail) => {
@@ -148,7 +160,9 @@ check(
 await tap(action('dbg-continue'));
 check(
   'step through: the cell finished',
-  await wait(`${P}.content.widgets[1].model.executionCount > ${count} && !document.querySelector('${action('dbg-continue')}')`)
+  await wait(
+    `${P}.content.widgets[1].model.executionCount > ${count} && !document.querySelector('${action('dbg-continue')}')`
+  )
 );
 await tap(action('debug'));
 await sleep(1000);
