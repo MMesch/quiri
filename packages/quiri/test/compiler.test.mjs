@@ -522,7 +522,7 @@ test('inferred facts: what a function needs goes into its type, with the formula
   assert.match(bad, /ERROR 0 != 0 is never true here/);
   assert.match(path, /g : \(Num where it > 0 implies it != 1\) -> Num/);
   assert.match(stated, /f : \(xs : List a where length it > 1\) -> Num where it == 10 \/ \(length xs - 1\)/);
-  assert.match(stated, /✓ … - 1 != 0[\s\S]*using the fact stated on line 1/);
+  assert.match(stated, /✓ … - 1 != 0[\s\S]*using the fact stated on line 2/); // line 2 of the cell (line 1 is %proofs)
   assert.match(top, /ERROR length \[\] > 1 is never true here \(a stated fact\): this would always fail/);
   assert.match(sig, /✗ b != 0[\s\S]*the signature could ask for it: b != 0/);
   assert.match(rec, /down : Num -> Num$/m); // recursive: checked inside, nothing lifted
@@ -888,6 +888,33 @@ test('? and ?? : a type trace or a spy, at the end or after any step; loads show
   assert.match(many, /it \* 2: 5 values passed; the first 3 are shown/);
 });
 
+test('a % line at the top of a cell keeps the lines below it where they are', async () => {
+  const { LanguageService } = await import('../lib/lsp.js');
+  const s = await newSession();
+  const lines = [];
+  const o = { log: t => lines.push(String(t)), display: () => {} };
+  const lsp = new LanguageService(s);
+  const at = id => {
+    const r = lsp.handle({ jsonrpc: '2.0', id: 1, method: 'quiri/lineValues', params: { cellIds: [id] } });
+    return r[id].map(h => [h.line, h.short]);
+  };
+  await s.execute('%notes off\na := 1\nb := a + 41', o, { cellId: 'c1' });
+  assert.deepEqual(at('c1'), [
+    [2, '1'],
+    [3, '42']
+  ]);
+  await s.execute('%notes off\n%proofs\nc := 10 / 2', o, { cellId: 'c2' });
+  assert.deepEqual(at('c2'), [[3, '5']]);
+  assert.match(lines.join(''), /divisor of '\/', line 3/);
+  await s.execute('%proofs\nd := 1\ne := 6 / d', o, { cellId: 'c3' });
+  assert.deepEqual(at('c3'), [
+    [2, '1'],
+    [3, '6']
+  ]);
+  const r = await s.execute('%notes off\nf := 1\ng := nope', o, { cellId: 'c4' });
+  assert.match(r.traceback.join('\n'), /3 \| g := nope/);
+});
+
 test('line by line: values beside lines, one step at a time, and what flows into a |>', async () => {
   const { LanguageService } = await import('../lib/lsp.js');
   const s = await newSession();
@@ -1025,10 +1052,10 @@ test('%sourcemaps on: each definition carries a source map to its quiri lines; o
   assert.match(quad, /\/\/# sourceURL=quiri\/code\.qi/);
   assert.doesNotMatch(quad, /\/\*@/); // the position comments are gone
   const map = JSON.parse(Buffer.from(quad.match(/base64,(.*)$/)[1], 'base64').toString());
-  assert.equal(map.sourcesContent[0], code.slice(code.indexOf('\n') + 1));
-  // the calls of double in quad's body: line 4 of the cell (0-based 3), where `double (double x)` is
+  assert.equal(map.sourcesContent[0], '\n' + code.slice(code.indexOf('\n') + 1)); // the setting's line kept blank
+  // the calls of double in quad's body: line 5 of the cell (0-based 4), where `double (double x)` is
   const lines = new Set(decodeMappings(map.mappings).map(m => m[2]));
-  assert.ok(lines.has(3), JSON.stringify([...lines]));
+  assert.ok(lines.has(4), JSON.stringify([...lines]));
   // and each mapped place in the generated code is where a call or name starts
   const gen = quad.split('\n');
   for (const [gl, gc] of decodeMappings(map.mappings)) assert.match(gen[gl - 2]?.[gc] ?? '', /[\w$(]/);

@@ -570,13 +570,21 @@ export class Session {
       else if (ts[1] === 'values') this.showValues = ts[2] === 'on';
       else if (ts[1] === 'notes') this.showNotes = ts[2] === 'on';
       else unitsMode.forced = ts[2] === 'on';
-      code = code.slice(code.indexOf('\n') + 1 || code.length);
-      first = code.split('\n', 1)[0].trim();
+      // the setting's line stays as a blank line, so that the items keep their lines in the cell (the values beside
+      // the lines, errors, proofs and source maps all count lines from the cell's top)
+      code = code.includes('\n') ? '\n' + code.slice(code.indexOf('\n') + 1) : '';
+      first = code.replace(/^\n+/, '').split('\n', 1)[0].trim();
       if (!code.trim()) return { status: 'ok' } as ExecuteResult;
     }
     this.runCode = code; // the source a source map shows (its lines are the items' lines)
     try {
-      if (first.startsWith('%')) return await this.magic(first, code.slice(code.indexOf('\n') + 1 || code.length), out);
+      if (first.startsWith('%')) {
+        // what follows a % line is the rest of the cell, with blank lines in place of the lines above it
+        const lead = /^\n*/.exec(code)![0].length;
+        const after = code.slice(lead);
+        const rest = after.includes('\n') ? '\n'.repeat(lead + 1) + after.slice(after.indexOf('\n') + 1) : '';
+        return await this.magic(first, rest, out);
+      }
       const items: [Item, string, number, 0 | 1 | 2][] = [];
       const t0 = performance.now();
       for (const [line0, text] of splitItems(code)) {

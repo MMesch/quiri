@@ -36,6 +36,10 @@ The first public version.
 
 ### Tools
 
+- Values beside lines, errors, proof lists and source maps count lines from the top of the cell also when it
+  starts with a `%` line (they were one line off). Beside a line, the value appears alone (`a := x   1`), with
+  the name kept for the full view.
+- `quiri build --title`; without it, a page takes its title from the app's `ui.page` or first `ui.heading`.
 - `quiri run`, `quiri check`, `quiri build` (a single-page app with its third-party notices);
   `--sourcemap` lets the browser's debugger show the quiri code (opt-in, and free when off).
 - `quiri-kernel`: a kernel for any Jupyter server, and a JupyterLab extension with editor features (types

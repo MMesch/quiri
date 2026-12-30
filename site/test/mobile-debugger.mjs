@@ -106,7 +106,7 @@ await sleep(1200);
 const v1 = await values(1);
 check(
   'value beside line 1 at the stop',
-  v1.some(v => /a\s*=\s*1/.test(v)),
+  v1.some(v => /^(a\s*=\s*)?1$/.test(v.trim())), // quiri sends the value alone; other kernels may name it
   v1
 );
 await b.screenshot('/tmp/shots/mobile-debugger-' + kernel + '.png');
@@ -182,7 +182,7 @@ if (offers) {
   const v = await values(1);
   check(
     'desktop: values beside lines without a session',
-    v.some(x => /b\s*=\s*42/.test(x)),
+    v.some(x => /^(b\s*=\s*)?42$/.test(x.trim())),
     v
   );
   // the kernel's own extension may show values too: there should be one set, not two

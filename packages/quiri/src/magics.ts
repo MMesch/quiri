@@ -26,7 +26,7 @@ export async function magic(ses: Session, magicLine: string, rest: string, out: 
     case '%find':
       // %find finds functions not imported yet too: every library's types first (they load on import otherwise)
       for (const l of LIBRARY_INDEX) await ses.loadLibraries(l.module);
-      out.log(ses.findByType(arg || rest), 'stdout');
+      out.log(ses.findByType((arg || rest).trim()), 'stdout');
       break;
     case '%proofs': {
       // run the code, then list every fact it had to establish

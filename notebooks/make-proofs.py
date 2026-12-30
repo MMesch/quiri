@@ -65,7 +65,7 @@ p.md("""
 The output, line by line:
 
 * `→ b != 0` is the obligation, and its mark: asked for.
-* `divisor of '/', line 1` says where it comes from: the divisor of the `/` on line 1.
+* `divisor of '/', line 2` says where it comes from: the divisor of the `/` on line 2 of the cell (line 1 is `%proofs`).
 * The last line is the outcome: the type of `ratio` now asks for it.
 
 The compiler asks: *could `b` be zero here?* Inside `ratio`, nothing rules it out. But the answer depends only on what `ratio` is given, so the question can be passed on to whoever calls it. It becomes part of the type, the first line of the output:
@@ -101,7 +101,7 @@ p.code("""
 safeRatio a b := if b == 0 then 0 else a / b
 """)
 p.md("""
-Now the mark is `✓`, and the reason is `using the 'else' branch on line 1`. The fact was shown once, for every call there will ever be, so `safeRatio`'s type asks for nothing: any two numbers will do.
+Now the mark is `✓`, and the reason is `using the 'else' branch on line 2`. The fact was shown once, for every call there will ever be, so `safeRatio`'s type asks for nothing: any two numbers will do.
 
 This is the whole idea. The compiler collects what it **knows** at each point (from conditions, patterns, types and signatures) and uses it to show what each point **needs**.
 """)

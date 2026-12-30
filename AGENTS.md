@@ -97,7 +97,8 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   debugger UI on a 0.10 site; headless Chrome needs focus emulation, or JupyterLab never has a current
   notebook), `site/test/mobile-debugger.mjs PORT [quiri|xpython]` (jupyterlab-mobile's debugger in a phone
   viewport with touch events, and its values beside lines at desktop size) and `test_debugger` (server).
-  `inlineValues` text is `name = value` (fullText the value alone), as jupyterlab-mobile's spec has it.
+  `inlineValues` text is the value alone, as is fullText, with the defined name in `name`: the line itself starts with
+  the name (`a := x`), so `a = 1` beside it said the name twice. jupyterlab-mobile's spec leaves the text to the kernel.
   Where jupyterlab-mobile shows values in a cell (`.jpm-dbg-value`), quiri's own hints hide (CSS `:has`).
 - Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
   renderer come from different bundles. The server kernel cannot share them: it shows a note instead.

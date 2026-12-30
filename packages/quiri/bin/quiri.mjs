@@ -21,6 +21,7 @@ const usage = `quiri: a small typed functional language for data and science
   quiri build program.qi [-o dir]   make a web page of the program's app (main := ui.app {…})
   --general                        compile without whole-program specialisation (as a notebook does)
   --sourcemap                      build: source maps, so the browser's debugger shows the quiri code
+  --title "…"                      build: the page's title (otherwise the app's ui.page or first ui.heading)
 
 A program imports its own files with  import name  (name.qi next to it).`;
 
@@ -151,7 +152,11 @@ for (const f of read) {
   mkdirSync(dirname(to), { recursive: true });
   copyFileSync(join(dir, f), to);
 }
-const titleOf = /ui\.page\s+"([^"]*)"/.exec(code)?.[1] ?? basename(file, '.qi');
+// the page's title: --title, else the app's ui.page or first ui.heading written as text, else the file's name
+const titleOf =
+  (rest.includes('--title') ? rest[rest.indexOf('--title') + 1] : undefined) ??
+  /ui\.(?:page|heading)\s+"([^"]*)"/.exec(code)?.[1] ??
+  basename(file, '.qi');
 const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 writeFileSync(
   join(out, 'index.html'),
