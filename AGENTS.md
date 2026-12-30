@@ -193,7 +193,8 @@ UI_BUILTINS/GPU_BUILTINS and the session's module runtimes (RUNTIME_FILES).
   captured on substitution: rename.
 - Test WebGPU headless: Chrome with `--enable-unsafe-webgpu --enable-features=Vulkan
   --use-angle=swiftshader --use-webgpu-adapter=swiftshader` on an http://127.0.0.1 page.
-  `globalThis.$quirigpu` exposes `check(k)` and `stats`. See `examples/test/probe-gpu.mjs`.
+  `globalThis.$quirigpu` exposes `check(k)` and `stats`. See `examples/test/probe-gpu.mjs`; for the CPU
+  fallback on a phone-sized page without a GPU, `examples/test/probe-cpu.mjs`.
   Known agreement GPU vs CPU: double slit ~1e-8, wind tunnel 7e-7, apartment 2.8e-7.
 
 ## Moving a library from JavaScript to quiri
@@ -271,8 +272,7 @@ What made compiled quiri fast (all outside built apps too):
   recursion that walks or builds a long list that way is quadratic. Use map, filter, foldl, sum
   (fused into loops) or range where you can.
 - Definitions are in page order in notebooks; in apps a name must be defined before a value uses it.
-- `site/test/probe-*.mjs` are older, ad hoc probes: they assume paths and options from the old
-  setup. Prefer `smoke.mjs`. Don't leave headless Chrome processes running.
+- Don't leave headless Chrome processes running after a browser test.
 - `build-vendor.mjs` needs network access to npm (simple-statistics, apache-arrow).
 - The preview host of the site allows 512 files; the build removes unneeded files (among them the 90
   per-plugin settings schemas: JupyterLite reads only `all.json` and `all_federated.json`) and fails above
