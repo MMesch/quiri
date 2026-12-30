@@ -1,4 +1,4 @@
-# Serve the deploy folder like an artifact host: under a sub-path, with a strict CSP, inside a
+# Serve the built site the way a strict static host would: under a sub-path, with a strict CSP, inside a
 # sandboxed iframe of a wrapper page.  python3 serve.py PORT [eval|noeval] [sameorigin|opaque]
 import http.server, sys, os, functools
 port, ev, so = int(sys.argv[1]), sys.argv[2], sys.argv[3]

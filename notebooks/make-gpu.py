@@ -145,7 +145,7 @@ plot [ diverging .x .y .t (range 0 (side / 2 * side / 2) |> map (\j ->
   |> titled "Two rings of waves, crossing" "" |> size 320 320
 """)
 n.md(r"""
-Where a crest of one ring meets a crest of the other, the water is twice as high; where a crest meets a trough, it is flat. That is interference, the same as in the [double slit](https://claude.ai/artifact/RHXzkp2QJpCUk6g7jkipYa) app, which runs its wave with `gpu.repeat` (the same thing as a command in an app).
+Where a crest of one ring meets a crest of the other, the water is twice as high; where a crest meets a trough, it is flat. That is interference, the same as in the [double slit](https://github.com/mmesch/qurio/tree/main/examples/double-slit) app, which runs its wave with `gpu.repeat` (the same thing as a command in an app).
 
 A slice through the middle row, across both stones:
 """)

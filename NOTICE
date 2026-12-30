@@ -15,8 +15,16 @@ The built kernel extension and built apps bundle third-party code, each under it
   Software Foundation.
 - flatbuffers (a dependency of Apache Arrow): Apache License 2.0, Copyright Google Inc.
 
+Full licence texts: built apps carry THIRD-PARTY-LICENSES.txt (written by
+packages/qurio/build-licenses.mjs); the kernel's vendored packages carry
+assets/qurio/THIRD-PARTY-LICENSES.txt (written by packages/qurio/build-vendor.mjs); the kernel
+extension carries third-party-licenses.json (written by the JupyterLab builder).
+
 The notebook site also includes:
 
-- jupyterlab-mobile 0.6.0 (site/third_party, a wheel): BSD-3-Clause.
+- site/index.html and site/boot.js, from JupyterLite, with splash styles adapted from JupyterLab:
+  BSD-3-Clause, Copyright (c) Jupyter Development Team. The notices are kept in the files.
+- jupyterlab-mobile 0.6.0 (site/third_party, a prebuilt wheel): BSD-3-Clause, Copyright (c) 2026,
+  jupyterlab-mobile contributors.
 
 Data files have their own terms: see DATA-LICENSES.md.

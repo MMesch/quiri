@@ -19,8 +19,9 @@ What the language has:
   path: a step function written in plain qurio is turned into WebGPU compute passes, with a CPU
   fallback that gives the same answers.
 
-The notebooks run in [JupyterLite](https://jupyterlite.readthedocs.io) with
-[jupyterlab-mobile](https://pypi.org/project/jupyterlab-mobile/) for a phone-friendly layout.
+The notebooks run in [JupyterLite](https://jupyterlite.readthedocs.io) with jupyterlab-mobile, a
+companion extension for a phone-friendly layout (its source will be published separately; the site
+uses a prebuilt wheel in `site/third_party` until then).
 
 ## Layout
 
@@ -63,8 +64,18 @@ qurio is an experiment, written quickly and tested mostly through its notebooks.
 change. Its type system has index types and refinements, not full dependent types; the units and
 Curry–Howard notebooks explain what that means next to a proof assistant such as Lean.
 
+## How it was made
+
+qurio was written with Claude, Anthropic's AI model, under the direction of its author. `CLAUDE.md`
+holds the working notes used for that.
+
+The simulation apps (wind tunnel, apartment ventilation, waves) and the virus models are
+illustrations at low resolution, made to show the language. They are not validated engineering or
+scientific tools.
+
 ## License
 
 The code is under the BSD 3-Clause License (see `LICENSE`). The data files in `notebooks/content`
 have their own licences and sources, listed in `DATA-LICENSES.md`. Bundled third-party code is
-listed in `NOTICE`.
+listed in `NOTICE`; built apps carry a `THIRD-PARTY-LICENSES.txt`. Security notes are in
+`SECURITY.md`.

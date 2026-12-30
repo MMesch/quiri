@@ -281,6 +281,6 @@ view s := ui.column [
   ui.row [ ui.imageInput "Use a picture" boxCols boxRows Picture, ui.toggle "Erase when drawing" s.erase Erase ],
   ui.slider "Reynolds number (how fast and big, against how sticky)" 20 220 s.re Reynolds,
   ui.row [ ui.choose "Show" ["Spin", "Speed"] s.look Show, ui.toggle "Smoke" s.smoke Smoke, ui.button "Start the wind again" Again ],
-  ui.note "Drawing: touch or drag on the tunnel. A picture: dark parts become the shape (a dark shape on a light or clear background works best). The drag and lift coefficients are the push on the shape along and across the wind, divided by the wind's pressure and the shape's height." ]
+  ui.note "Drawing: touch or drag on the tunnel. A picture: dark parts become the shape (a dark shape on a light or clear background works best). The drag and lift coefficients are the push on the shape along and across the wind, divided by the wind's pressure and the shape's height. This is an illustration on a coarse grid at low Reynolds numbers, not a validated tool: real drag and lift differ." ]
 
 main := ui.program { init = start, start = ui.batch [gpu.status Processor, ui.nextFrame Frame], update = update, view = view }

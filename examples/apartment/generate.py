@@ -274,7 +274,7 @@ view s := ui.column [
   ui.row [ ui.choose "Show" ["Fresh air", "Stale air"] s.look Look, ui.toggle "Smoke" s.smoke Smoke, ui.button "Start again with stale air" Again ],
   ui.slider "A slice from above, at this height (cells of 25 cm)" 1 10 s.height Height,
   ui.pixels (slice s) (\p -> Look s.look),
-  ui.note "The rooms: living room, kitchen and bedroom 1 along the north side (top of the slice); the hall across the middle and the entrance on the east; bedroom 2 and the two bathrooms along the south. Closed doors keep a gap underneath (here one cell, 25 cm: much more than a real one, but it shows the way the air takes). Time runs much faster than in a real apartment; the percentages are the share of fresh air in each room." ]
+  ui.note "The rooms: living room, kitchen and bedroom 1 along the north side (top of the slice); the hall across the middle and the entrance on the east; bedroom 2 and the two bathrooms along the south. Closed doors keep a gap underneath (here one cell, 25 cm: much more than a real one, but it shows the way the air takes). Time runs much faster than in a real apartment; the percentages are the share of fresh air in each room. An illustration on a coarse grid, not a ventilation design tool." ]
 
 main := ui.program {{ init = start, start = ui.batch [gpu.status Processor, ui.nextFrame Frame], update = update, view = view }}
 '''

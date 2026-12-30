@@ -5,7 +5,6 @@
 --><html>
 <head>
     <title>qurio notebooks</title>
-    <meta name="claude:search" content="A JupyterLite notebook environment running entirely in the browser, with a touch-friendly mobile layout. It opens a tour of qurio, a small typed functional language compiled to JavaScript in the page, with notebooks on refinement types and proofs, laws tested on random values, and a Palmer penguins data analysis with tables and Vega-Lite charts. Similar to Jupyter, Observable or a data science notebook.">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="Description" content="WASM powered Jupyter running in the browser.">
@@ -242,7 +241,7 @@
               // (Run all, Autorun, ...) before the first tap
               nb.revealed.then(() => {
                 try { (nb.content.activeCell || nb.content).node.focus(); } catch (e) {}
-                // inside the artifact frame focus only arrives with the first tap: until then,
+                // inside a sandboxed iframe focus only arrives with the first tap: until then,
                 // tell JupyterLab's focus tracker which document is current
                 const t = app.shell._tracker;
                 if (!app.shell.currentWidget && t && t.has(nb) && typeof t._setWidgets === 'function') t._setWidgets(nb, null);

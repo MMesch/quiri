@@ -6,7 +6,7 @@
     "build": "tsc && npm run build:labextension && npm run build:app && node build-assets.mjs",
     "build:labextension": "node \"$(node -p \"require.resolve('@jupyter/builder/lib/build-labextension.js')\")\" --core-package-file $JUPYTERLAB_CORE_PACKAGE .",
     "test": "tsc && node --test test/*.test.mjs",
-    "build:app": "esbuild src/app-main.ts --bundle --format=esm --minify --target=es2020 --outfile=dist/qurio-app.js --log-level=warning"
+    "build:app": "esbuild src/app-main.ts --bundle --format=esm --minify --target=es2020 --outfile=dist/qurio-app.js --metafile=dist/qurio-app.meta.json --log-level=warning && node build-licenses.mjs"
   },
   "keywords": [
     "jupyterlab-extension",

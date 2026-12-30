@@ -94,6 +94,7 @@ mkdirSync(out, { recursive: true });
 const bundle = join(here, 'dist/qurio-app.js');
 if (!existsSync(bundle)) { console.error(red('qurio build: the app script is missing (dist/qurio-app.js); run the package build first')); process.exit(1); }
 copyFileSync(bundle, join(out, 'qurio-app.js'));
+if (existsSync(join(here, 'dist/qurio-app.LICENSES.txt'))) copyFileSync(join(here, 'dist/qurio-app.LICENSES.txt'), join(out, 'THIRD-PARTY-LICENSES.txt'));
 copyFileSync(path, join(out, 'main.qr'));
 for (const f of read) { const to = join(out, f); mkdirSync(dirname(to), { recursive: true }); copyFileSync(join(dir, f), to); }
 const titleOf = /ui\.page\s+"([^"]*)"/.exec(code)?.[1] ?? basename(file, '.qr');
@@ -128,4 +129,4 @@ writeFileSync(join(out, 'index.html'), `<!DOCTYPE html>
 `);
 const shown = (p) => { const r = relative(process.cwd(), p) || '.'; return r.startsWith('..') ? p : r; };
 const size = readdirSync(out).reduce((a, f) => a + statSync(join(out, f)).size, 0);
-console.log(`built ${shown(out)}/: index.html, qurio-app.js, main.qr${read.size ? ', ' + [...read].join(', ') : ''} (${(size / 1e6).toFixed(1)} MB). Open index.html through a web server, e.g.  npx serve ${shown(out)}`);
+console.log(`built ${shown(out)}/: index.html, qurio-app.js, THIRD-PARTY-LICENSES.txt, main.qr${read.size ? ', ' + [...read].join(', ') : ''} (${(size / 1e6).toFixed(1)} MB). Open index.html through a web server, e.g.  npx serve ${shown(out)}`);

@@ -43,3 +43,18 @@ for (const name of pkgs) {
   console.error(`${name}@${pj.version}: ${Object.keys(files).length} declaration files`);
 }
 writeFileSync(join(out, 'index.json'), JSON.stringify(index, null, 1));
+
+// licence notices of everything vendored (the packages above, apache-arrow and their dependencies)
+const nm = join(npmDir, 'node_modules');
+const notices = [];
+for (const top of readdirSync(nm).sort()) {
+  for (const name of top.startsWith('@') ? readdirSync(join(nm, top)).map(n => `${top}/${n}`) : [top]) {
+    const dir = join(nm, name);
+    if (!existsSync(join(dir, 'package.json')) || name.startsWith('@types/') || name === 'undici-types') continue;
+    const pj = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+    const f = readdirSync(dir).find(x => /^(licen[cs]e|copying)(\.|$)/i.test(x));
+    notices.push(`${pj.name} ${pj.version} (${pj.license})\n${'-'.repeat(60)}\n` + (f ? readFileSync(join(dir, f), 'utf8').trim() : `License: ${pj.license}`));
+    for (const extra of ['NOTICE', 'NOTICE.txt']) if (existsSync(join(dir, extra))) notices.push(readFileSync(join(dir, extra), 'utf8').trim());
+  }
+}
+writeFileSync(join(here, 'assets/qurio/THIRD-PARTY-LICENSES.txt'), 'Third-party software vendored into the qurio kernel (assets/qurio).\n\n' + notices.join('\n\n\n') + '\n');
