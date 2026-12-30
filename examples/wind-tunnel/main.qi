@@ -234,7 +234,7 @@ update msg s := match msg with
       let ready = if s.painted then { (withShape "Draw your own" s.solid s) with painted = false } else s in
       { state = ready, cmd = gpu.repeat ready.perFrame (step ready.world) ready.flow (\f -> Stepped ready.gen (asLists f)) }
   | Stepped g f -> { state = if g == s.gen then stepped s (asVecs f) else s, cmd = ui.nextFrame Frame }
-  | Processor p -> ui.only { s with processor = p, perFrame = if nth (split ":" p) 0 == "GPU" then gpuSteps else cpuSteps }
+  | Processor p -> ui.only { s with processor = p, perFrame = if head (split ":" p) == Some "GPU" then gpuSteps else cpuSteps }
   | Shape name -> ui.only { (withShape name (shapeNamed name) s) with dots = [] }
   | Picture dark -> ui.only (withShape "Your picture" (fromPicture dark) s)
   | Touch p -> ui.only { s with solid = paint s.solid p.x p.y (if s.erase then 0 else 1), painted = true, shape = "Draw your own" }

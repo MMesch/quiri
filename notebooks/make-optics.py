@@ -95,7 +95,6 @@ n.code("""
 before := map pairMass events
 after := map pairMass calibrated
 
-median xs := let s = sortBy (it) xs in withDefault 0 (head (drop (floor (length s / 2)) s))
 -- the compiler cannot know a median is non-zero, so the division below is checked when it runs
 markdown ("Median pair mass: " ++ fmt 3 (median before) ++ " GeV before, " ++ fmt 3 (median after) ++ " GeV after, a ratio of " ++ fmt 5 (median after / median before)
   ++ " for a momentum scale of " ++ fmt 5 scale ++ ".")

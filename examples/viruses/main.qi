@@ -31,15 +31,21 @@ noise i := let v = sin (i * 12.9898 + 78.233) * 43758.5453 in v - floor v
 spread n := range 0 n |> map (\i -> let y = 1 - 2 * (i + 0.5) / n in let r = sqrt (1 - y * y) in
   let a = i * 2.399963 in v3 (r * cos a) y (r * sin a))
 
+-- every pair, and every triple, of different elements of a list, each once
+pairsOf xs := match xs with
+  | [a, ..rest] -> append (map (\b -> { a = a, b = b }) rest) (pairsOf rest)
+  | [] -> []
+triplesOf xs := match xs with
+  | [a, ..rest] -> append (map (\p -> { a = a, b = p.a, c = p.b }) (pairsOf rest)) (triplesOf rest)
+  | [] -> []
+
 -- the icosahedron: 12 corners; its 20 faces are the triples of corners that are 2 apart from each other
 golden := (1 + sqrt 5) / 2
 corners := [v3 0 1 golden, v3 0 1 (0 - golden), v3 0 (0 - 1) golden, v3 0 (0 - 1) (0 - golden),
   v3 1 golden 0, v3 1 (0 - golden) 0, v3 (0 - 1) golden 0, v3 (0 - 1) (0 - golden) 0,
   v3 golden 0 1, v3 golden 0 (0 - 1), v3 (0 - golden) 0 1, v3 (0 - golden) 0 (0 - 1)]
 near a b := abs (dist a b - 2) < 0.01
-faces := range 0 12 |> flatMap (\i -> range (i + 1) 12 |> flatMap (\j -> range (j + 1) 12
-  |> filter (\k -> near (nth corners i) (nth corners j) && near (nth corners j) (nth corners k) && near (nth corners i) (nth corners k))
-  |> map (\k -> { a = nth corners i, b = nth corners j, c = nth corners k })))
+faces := triplesOf corners |> filter (\t -> near t.a t.b && near t.b t.c && near t.a t.c)
 
 -- the points of a triangular lattice with n steps per edge on every face, each once
 lattice n := faces |> flatMap (\f -> range 0 (n + 1) |> flatMap (\i -> range 0 (n + 1 - i) |> map (\j ->
@@ -47,7 +53,7 @@ lattice n := faces |> flatMap (\f -> range 0 (n + 1) |> flatMap (\i -> range 0 (
   |> foldl (\seen q -> if any (\o -> dist o.p q.p < 0.01) seen then seen else append seen [q]) []
 
 -- ---------------------------------------------------------------- adenovirus
-adenoR := 46 / len (nth corners 0)          -- the capsid is about 92 nm from corner to corner
+adenoR := 46 / len (first corners)          -- the capsid is about 92 nm from corner to corner
 adenoGrid := lattice 5
 hexons := adenoGrid |> filter (\q -> q.corner == false) |> map (\q -> at (times adenoR q.p) (unit q.p) 1)
 pentons := adenoGrid |> filter (.corner) |> map (\q -> at (times adenoR q.p) (unit q.p) 1)
@@ -116,11 +122,11 @@ fluR := 50
 fluPoints := spread 375
 haSpikes := range 0 375 |> filter (\i -> i % 5 != 0) |> map (\i -> let d = nth fluPoints i in at (times fluR d) d 1)
 naSpikes := range 0 375 |> filter (\i -> i % 5 == 0) |> map (\i -> let d = nth fluPoints i in at (times fluR d) d 1)
-m2 := range 0 7 |> map (\i -> let d = nth (spread 7) i in let e = unit (plus d (v3 0.31 0.17 0.23)) in at (times (fluR - 1.5) e) e 1)
+m2 := spread 7 |> map (\d -> let e = unit (plus d (v3 0.31 0.17 0.23)) in at (times (fluR - 1.5) e) e 1)
 -- the eight segments differ in length, so each is a part of its own; they share one id, and so are picked together
 rnpLengths := [62, 58, 54, 50, 46, 42, 38, 34]
-rnpParts := range 0 8 |> map (\i -> let a = i * 2 * pi / 7 in let r = if i == 0 then 0 else 13 in let l = nth rnpLengths i in
-  part "rnp" "RNA segments (RNPs)" "#7ee0b0" "cylinder" 5.5 l [at (v3 (r * cos a) (40 - l) (r * sin a)) up 1])
+rnpParts := zipWith (\i l -> let a = i * 2 * pi / 7 in let r = if i == 0 then 0 else 13 in
+  part "rnp" "RNA segments (RNPs)" "#7ee0b0" "cylinder" 5.5 l [at (v3 (r * cos a) (40 - l) (r * sin a)) up 1]) (range 0 8) rnpLengths
 
 influenza := {
   name = "Influenza A virus",

@@ -240,7 +240,7 @@ stepped s f :=
 update msg s := match msg with
   | Frame t -> { state = s, cmd = gpu.repeat s.perFrame (step s.world) s.flow (\f -> Stepped s.gen (asLists f)) }
   | Stepped g f -> { state = if g == s.gen then stepped s (asVecs f) else s, cmd = ui.nextFrame Frame }
-  | Processor p -> ui.only { s with processor = p, perFrame = if nth (split ":" p) 0 == "GPU" then gpuSteps else cpuSteps }
+  | Processor p -> ui.only { s with processor = p, perFrame = if head (split ":" p) == Some "GPU" then gpuSteps else cpuSteps }
   | Doors d -> let open = d == "Open" in let w = worldOf open s.q in
       ui.only { s with open = open, world = w, flow = refill s.world.solid w.solid s.flow, gen = s.gen + 1 }
   | Airflow pct -> ui.only { s with q = pct / 100, world = { s.world with q = pct / 100 }, gen = s.gen + 1 }

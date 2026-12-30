@@ -134,8 +134,8 @@ ripple keep w :=
   { speed = speed, height = vzip (\k h -> k * h) keep (w.height + speed) }
 
 -- two stones dropped at once
-drop cx cy i := exp (0 - ((xOf i - cx) ^ 2 + (yOf i - cy) ^ 2) / 6)
-calm := { speed = like, height = matchSize like (vec (range 0 cells |> map (\i -> drop 50 64 i + drop 78 64 i))) }
+stone cx cy i := exp (0 - ((xOf i - cx) ^ 2 + (yOf i - cy) ^ 2) / 6)
+calm := { speed = like, height = matchSize like (vec (range 0 cells |> map (\i -> stone 50 64 i + stone 78 64 i))) }
 """)
 n.code(r"""
 later <- gpu.run 70 (ripple damp) calm

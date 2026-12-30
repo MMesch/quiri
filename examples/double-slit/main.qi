@@ -73,12 +73,9 @@ short x := if x == 0 then 0 else let p = 10 ^ (floor (log10 (abs x)) - 2) in rou
 nextSeed s := (s * 16807) % 2147483647
 uniform s := s / 2147483647
 
--- a row of the screen, drawn at random from the weights ws (u between 0 and 1)
-pick ws u := let total = sum ws in
-  let goal = u * total in
-  (range 0 (length ws) |> foldl (\acc y -> if acc.found then acc else
-     let run = acc.run + nth ws y in if run >= goal then { run = run, found = true, y = y } else { run = run, found = false, y = y })
-    { run = 0, found = false, y = 0 }).y
+-- a row of the screen, drawn at random from the weights ws (u between 0 and 1): the rows whose running total
+-- stays below u times the whole come before it
+pick ws u := min (length ws - 1) (count (it < u * sum ws) (drop 1 (scanl (+) 0 ws)))
 
 -- ---------------------------------------------------------------- the app
 type Msg = Frame Num<s> | Processor Str | Stepped Num (List Num) (List Num) | Spacing Num | Energy Num | Watch Bool | Clear | Ignore
@@ -115,7 +112,7 @@ detect dens s :=
   let due = floor (arrived * perPass) - floor (s.arrived * perPass) in
   let dots = range 0 due |> foldl (\acc _ -> { seed = nextSeed acc.seed, ys = [pick column (uniform acc.seed), ..acc.ys] }) { seed = s.seed, ys = [] } in
   { s with arrived = arrived, seed = dots.seed, profile = zipWith (\a b -> a + b) s.profile column,
-    hits = range 0 rows |> map (\y -> nth s.hits y + length (filter (it == y) dots.ys)),
+    hits = zipWith (\y h -> h + count (it == y) dots.ys) (range 0 rows) s.hits,
     total = s.total + due }
 
 through dens := range 0 n |> filter (xOf it > wallX + 2) |> map (nth dens) |> sum

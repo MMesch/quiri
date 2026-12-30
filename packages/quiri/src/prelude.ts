@@ -51,6 +51,7 @@ export const BUILTINS: [string, string, string][] = [
   ['any', '(a -> <e> Bool) -> List a -> <e> Bool', 'f=>x=>x.some(v=>f(v))'],
   ['all', '(a -> <e> Bool) -> List a -> <e> Bool', 'f=>x=>x.every(v=>f(v))'],
   ['first', '(xs : List a where length xs > 0) -> a', 'x=>x[0]'],
+  ['last', '(xs : List a where length xs > 0) -> a', 'x=>x[x.length-1]'],
   [
     'maximum',
     'Ordered a => (xs : List a where length xs > 0) -> a',

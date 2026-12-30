@@ -37,7 +37,7 @@ Effects in types: Str -> <IO> Unit prints; <Fail | e>: Fail and whatever e stand
   \\-> <E> a: a computation for later (Unit -> <E> a); effects combine as a set: <Fail, World>; %type shows them
 
 Core (always there): numbers (sqrt exp log pow abs min max floor round sin cos … pi fmt), lists (map filter foldl
-  flatMap each length sum range take drop reverse append concat sortBy groupBy unique count any all first maximum
+  flatMap each length sum range take drop reverse append concat sortBy groupBy unique count any all first last maximum
   minimum head find scanl zipWith zip linspace), vectors (vec norm dot),
   x as km: a quantity shown in a unit you choose (checked to be the same kind; for showing, written last),
   complex numbers (3 + 4i : Complex; re im conj abs phase cis toComplex complex; Complex<m> carries units), text (show split join strLen parseNum), Opt and withDefault, print,

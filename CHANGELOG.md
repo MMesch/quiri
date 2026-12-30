@@ -5,6 +5,10 @@ before 1.0, a minor version may change the language.
 
 ## Unreleased
 
+- `last`, the last element of a list (beside `first`; both need a list the checker knows is not empty).
+- Notebooks and examples use the language's own tools where they had worked around them: the Z boson fit and
+  the finite-element shape gradients by automatic differentiation (`minimize`, `gradient`), Rayleigh's
+  equation by Newton steps with exact derivatives, fits through `stats`, and fewer index tricks.
 - Faster arithmetic outside loops too: recursive functions such as fib run at 1.2x hand-written JavaScript
   (was 2.3x), a match inside a fold at 0.7x (was 2.0x), record updates at 1.0x (was 1.3x).
 - The notebook site no longer carries a prebuilt jupyterlab-mobile: its build downloads the companion

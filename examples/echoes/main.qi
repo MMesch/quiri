@@ -85,7 +85,7 @@ migrate s shotX :=
 fire s x := { s with sources = [{ cell = cell x 1, start = 0, amp = 3.4 }], sim = wave.start s.w, ref = wave.start s.plain,
   shots = append s.shots [x], listening = true, record = [] }
 
-finish s := let shotX = nth s.shots (length s.shots - 1) in
+finish s := let shotX = last s.shots in
   { s with listening = false, echoMap = zipWith (\a b -> a + b) s.echoMap (migrate s shotX) }
 
 tick s := if s.listening == false then s

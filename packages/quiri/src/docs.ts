@@ -25,6 +25,7 @@ export const DOCS: Record<string, string> = {
   any: 'whether some element passes p',
   all: 'whether every element passes p',
   first: 'the first element',
+  last: 'the last element',
   maximum: 'the largest element',
   minimum: 'the smallest element',
   nth: 'the element at a position, counted from 0',
