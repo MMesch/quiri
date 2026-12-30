@@ -16,7 +16,7 @@ All from the repository root unless noted.
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
 | TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
-| Unit tests (96, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
+| Unit tests (107, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
@@ -25,7 +25,7 @@ All from the repository root unless noted.
 | Build an app | `node packages/quiri/bin/quiri.mjs build examples/X/main.qi -o out/X` |
 | Regenerate the apartment app | `python3 examples/apartment/generate.py examples/apartment/main.qi` |
 | Build the site | `npm run site` → `site/_build/app` |
-| Serve it like the artifact host | `python3 site/test/serve.py 8771 eval sameorigin` (the kernel needs eval) |
+| Serve it like the preview host (512 files, `/a/x7/` path) | `python3 site/test/serve.py 8771 eval sameorigin` (the kernel needs eval) |
 | Smoke-test a notebook in headless Chrome | `node site/test/smoke.mjs 8771 units.ipynb` |
 | Size and speed against the baseline (after a build) / write a new baseline | `npm run bench` / `npm run bench -- --update` |
 
@@ -91,7 +91,9 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   when the kernelspec has `metadata.debugger: true` (kernel_info is not enough), and its variable tree shows
   a value only for Python type names, so for `clientID: "jupyterlab"` numbers are typed int/float, booleans
   bool, and other types are left out. JupyterLite ships that debugger from 0.10. Tests:
-  `site/test/debug-lite.mjs` (the protocol in JupyterLite), `site/test/jupyterlab-debugger.mjs` (JupyterLab's
+  `site/test/debug-lite.mjs` (the protocol in JupyterLite; these browser tests run on a site from
+  `site/test/build-test-site.sh OUT [EXTENSION...]`, with `site/test/cdp.mjs` as their Chrome client),
+  `site/test/jupyterlab-debugger.mjs` (JupyterLab's
   debugger UI on a 0.10 site; headless Chrome needs focus emulation, or JupyterLab never has a current
   notebook), `site/test/mobile-debugger.mjs PORT [quiri|xpython]` (jupyterlab-mobile's debugger in a phone
   viewport with touch events, and its values beside lines at desktop size) and `test_debugger` (server).

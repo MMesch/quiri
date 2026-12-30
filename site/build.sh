@@ -39,7 +39,7 @@ find "$app/build/schemas" -mindepth 1 -type f ! -name 'all*.json' -delete
 find "$app/build/schemas" -mindepth 1 -type d -empty -delete
 n=$(find "$app" -type f | wc -l)
 echo "built site/_build/app: $n files"
-# the artifact host's preview takes at most 512 files
+# the preview host the site was first published on takes at most 512 files
 [ "$n" -le 512 ] || { echo "site: $n files, more than the 512 the preview host allows" >&2; exit 1; }
 
 # --apps: every example app, built with quiri build, under apps/<name>/, sharing one copy of the app

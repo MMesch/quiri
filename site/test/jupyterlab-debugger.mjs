@@ -1,6 +1,6 @@
 // JupyterLab's own debugger UI with the quiri JupyterLite kernel (JupyterLite >= 0.10 ships the debugger).
-// Usage: node site/test/jupyterlab-debugger.mjs PORT  (a site built with jupyterlab-reactive's test/e2e/build-site.sh)
-import { browser, sleep } from '../../../jupyterlab-reactive/test/e2e/cdp.mjs';
+// Usage: node site/test/jupyterlab-debugger.mjs PORT  (a site built with site/test/build-test-site.sh)
+import { browser, sleep } from './cdp.mjs';
 const fails = [];
 const expect = (ok, what) => {
   if (!ok) fails.push(what);

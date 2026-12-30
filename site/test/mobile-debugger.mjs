@@ -2,8 +2,8 @@
 // tapping a line number, run, stop, values beside lines, step over, the Variables drawer, continue; then at
 // desktop size, values beside lines without a debug session (if the kernel offers them).
 // Usage: node site/test/mobile-debugger.mjs PORT [quiri|xpython] [NOTEBOOK]
-// (a JupyterLite >= 0.10 site with jupyterlab-mobile; jupyterlab-reactive's test/e2e/build-site.sh builds one)
-import { browser, sleep } from '../../../jupyterlab-reactive/test/e2e/cdp.mjs';
+// (a JupyterLite >= 0.10 site with jupyterlab-mobile; site/test/build-test-site.sh builds one, given jupyterlab-mobile's labextension)
+import { browser, sleep } from './cdp.mjs';
 
 const [port, kernel = 'quiri', path = kernel === 'quiri' ? 'quiri.ipynb' : 'debug.ipynb'] = process.argv.slice(2);
 const K = {

@@ -1,14 +1,16 @@
 // The debugger in JupyterLite: debug requests through JupyterLab's kernel connection to quiri's in-browser
 // kernel (which catches them; JupyterLite's base kernel drops them). Serve a site with quiri's kernel and a
-// notebook quiri.ipynb (jupyterlab-reactive's test/e2e/build-site.sh makes one), then:
+// notebook quiri.ipynb (site/test/build-test-site.sh makes one), then:
 //   node site/test/debug-lite.mjs PORT
 import assert from 'node:assert/strict';
-import { browser, sleep } from '../../../jupyterlab-reactive/test/e2e/cdp.mjs';
+import { browser, sleep } from './cdp.mjs';
 
 const port = process.argv[2];
 const b = await browser({ port: 9370 });
 await b.send('Page.navigate', { url: `http://127.0.0.1:${port}/lab/index.html` });
-for (let i = 0; i < 120 && !(await b.eval('!!window.jupyterapp')); i++) await sleep(500);
+// on JupyterLite 0.10 the app object exists before its commands are registered
+for (let i = 0; i < 120 && !(await b.eval("!!window.jupyterapp?.commands.hasCommand('docmanager:open')")); i++)
+  await sleep(500);
 await b.eval(
   `window.jupyterapp.commands.execute('docmanager:open', {path: 'quiri.ipynb', factory: 'Notebook', kernel: {name: 'quiri'}}).then(() => 1)`
 );
