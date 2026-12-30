@@ -59,4 +59,3 @@ export const CF_UNITS: Record<string, string> = {
 };
 
 /** The runtime: rt.g (evaluated in the page with the rest of the runtime). No template literals here. */
-export { GRID_RUNTIME } from './runtime/text.js';

@@ -31,4 +31,3 @@ export const GPU_BUILTINS: [string, string, string][] = [
 export const GPU_NAMES = GPU_BUILTINS.map(b => b[0].slice(4));
 
 /** runtime: rt.gpu (the device, buffers kept on the GPU, shaders, the command) */
-export { GPU_RUNTIME } from './runtime/text.js';

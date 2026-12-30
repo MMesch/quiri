@@ -1,35 +1,39 @@
 {
  "size": {
   "compiler core (min)": 221771,
-  "compiler core (gzip)": 65949,
-  "session at start (min)": 446860,
-  "session at start (gzip)": 143235,
-  "session, loaded later (min)": 22376,
-  "session, loaded later (gzip)": 8974,
-  "runtime text (min)": 75165,
-  "runtime text (gzip)": 27426,
+  "compiler core (gzip)": 65953,
+  "session at start (min)": 410894,
+  "session at start (gzip)": 130143,
+  "session, loaded later (min)": 59526,
+  "session, loaded later (gzip)": 22975,
+  "session, all files (min)": 470420,
+  "session, all files (gzip)": 152910,
+  "runtime text (min)": 38213,
+  "runtime text (gzip)": 13839,
   "compiled libraries (min)": 72385,
   "compiled libraries (gzip)": 16172,
-  "jupyterlite kernel at start (min)": 478501,
-  "jupyterlite kernel at start (gzip)": 150704,
-  "jupyterlite kernel, loaded later (min)": 22481,
-  "jupyterlite kernel, loaded later (gzip)": 9101
+  "jupyterlite kernel at start (min)": 442724,
+  "jupyterlite kernel at start (gzip)": 137765,
+  "jupyterlite kernel, all files (min)": 502978,
+  "jupyterlite kernel, all files (gzip)": 160868,
+  "jupyterlite kernel, loaded later (min)": 60254,
+  "jupyterlite kernel, loaded later (gzip)": 23176
  },
  "speed": {
-  "recursion (fib 27)": 2.36,
-  "fused loop (sum of squares, 1e6)": 0.579,
-  "tail loop (1e7 steps)": 1.004,
-  "match in foldl (1e6 shapes)": 2.31,
-  "record updates (1e6)": 1.357
+  "recursion (fib 27)": 2.309,
+  "fused loop (sum of squares, 1e6)": 0.552,
+  "tail loop (1e7 steps)": 0.998,
+  "match in foldl (1e6 shapes)": 2.152,
+  "record updates (1e6)": 1.343
  },
  "compile": {
-  "compile per item": 0.0436,
-  "parse per item": 0.0021,
-  "check per item": 0.039,
-  "codegen per item": 0.0025,
-  "new session": 0.166
+  "compile per item": 0.0359,
+  "parse per item": 0.0015,
+  "check per item": 0.0322,
+  "codegen per item": 0.0021,
+  "new session": 0.198
  },
  "memory": {
-  "new session heap (MB)": 2.06
+  "new session heap (MB)": 1.98
  }
 }

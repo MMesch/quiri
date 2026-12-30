@@ -44,4 +44,3 @@ flip p := Sample (bernoulli p)
 export const BAYES_NAMES = [...BAYES_BUILTINS.map(b => b[0]), 'flip'];
 
 /** The runtime part: attached as $rt.b. No template literals inside (it is itself in one). */
-export { BAYES_RUNTIME } from './runtime/text.js';

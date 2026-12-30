@@ -108,4 +108,3 @@ export const UI_BUILTINS: [string, string, string][] = [
 export const UI_NAMES = UI_BUILTINS.map(b => b[0].slice(3));
 
 /** attached as $rt.ui; no template literals inside */
-export { UI_RUNTIME } from './runtime/text.js';

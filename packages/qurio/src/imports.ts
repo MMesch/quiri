@@ -39,6 +39,7 @@ export async function importModule(
   if (!MODULES[it.module] || (FILE_MODULES.has(it.module) && !ses.moduleFiles.has(it.module)))
     await loadModuleFile(ses, it);
   const mod = MODULES[it.module];
+  if (mod && !FILE_MODULES.has(it.module)) await ses.loadRuntimes(it.module);
   if (!mod)
     throw new QurioError(
       `there is no module '${it.module}'; the modules are ${Object.keys(MODULES).join(', ')} (everything else is always there)`,

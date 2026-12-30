@@ -11,15 +11,10 @@ import { rowExpressions } from './rows.js';
 import { cellItems, cellLabel, freeNames, namesUsed, questionMarks, withoutQuestion } from './names.js';
 import { BUILTINS, PRELUDE, RUNTIME } from './prelude.js';
 import { MODULES, qualified, resolveModules } from './modules.js';
-import { GRID_RUNTIME, CF_UNITS } from './grids.js';
-import { BAYES_RUNTIME } from './bayes.js';
+import { CF_UNITS } from './grids.js';
 import { LAZY_RUNTIME } from './lazy.js';
-import { SPACE_RUNTIME } from './space.js';
-import { UI_RUNTIME } from './ui.js';
-import { GPU_RUNTIME } from './gpu.js';
 import { registerApp, registerScene, APP_MIME } from './apps.js';
 import { AD_RUNTIME } from './ad.js';
-import { TABLE_RUNTIME } from './tables.js';
 import { Memo } from './memo.js';
 import { Provenance } from './why.js';
 import { QurioError, parseItem, parseType, splitItems, type Expr, type Item } from './syntax.js';
@@ -27,6 +22,7 @@ import { COMPILED_LIBS } from './libs/compiled.js';
 import { type CompiledLibrary, type Primitive } from './library.js';
 import { loadHelpTexts } from './helptexts.js';
 import {
+
   BOOL,
   JS,
   NUM,
@@ -44,6 +40,28 @@ import {
   unitsMode,
   type Type
 } from './types.js';
+
+/** The runtimes that load with a module, on its first import (a separate file each in the browser build). */
+const RUNTIME_FILES: Record<string, () => Promise<{ TEXT: string }>> = {
+  grids: () => import('./runtime/text-grids.js'),
+  space: () => import('./runtime/text-space.js'),
+  bayes: () => import('./runtime/text-bayes.js'),
+  gpu: () => import('./runtime/text-gpu.js'),
+  ui: () => import('./runtime/text-ui.js'),
+  tables: () => import('./runtime/text-tables.js')
+};
+/** Which runtimes a module needs, in order (space reads grids; ui.scene packs space's scenes). */
+export const MODULE_RUNTIMES: Record<string, string[]> = {
+  grids: ['grids'],
+  space: ['grids', 'space'],
+  bayes: ['bayes'],
+  gpu: ['gpu'],
+  ui: ['grids', 'space', 'ui'],
+  tables: ['tables']
+};
+/** A built-in whose JavaScript reads one of these runtimes as it is defined (not when called): defined at import. */
+const READS_LATER_RUNTIME = /^\$rt\.(g|b|t|ui|gpu|sp)\b/;
+
 
 
 export interface Realm {
@@ -193,14 +211,11 @@ export class Session {
     this.pureModules.clear();
     this.env = {};
     this.rt = this.realm.fn([], `return ${RUNTIME}`)();
-    this.rt.g = this.realm.fn([], `return ${GRID_RUNTIME}`)()(this.rt); // grids and Zarr
-    this.rt.b = this.realm.fn([], `return ${BAYES_RUNTIME}`)()(this.rt); // probabilistic models
     this.rt.z = this.realm.fn([], `return ${LAZY_RUNTIME}`)()(this.rt); // lazy sequences
     this.rt.ar = this.realm.fn([], `return ${AD_RUNTIME}`)()(this.rt); // arithmetic that also takes dual numbers
-    this.rt.t = this.realm.fn([], `return ${TABLE_RUNTIME}`)()(this.rt); // table verbs
-    this.rt.ui = this.realm.fn([], `return ${UI_RUNTIME}`)()(this.rt); // apps (ui.ts)
-    this.realm.fn([], `return ${GPU_RUNTIME}`)()(this.rt); // gpu.repeat (gpu.ts)
-    this.realm.fn([], `return ${SPACE_RUNTIME}`)()(this.rt); // 3D views (space.ts)
+    // grids, bayes, gpu, space, ui and tables load with their module (loadRuntimes)
+    this.loadedRuntimes.clear();
+    this.laterBuiltins.clear();
     // an app (or a piece of one) shown in a notebook: kept on the page, and drawn by the app renderer (ui-render.ts)
     this.rt.sceneKeep = (d: unknown) => registerScene(d);
     this.rt.appBundle = (v: any) => ({
@@ -238,9 +253,12 @@ export class Session {
     await this.item(parseItem(optLine), SILENT); // type Opt a = None | Some a (builtins use it)
     for (const l of lines.filter(l => l.startsWith('effect '))) await this.item(parseItem(l), SILENT); // effects builtins name (Sample, Factor)
     const rest = lines.filter(l => !l.startsWith('effect '));
+    for (const [n, , js] of BUILTINS) if (READS_LATER_RUNTIME.test(js)) this.laterBuiltins.set(n, js);
     const impls = this.realm.fn(
       ['$rt'],
-      `return {${BUILTINS.map(([n, , js]) => `${JSON.stringify(n)}:${js}`).join(',')}}`
+      `return {${BUILTINS.filter(([n]) => !this.laterBuiltins.has(n))
+        .map(([n, , js]) => `${JSON.stringify(n)}:${js}`)
+        .join(',')}}`
     )(this.rt);
     for (const [name, type] of BUILTINS) {
       const ast = parseType(type);
@@ -860,6 +878,31 @@ export class Session {
 
   /** names given by 'import m (...)': library functions, not the notebook's own */
   importedNames = new Set<string>();
+  /** the module runtimes loaded so far (RUNTIME_FILES) */
+  loadedRuntimes = new Set<string>();
+  /** built-ins defined only once their runtime is in: name -> JavaScript (READS_LATER_RUNTIME) */
+  laterBuiltins = new Map<string, string>();
+
+  /** Load the runtimes a module needs (once each), and define its built-ins that read them as they are defined.
+   *  Called by every import of the module: an earlier state that a cell starts from may not have them. */
+  async loadRuntimes(module: string): Promise<void> {
+    for (const r of MODULE_RUNTIMES[module] ?? []) {
+      if (this.loadedRuntimes.has(r)) continue;
+      const { TEXT } = await RUNTIME_FILES[r]();
+      const made = this.realm.fn([], `return ${TEXT}`)()(this.rt);
+      // grids, bayes, ui and tables return their part of $rt; gpu and space attach theirs themselves
+      if (r === 'grids') this.rt.g = made;
+      else if (r === 'bayes') this.rt.b = made;
+      else if (r === 'ui') this.rt.ui = made;
+      else if (r === 'tables') this.rt.t = made;
+      this.loadedRuntimes.add(r);
+    }
+    for (const [n, js] of this.laterBuiltins) {
+      const key = n.includes('.') ? n : qualified(module, n);
+      if (!(MODULES[module]?.names.includes(n) || n.startsWith(module + '.')) || key in this.env) continue;
+      this.env[key] = this.realm.fn(['$rt'], `return ${js}`)(this.rt);
+    }
+  }
   importModule(it: Extract<Item, { k: 'use' }>, out: Output, asked = false): Promise<void> {
     return imports.importModule(this, it, out, asked);
   }

@@ -113,7 +113,13 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   (ui.ts) and `GPU_BUILTINS` (gpu.ts).
 - `runtime/*.js` the runtimes (core `rt`, ad, gpu, ui, space, bayes, lazy, tables, grids): plain
   JavaScript, one expression per file, evaluated in the session's realm. `embed-runtime.mjs` turns
-  them into the string constants in `runtime/text.ts` (generated, not committed). Edit the .js files.
+  them into string constants (generated, not committed; edit the .js files): core, ad and lazy in
+  `runtime/text.ts`, evaluated at session start; grids, bayes, gpu, space, ui and tables in
+  `runtime/text-<name>.ts` each, loaded with a dynamic import the first time their module is imported
+  (`Session.loadRuntimes`, `MODULE_RUNTIMES`: space needs grids, ui needs grids and space). In the browser
+  build each is its own file. Built-in JavaScript may use these runtimes inside function bodies; one that
+  reads one as it is defined (`$rt.ui.none`) is defined on import (`READS_LATER_RUNTIME`). A module's names
+  are usable only after `import`, so nothing reaches a runtime before it is loaded.
 - `libs/<name>/` the libraries written in qurio: `*.qr` source and `lib.json` (`module`, `about`,
   optional `after: [...]`). `compile-libs.mjs` (part of `npm run tsc`) compiles them after tsc into
   `libs/compiled.ts` / `lib/libs/compiled.js` (generated): each definition's JavaScript, plus the
@@ -130,8 +136,7 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   import the session starts after init: a separate file in the browser build, 9 KB gzipped off the start).
   Never import them statically; read them with `helpTexts()` (undefined until they arrive) or await
   `loadHelpTexts()`.
-- `session.ts` a notebook session: cells, running and checking items, loads `UI_RUNTIME` and
-  `GPU_RUNTIME`. Parts of the class live in their own files as functions taking the session first
+- `session.ts` a notebook session: cells, running and checking items, loading module runtimes on import. Parts of the class live in their own files as functions taking the session first
   (`fn(ses, ...)`); the session keeps a one-line delegate for those others call:
   `cells.ts` the reactive cell graph (which cells a change reaches, the state each sees),
   `laws.ts` type class instances and laws, `imports.ts` modules, files, compiled libraries and
@@ -147,7 +152,7 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 A possible further split
 of `packages/qurio`: compiler (syntax…inline, no DOM), runtime, ui (ui, gpu,
 volume, model, space renderers), `libs/*`. The seams are the imports named above: the prelude's
-UI_BUILTINS/GPU_BUILTINS and the session's UI_RUNTIME/GPU_RUNTIME.
+UI_BUILTINS/GPU_BUILTINS and the session's module runtimes (RUNTIME_FILES).
 
 ## Type system rules worth knowing
 

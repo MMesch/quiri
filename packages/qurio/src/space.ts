@@ -56,4 +56,3 @@ export const SPACE_BUILTINS: [string, string, string][] = [
 export const SPACE_NAMES = SPACE_BUILTINS.map(b => b[0]);
 
 /** runtime: rt.sp (surface sampling, isosurfaces) and rt.sceneData (layers to plain arrays) */
-export { SPACE_RUNTIME } from './runtime/text.js';

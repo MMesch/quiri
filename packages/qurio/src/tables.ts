@@ -24,4 +24,3 @@ export const TABLE_NAMES = TABLE_BUILTINS.map(b => b[0]);
 export const COLUMN_VERBS = ['summarise', 'tally', 'innerJoin'];
 
 /** attached as $rt.t; no template literals inside */
-export { TABLE_RUNTIME } from './runtime/text.js';

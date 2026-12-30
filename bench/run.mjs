@@ -35,6 +35,9 @@ if ((only || quick || caseText) && args.includes('--update')) {
 const THRESHOLD = { size: 0.01, speed: 0.2, compile: 0.3, memory: 0.15 };
 // shown, never gating: too small to time steadily (parse and codegen take ~0.1 ms per definition)
 const INFO = new Set(['parse per item', 'check per item', 'codegen per item']);
+// what loads later may grow when code moves there from the start: the start and the total gate instead
+for (const k of ['session, loaded later', 'jupyterlite kernel, loaded later'])
+  for (const z of ['min', 'gzip']) INFO.add(`${k} (${z})`);
 
 const best = (f, n) => {
   let b = Infinity;
@@ -116,22 +119,31 @@ function sizes() {
     'compiler core': sized(bundle(core, 'core')[0]),
     'session at start': sized(bundle(lib('session.js'), 'session')[0]),
     'session, loaded later': sized(bundle(lib('session.js'), 'session')[1]),
+    'session, all files': sized(Buffer.concat(bundle(lib('session.js'), 'session'))),
     'runtime text': sized(bundle(lib('runtime/text.js'), 'runtime')[0]),
     'compiled libraries': sized(bundle(lib('libs/compiled.js'), 'libs')[0])
   };
   const lite = join(root, 'packages/jupyterlite/jupyterlite_qurio_kernel/labextension/static');
   if (existsSync(lite)) {
-    // the files that hold the help texts load later (helptexts.ts); the rest at start
+    // at start: remoteEntry, style and the files its exposed modules load (n.e(ID) in "./index":()=>…);
+    // every other file is fetched on demand (the help texts, module runtimes)
     const files = readdirSync(lite).filter(f => f.endsWith('.js'));
-    const later = f => {
-      const t = readFileSync(join(lite, f), 'utf8');
-      return t.includes('Syntax (part of the language') || t.includes('apply f to each element and join the lists');
-    };
+    const entry = files.find(f => f.startsWith('remoteEntry.'));
+    const text = readFileSync(join(lite, entry), 'utf8');
+    const ids = new Set();
+    for (const m of text.matchAll(/"\.\/[\w-]+":\(\)=>/g)) {
+      const rest = text.slice(m.index + m[0].length);
+      const head = rest.slice(0, rest.indexOf('.then('));
+      for (const e of head.matchAll(/\.e\("?([\w$]+)"?\)/g)) ids.add(e[1]);
+    }
+    const atStart = f => f === entry || f === 'style.js' || ids.has(f.split('.')[0]);
+    if (!ids.size) throw new Error('bench: no start files found in ' + entry);
     out['jupyterlite kernel at start'] = sized(
-      Buffer.concat(files.filter(f => !later(f)).map(f => readFileSync(join(lite, f))))
+      Buffer.concat(files.filter(atStart).map(f => readFileSync(join(lite, f))))
     );
+    out['jupyterlite kernel, all files'] = sized(Buffer.concat(files.map(f => readFileSync(join(lite, f)))));
     out['jupyterlite kernel, loaded later'] = sized(
-      Buffer.concat(files.filter(later).map(f => readFileSync(join(lite, f))))
+      Buffer.concat(files.filter(f => !atStart(f)).map(f => readFileSync(join(lite, f))))
     );
   }
   return out;
