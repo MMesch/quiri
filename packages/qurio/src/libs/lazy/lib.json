@@ -1,0 +1,18 @@
+{
+  "module": "lazy",
+  "about": "lazy sequences: possibly endless, computed only as far as something asks",
+  "primitives": {
+    "delaySeq": {
+      "type": "(Unit -> Opt { head : a, tail : Seq a }) -> Seq a",
+      "js": "f=>$rt.z.node(()=>f(null))"
+    },
+    "uncons": {
+      "type": "Seq a -> Opt { head : a, tail : Seq a }",
+      "js": "s=>s.force()"
+    },
+    "stop": {
+      "type": "Str -> a",
+      "js": "m=>{throw new Error(m)}"
+    }
+  }
+}

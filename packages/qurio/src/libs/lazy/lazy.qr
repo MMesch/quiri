@@ -1,0 +1,93 @@
+-- Lazy sequences: possibly endless, computed only as far as something asks. Each element is computed once
+-- and kept (the functions are pure, so a kept element is the right one). Written in qurio on two
+-- primitives of this library (lib.json): delaySeq makes a cell computed at most once, uncons reads one.
+-- The functions passed in take no effects: an endless sequence that printed or failed as it went would
+-- do so at unpredictable times. Walks that could go on for ever stop after a million steps with a message.
+
+-- x, then f x, then f (f x), and so on, for ever
+iterate : (a -> a) -> a -> Seq a
+iterate f x := delaySeq (\_ -> Some { head = x, tail = iterate f (f x) })
+
+-- the values f gives from a state, until it gives None
+unfold : (b -> Opt { value : a, next : b }) -> b -> Seq a
+unfold f s := delaySeq (\_ -> match f s with
+  | None -> None
+  | Some r -> Some { head = r.value, tail = unfold f r.next })
+
+-- 0, 1, 2, 3, ...
+naturals : Seq Num
+naturals := iterate (\n -> n + 1) 0
+
+-- f applied to each element, as they are asked for
+mapSeq : (a -> b) -> Seq a -> Seq b
+mapSeq f s := delaySeq (\_ -> match uncons s with
+  | None -> None
+  | Some c -> Some { head = f c.head, tail = mapSeq f c.tail })
+
+passing p s n :=
+  if n > 1000000 then stop "filterSeq: no element passed the test in 1000000 steps"
+  else match uncons s with
+    | None -> None
+    | Some c -> if p c.head then Some { head = c.head, rest = c.tail } else passing p c.tail (n + 1)
+
+-- the elements that pass a test
+filterSeq : (a -> Bool) -> Seq a -> Seq a
+filterSeq p s := delaySeq (\_ -> match passing p s 0 with
+  | None -> None
+  | Some r -> Some { head = r.head, tail = filterSeq p r.rest })
+
+-- running results: b, then f b x0, then f (f b x0) x1, ...
+scanSeq : (b -> a -> b) -> b -> Seq a -> Seq b
+scanSeq f b s := delaySeq (\_ -> Some { head = b, tail = delaySeq (\_ -> match uncons s with
+  | None -> None
+  | Some c -> uncons (scanSeq f (f b c.head) c.tail)) })
+
+-- two sequences combined element by element, as long as both go on
+zipSeq : (a -> b -> c) -> Seq a -> Seq b -> Seq c
+zipSeq f a b := delaySeq (\_ -> match uncons a with
+  | None -> None
+  | Some x -> match uncons b with
+    | None -> None
+    | Some y -> Some { head = f x.head y.head, tail = zipSeq f x.tail y.tail })
+
+firstN n s acc :=
+  if n <= 0 then acc
+  else match uncons s with
+    | None -> acc
+    | Some c -> firstN (n - 1) c.tail (append acc [c.head])
+
+-- the first n elements, as a list
+prefix : (n : Num where it >= 0) -> Seq a -> List a
+prefix n s := firstN n s []
+
+whilePassing p s acc k :=
+  if k > 1000000 then stop "takeWhile: still going after 1000000 elements"
+  else match uncons s with
+    | None -> acc
+    | Some c -> if p c.head then whilePassing p c.tail (append acc [c.head]) (k + 1) else acc
+
+-- the elements from the start as long as they pass a test, as a list
+takeWhile : (a -> Bool) -> Seq a -> List a
+takeWhile p s := whilePassing p s [] 0
+
+findFirst p s k :=
+  if k > 1000000 then stop "firstWhere: no element passed the test in 1000000 steps"
+  else match uncons s with
+    | None -> stop "firstWhere: the sequence ended and no element passed the test"
+    | Some c -> if p c.head then c.head else findFirst p c.tail (k + 1)
+
+-- the first element that passes a test
+firstWhere : (a -> Bool) -> Seq a -> a
+firstWhere p s := findFirst p s 0
+
+settling tol prev s k :=
+  if k > 1000000 then stop "settle: still changing by more than the tolerance after 1000000 steps"
+  else match uncons s with
+    | None -> stop "settle: the sequence ended before it settled"
+    | Some c -> if c.head - prev < tol && prev - c.head < tol then c.head else settling tol c.head c.tail (k + 1)
+
+-- the first element that differs from the one before by less than tol: where an iteration settles
+settle : (Num<u> where it > 0) -> Seq Num<u> -> Num<u>
+settle tol s := match uncons s with
+  | None -> stop "settle: the sequence is empty"
+  | Some c -> settling tol c.head c.tail 0

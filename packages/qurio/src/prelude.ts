@@ -1,7 +1,6 @@
 import { GRID_BUILTINS } from './grids.js';
 import { SPACE_BUILTINS } from './space.js';
 import { BAYES_BUILTINS, BAYES_PRELUDE } from './bayes.js';
-import { LAZY_BUILTINS } from './lazy.js';
 import { UI_BUILTINS } from './ui.js';
 import { GPU_BUILTINS } from './gpu.js';
 import { AD_BUILTINS, AD_MATH } from './ad.js';
@@ -399,7 +398,6 @@ export const BUILTINS: [string, string, string][] = [
   ...GRID_BUILTINS,
   ...SPACE_BUILTINS,
   ...BAYES_BUILTINS,
-  ...LAZY_BUILTINS,
   ...UI_BUILTINS,
   ...GPU_BUILTINS,
   ...AD_BUILTINS,

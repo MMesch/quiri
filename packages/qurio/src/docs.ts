@@ -213,18 +213,6 @@ export const DOCS: Record<string, string> = {
   'bayes.resample': 'draw n values from a weighted result',
   'bayes.flip': 'true with probability p (a coin)',
 
-  'lazy.iterate': 'x, f x, f (f x), …',
-  'lazy.unfold': 'a sequence from a seed and a step',
-  'lazy.naturals': '0, 1, 2, …',
-  'lazy.mapSeq': 'apply f to each element',
-  'lazy.filterSeq': 'the elements that pass p',
-  'lazy.scanSeq': 'running values',
-  'lazy.zipSeq': 'combine two sequences',
-  'lazy.prefix': 'the first n elements, as a list',
-  'lazy.takeWhile': 'elements while p holds',
-  'lazy.firstWhere': 'the first element that passes p',
-  'lazy.settle': 'the first value that changes by less than a tolerance',
-
   'calculus.derivative': 'the exact derivative at a point (units: out per in)',
   'calculus.gradient': 'all partial derivatives at a point',
   'calculus.minimize': 'a minimum, from a starting point (BFGS)',

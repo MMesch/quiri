@@ -78,7 +78,7 @@ and `npm run check:examples`. Notebooks or apps that draw: build and look at the
   `libs/compiled.ts` / `lib/libs/compiled.js` (generated): each definition's JavaScript, plus the
   exported names' signatures as written and the comment above each as its help. A session loads them
   like built-ins (`loadLibrary`), so nothing is compiled when a notebook starts. Exported = has a
-  written signature; definitions without one are helpers. So far: stats.
+  written signature; definitions without one are helpers. So far: stats, lazy.
 - `generators.ts` random values for testing laws; `help.ts` the help texts; `errors.ts` reading
   thrown values (`messageOf`, `stackOf`, `atOf`): use these instead of `catch (e: any)`.
 - `modules.ts` library modules (what `import` brings in); `names.ts` free names per cell;
@@ -146,12 +146,19 @@ Which libraries stay JavaScript, and why (checked 2026-12-30):
   these verbs by special rule.
 - optics: `lens .a.b` builds a setter from a field path; the combinators would need an exported raw
   constructor that breaks the One/Many guarantee.
-- lazy: `prefix`, `takeWhile` build lists element by element, and a qurio list is a JavaScript array:
-  `[x, ..acc]` copies, so building n elements by recursion is quadratic (10k: 0.3 s, 40k: 8.8 s).
 - bayes: inference reruns and replays models thousands of times through effect interception (and HMC
   pushes dual numbers through them); the distributions are numeric primitives.
-What would change this: a way to build lists without copying (a builder, or in-place append where the
-compiler can see nothing else holds the list), module-private primitives, and fast replayable handlers.
+What would change this: fast replayable handlers (bayes), and for tables and optics a way to talk about
+field names that the type system can check.
+
+Building lists: in a tail loop (above), a parameter used only as `append acc ys` in the call of itself
+(or an `if` choosing between that and `acc`), or returned as it is, is copied once and then added to in
+place (codegen `builders`): linear time. A library's own primitives go in its lib.json (`primitives`:
+name -> type and JavaScript): known to the checker only while the library compiles, so no notebook can
+call them. lazy (libs/lazy) is written this way on three primitives (delaySeq, uncons, stop); it is
+about as fast as its old JavaScript for takeWhile, firstWhere and settle and 1.2-1.6x slower for
+prefix, mapSeq, filterSeq and scanSeq (a Some { head, tail } is three objects where the old code made
+one array).
 
 ## Pitfalls
 

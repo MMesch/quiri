@@ -13,7 +13,6 @@ import { SPACE_NAMES } from './space.js';
 import type { Expr, Item, Pat } from './syntax.js';
 import { QurioError } from './syntax.js';
 import { BAYES_NAMES } from './bayes.js';
-import { LAZY_NAMES } from './lazy.js';
 import { AD_NAMES } from './ad.js';
 import { TABLE_NAMES } from './tables.js';
 import { UI_NAMES } from './ui.js';
@@ -181,11 +180,6 @@ export const MODULES: Record<string, { about: string; names: string[] }> = {
     about:
       'probabilistic models: distributions, Sample and Factor, inference (enumerate, importance, rejection, mh, smc)',
     names: BAYES_NAMES
-  },
-  lazy: {
-    about:
-      'lazy sequences, computed only as far as needed: iterate, unfold, naturals, mapSeq, prefix, takeWhile, settle',
-    names: LAZY_NAMES
   },
   calculus: {
     about: 'exact derivatives of qurio functions (automatic differentiation): derivative, gradient, minimize',

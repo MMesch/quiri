@@ -960,3 +960,20 @@ test('a function that calls itself in tail position runs as a loop: no stack ove
   assert.match(closures, /\[1, 2, 3\]/);
   assert.match(notTail, /3\.6288e6/);
 });
+
+test('a tail loop that builds a list with append adds to it in place: linear time, the caller keeps its list', async () => {
+  const [big, kept, chosen] = await results([
+    'upTo n acc := if n == 0 then acc else upTo (n - 1) (append acc [n])\nlength (upTo 1000000 [])',
+    'upTo n acc := if n == 0 then acc else upTo (n - 1) (append acc [n])\nstart := [0]\n[start, upTo 3 start]',
+    'evens n acc := if n == 0 then acc else evens (n - 1) (if n % 2 == 0 then append acc [n] else acc)\nevens 10 []'
+  ]);
+  assert.match(big, /1e6/); // quadratic copying would take minutes
+  assert.match(kept, /\[\[0\], \[0, 3, 2, 1\]\]/);
+  assert.match(chosen, /\[10, 8, 6, 4, 2\]/);
+});
+
+test('library primitives are hidden from notebooks', async () => {
+  const [a, b] = await results(['delaySeq', 'import lazy (prefix, naturals)\nprefix 3 naturals']);
+  assert.match(a, /ERROR unknown name 'delaySeq'/);
+  assert.match(b, /\[0, 1, 2\]/);
+});

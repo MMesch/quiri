@@ -22,6 +22,8 @@ First public version.
   loads them like built-ins. stats is the first; it is faster than the JavaScript it replaces.
 - Outside built apps, `sum (map f xs)` and similar one-stage list pipelines run as one loop.
 - A function that calls itself in tail position runs as a loop: no stack overflow on deep recursion.
+  A list it builds with `append acc [x]` grows in place: linear time.
+- lazy is written in qurio too, on three primitives that only the library can use.
 
 ### Tools
 - `qurio run`, `qurio check`, `qurio build` (a single-page app with its third-party notices).
