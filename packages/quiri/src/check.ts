@@ -150,7 +150,12 @@ export class Checker {
   /** imported library modules: alias -> module */
   moduleAliases = new Map<string, string>();
   types = new Map<string, number>(Object.entries(BUILTIN_TYPES));
-  ctors = new Map<string, { type: string; scheme: Scheme; arity: number }>();
+  /** constructors by the name written; tag: the name values carry at run time (geo.Box for a file module's) */
+  ctors = new Map<string, { type: string; scheme: Scheme; arity: number; tag?: string }>();
+  /** a type's written name -> its name in types (a file module's Box is geo.Box) */
+  typeNames = new Map<string, string>();
+  /** while a file module loads: its name; its types and constructors are qualified with it */
+  modulePrefix: string | undefined;
   /** things worth knowing that are not errors (a match missing a case); the session prints and clears them */
   warnings: { at: Pos; text: string }[] = [];
   effects = new Map<string, Map<string, Scheme>>();
@@ -302,6 +307,8 @@ export class Checker {
         case 'tcon': {
           if (a.name === 'Num') return a.args.length === 1 && a.args[0].k === 'tunit' ? numIn(go(a.args[0])) : NUM;
           if (a.name === 'Complex') return a.args.length === 1 && a.args[0].k === 'tunit' ? cxIn(go(a.args[0])) : CX;
+          const canon = this.typeNames.get(a.name);
+          if (canon) return go({ ...a, name: canon });
           const arity = this.types.get(a.name);
           if (arity === undefined) this.err(`unknown type '${a.name}'${hintFor(a.name, [...this.types.keys()])}`);
           if (arity !== a.args.length) this.err(`type '${a.name}' takes ${arity} argument(s), got ${a.args.length}`);
@@ -441,6 +448,7 @@ export class Checker {
       case 'pcon': {
         const c = this.ctors.get(p.name);
         if (!c) this.err(`unknown constructor '${p.name}'${hintFor(p.name, [...this.ctors.keys()])}`, p.at);
+        if (c.tag) p.name = c.tag; // one name for a constructor from here on (codegen, missing cases)
         if (c.arity !== p.args.length)
           this.err(`constructor '${p.name}' takes ${c.arity} argument(s), got ${p.args.length}`, p.at);
         let ct = instantiate(c.scheme);
@@ -526,6 +534,7 @@ export class Checker {
         }
         const c = this.ctors.get(e.name);
         if (!c) this.err(`unknown constructor '${e.name}'${hintFor(e.name, [...this.ctors.keys()])}`, e.at);
+        if (c.tag) e.name = c.tag;
         return instantiate(c.scheme);
       }
       case 'lam': {
@@ -659,7 +668,9 @@ export class Checker {
             const t = this.ctors.get(c)?.type;
             return t === undefined
               ? undefined
-              : [...this.ctors].filter(([, v]) => v.type === t).map(([name, v]) => ({ name, arity: v.arity }));
+              : [...this.ctors]
+                  .filter(([n, v]) => v.type === t && (v.tag ?? n) === n)
+                  .map(([name, v]) => ({ name, arity: v.arity }));
           }
         );
         if (gap)
@@ -1548,7 +1559,12 @@ export class Checker {
         };
       }
       case 'type': {
-        this.types.set(it.name, it.params.length);
+        // in a file module, the type and its constructors are qualified (geo.Box), written bare inside it
+        const pre = this.modulePrefix ? `${this.modulePrefix}.` : '';
+        const tname = pre + it.name;
+        this.types.set(tname, it.params.length);
+        if (pre) this.typeNames.set(it.name, tname);
+        else this.typeNames.delete(it.name);
         const defines: string[] = [];
         for (const c of it.ctors) {
           enter();
@@ -1556,15 +1572,20 @@ export class Checker {
           const args = c.args.map(a => this.toType(a, vars));
           for (const k of vars.keys())
             if (!it.params.includes(k)) this.err(`type variable '${k}' is not a parameter of ${it.name}`, it.at);
-          let t: Type = con(it.name, ...it.params.map(p => vars.get(p)!));
+          let t: Type = con(tname, ...it.params.map(p => vars.get(p)!));
           for (const a of [...args].reverse()) t = fun(a, t);
           leave();
           const scheme = generalize(t);
-          this.ctors.set(c.name, { type: it.name, scheme, arity: args.length });
+          const entry = { type: tname, scheme, arity: args.length, ...(pre ? { tag: pre + c.name } : {}) };
+          this.ctors.set(c.name, entry);
           this.values.delete(c.name);
           defines.push(c.name);
+          if (pre) {
+            this.ctors.set(pre + c.name, entry);
+            defines.push(pre + c.name);
+          }
         }
-        return { kind: 'type', name: it.name, defines };
+        return { kind: 'type', name: tname, defines };
       }
       case 'effect': {
         // the declaration lists all of the effect's operations (copies, never changed in place: cells keep snapshots)
@@ -1690,7 +1711,9 @@ export class Checker {
               const ty = this.ctors.get(cn)?.type;
               return ty === undefined
                 ? undefined
-                : [...this.ctors].filter(([, v]) => v.type === ty).map(([name, v]) => ({ name, arity: v.arity }));
+                : [...this.ctors]
+                    .filter(([n, v]) => v.type === ty && (v.tag ?? n) === n)
+                    .map(([name, v]) => ({ name, arity: v.arity }));
             }
           );
           if (gap)

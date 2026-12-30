@@ -19,6 +19,7 @@ export function stores(ses: Session): Snapshot {
     values: c.values,
     types: c.types,
     ctors: c.ctors,
+    typeNames: c.typeNames,
     effects: c.effects,
     opEffect: c.opEffect,
     valueOps: c.valueOps,

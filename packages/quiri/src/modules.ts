@@ -252,6 +252,7 @@ function patNames(p: Pat, out: Set<string>): void {
 /** Rewrite alias.member into the member's qualified name, in place. */
 export function resolveModules(it: Item, aliases: Map<string, string>): void {
   if (!aliases.size) return;
+  qualifiedNames(it, aliases);
   const go = (e: any, bound: Set<string>): any => {
     if (!e || typeof e !== 'object') return e;
     if (Array.isArray(e)) return e.map(x => go(x, bound));
@@ -265,7 +266,8 @@ export function resolveModules(it: Item, aliases: Map<string, string>): void {
           'TypeError'
         );
       }
-      return { k: 'var', name: qualified(m, e.label), at: e.at };
+      // geo.Box: a module's constructor
+      return { k: /^[A-Z]/.test(e.label) ? 'con' : 'var', name: qualified(m, e.label), at: e.at };
     }
     const scoped = (pats: Pat[], body: any) => {
       const b = new Set(bound);
@@ -330,6 +332,23 @@ export function resolveModules(it: Item, aliases: Map<string, string>): void {
       return;
     }
   }
+}
+
+/** g.Box in a type or a pattern, with g a module's alias: the module's name for it (geo.Box). */
+function qualifiedNames(node: any, aliases: Map<string, string>): void {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) return node.forEach(n => qualifiedNames(n, aliases));
+  if ((node.k === 'tcon' || node.k === 'pcon') && typeof node.name === 'string' && node.name.includes('.')) {
+    const dot = node.name.lastIndexOf('.');
+    const [alias, label] = [node.name.slice(0, dot), node.name.slice(dot + 1)];
+    const m = aliases.get(alias);
+    if (m === undefined)
+      throw new QuiriError(`there is no module '${alias}' here (import it first)`, node.at, 'TypeError');
+    if (node.k === 'pcon' && !MODULES[m].names.includes(label))
+      throw new QuiriError(`the module ${m} has no constructor '${label}'`, node.at, 'TypeError');
+    node.name = qualified(m, label);
+  }
+  for (const [k, v] of Object.entries(node)) if (k !== 'at' && v && typeof v === 'object') qualifiedNames(v, aliases);
 }
 
 /** Expression-level form, for %type. */

@@ -109,9 +109,13 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
   const sessionMaps = [ses.arities, ses.inlineAsts, ses.definedAt] as Map<string, unknown>[];
   const sessionBefore = sessionMaps.map(m => new Map(m));
   // source maps of its definitions show this file (session.sourceFile)
-  const was = [ses.runCode, ses.sourceName] as const;
+  const was = [ses.runCode, ses.sourceName, ses.checker.modulePrefix] as const;
   ses.runCode = code;
   ses.sourceName = file;
+  ses.checker.modulePrefix = it.module;
+  /** the module's types and constructors, by their bare names (geo.Box is kept, Box goes) */
+  const typeNames: string[] = [];
+  const ctorNames: string[] = [];
   try {
     for (const [line0, text] of splitItems(code)) {
       if (/^\s*%/.test(text)) continue;
@@ -119,7 +123,10 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
         const sub = parseItem(text, line0);
         await ses.item(sub, SILENT);
         if (sub.k === 'def' || sub.k === 'bind') names.push(sub.name);
-        else if (sub.k === 'sig') {
+        else if (sub.k === 'type') {
+          typeNames.push(sub.name);
+          ctorNames.push(...sub.ctors.map(c => c.name));
+        } else if (sub.k === 'sig') {
           /* its def follows */
         }
       } catch (e) {
@@ -129,7 +136,7 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
       }
     }
   } finally {
-    [ses.runCode, ses.sourceName] = was;
+    [ses.runCode, ses.sourceName, ses.checker.modulePrefix] = was;
   }
   for (const n of new Set(names)) {
     const q = qualified(it.module, n);
@@ -149,7 +156,7 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
   }
   // the bare names: back to what the notebook had, or gone (the module's code keeps its own references)
   const after = ses.capture();
-  for (const n of new Set(names)) {
+  for (const n of new Set([...names, ...typeNames, ...ctorNames])) {
     for (const k of Object.keys(after)) {
       if (k === 'env' || k === 'pure') continue;
       if (before[k].has(n)) after[k].set(n, before[k].get(n));
@@ -160,7 +167,7 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
     sessionMaps.forEach((m, i) => (sessionBefore[i].has(n) ? m.set(n, sessionBefore[i].get(n)) : m.delete(n)));
   }
   ses.restore(after);
-  MODULES[it.module] = { about: `your file ${file}`, names: [...new Set(names)] };
+  MODULES[it.module] = { about: `your file ${file}`, names: [...new Set([...names, ...ctorNames])] };
 }
 
 /** Compile a library's quiri source (compile-libs.mjs): check and compile it in this session, and keep

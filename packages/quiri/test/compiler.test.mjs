@@ -913,6 +913,35 @@ test('a file module: its definitions are seen only under its name; the notebook 
   assert.match(await go('geo.safe 0'), /never true/); // the refinement of a module's function still holds
 });
 
+test("a file module's types and constructors are qualified: geo.Box in code, patterns and signatures", async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'quiri-mod-'));
+  writeFileSync(
+    join(dir, 'geo.qi'),
+    'type Shape = Dot | Sq Num\nmake x := Sq (x + 1)\narea s := match s with\n  | Dot -> 0\n  | Sq a -> a * a\n'
+  );
+  const s = await newSession(dir);
+  const out = [];
+  const o = { log: t => out.push(String(t)), display: d => out.push(d['text/plain']) };
+  const go = async code => {
+    out.length = 0;
+    const r = await s.execute(code, o);
+    return r.status === 'ok' ? out.join('') : r.traceback.join(' ');
+  };
+  await go('import geo');
+  assert.match(await go('geo.area (geo.make 2)'), /9/);
+  assert.match(await go('geo.Sq 4'), /geo\.Sq 4/);
+  assert.match(
+    await go('side : geo.Shape -> Num\nside s := match s with\n  | geo.Sq a -> a\n  | geo.Dot -> 0\nside (geo.Sq 5)'),
+    /5/
+  );
+  assert.match(await go('Dot'), /unknown constructor 'Dot'/);
+  assert.match(await go('type Shape = Dot\nDot'), /^Dot/); // the notebook's own Shape is another type
+  assert.match(await go('geo.area Dot'), /TypeError/);
+});
+
 test('a % line at the top of a cell keeps the lines below it where they are', async () => {
   const { LanguageService } = await import('../lib/lsp.js');
   const s = await newSession();

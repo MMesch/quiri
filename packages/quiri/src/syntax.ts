@@ -729,8 +729,9 @@ export class Parser {
     return { labels, tail };
   }
   private typeApp(): TypeAst {
-    if (this.p.k === 'up') {
-      const name = this.next().v;
+    const q = this.moduleUp();
+    if (q !== undefined || this.p.k === 'up') {
+      const name = q ?? this.next().v;
       if ((name === 'Num' || name === 'Complex') && this.is('<')) return { k: 'tcon', name, args: [this.unitType()] };
       const args: TypeAst[] = [];
       for (let i = 0; i < (SIZED[name] ?? 0); i++) args.push(this.sizeAtom());
@@ -825,6 +826,8 @@ export class Parser {
   }
   private typeAtom(): TypeAst {
     const p = this.p;
+    const q = this.moduleUp();
+    if (q !== undefined) return { k: 'tcon', name: q, args: [] };
     if (p.k === 'id') {
       this.next();
       return { k: 'tvar', name: p.v };
@@ -874,13 +877,24 @@ export class Parser {
     return this.fail(`expected a type, found '${p.v}'`);
   }
 
+  /** geo.Box, written without spaces: a module's type or constructor (taken; undefined if not there) */
+  private moduleUp(): string | undefined {
+    const [a, d, b] = [this.p, this.peek(), this.peek(2)];
+    if (a.k !== 'id' || d.v !== '.' || b.k !== 'up' || a.e !== d.s || d.e !== b.s) return undefined;
+    this.next();
+    this.next();
+    this.next();
+    return `${a.v}.${b.v}`;
+  }
+
   // ---- patterns
   pat(): Pat {
-    if (this.p.k === 'up') {
-      const t = this.next();
+    const at = this.p.at;
+    const q = this.p.k === 'up' ? this.next().v : this.moduleUp();
+    if (q !== undefined) {
       const args: Pat[] = [];
       while (this.startsPat()) args.push(this.patAtom());
-      return { k: 'pcon', name: t.v, args, at: t.at };
+      return { k: 'pcon', name: q, args, at };
     }
     return this.patAtom();
   }
@@ -901,6 +915,8 @@ export class Parser {
   patAtom(): Pat {
     const p = this.p,
       at = p.at;
+    const q = this.moduleUp();
+    if (q !== undefined) return { k: 'pcon', name: q, args: [], at };
     if (p.k === 'id') {
       this.next();
       return p.v === '_' ? { k: 'pwild', at } : { k: 'pvar', name: p.v, at };

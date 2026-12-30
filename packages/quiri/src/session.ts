@@ -883,11 +883,12 @@ export class Session {
   runtimeValue(it: Item, name: string): unknown {
     if (it.k === 'effect') return this.rt.op(it.name, name);
     const c = this.checker.ctors.get(name)!;
-    if (c.arity === 0) return { $: name };
+    const tag = c.tag ?? name;
+    if (c.arity === 0) return { $: tag };
     const ps = Array.from({ length: c.arity }, (_, i) => `a${i}`);
     return this.realm.fn(
       [],
-      `return ${ps.map(p => `${p}=>`).join('')}({$:${JSON.stringify(name)},${ps.map((p, i) => `_${i}:${p}`).join(',')}})`
+      `return ${ps.map(p => `${p}=>`).join('')}({$:${JSON.stringify(tag)},${ps.map((p, i) => `_${i}:${p}`).join(',')}})`
     )();
   }
 
