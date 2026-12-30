@@ -1,0 +1,241 @@
+-- Wave games: four games on one wave engine (wave.qr), written in qurio.
+--
+--   Focus   time two taps so their waves meet at the tower, and miss the village
+--   Echoes  find what is buried from the echoes at the surface, in five shots
+--   Steer   build walls so the quake's waves bend around the city
+--   Duel    two players, one phone: shake the other side's houses down
+import ui
+import wave
+import linalg (vlist)
+
+cols := 80
+rows := 48
+cell x y := x + cols * y
+amp := 3.4
+like := vec (range 0 (cols * rows) |> map (\-> 0))
+topple := 1
+
+-- ---------------------------------------------------------------- the ground of each level
+soil i := 1
+circle cx cy r i := let x = i % cols in let y = floor (i / cols) in (x - cx) ^ 2 + (y - cy) ^ 2 <= r ^ 2
+box x0 y0 x1 y1 i := let x = i % cols in let y = floor (i / cols) in x >= x0 && x <= x1 && y >= y0 && y <= y1
+
+focusLevels := [
+  { name = "In step", hint = "Two taps, one after the other: their waves must reach the tower together.",
+    ground = soil, tower = cell 66 10, village = cell 58 38 },
+  { name = "Behind the wall", hint = "The wall casts a shadow: waves bend around it, late and weak.",
+    ground = \i -> if box 30 20 32 47 i then 0 else 1, tower = cell 68 18, village = cell 58 38 },
+  { name = "Slow ground", hint = "Soft ground slows waves: what goes through it arrives late.",
+    ground = \i -> if circle 40 24 10 i then 0.6 else 1, tower = cell 64 24, village = cell 50 10 },
+  { name = "Through the gap", hint = "Waves squeeze through the gap and spread out again behind it.",
+    ground = \i -> if box 34 0 36 47 i && not (box 34 20 36 27 i) then 0 else 1, tower = cell 50 26, village = cell 54 8 } ]
+
+hidden := [ { x = 50, y = 26, r = 4 }, { x = 24, y = 32, r = 3 }, { x = 60, y = 18, r = 4 }, { x = 38, y = 36, r = 3 }, { x = 16, y = 20, r = 4 } ]
+layered i := let y = floor (i / cols) in if y >= 30 then 1.4 else 1
+
+-- ---------------------------------------------------------------- the state of every game
+type Msg = Frame Num<s> | Tap { x : Num, y : Num } | Play Str | Again | Next | Quake | Guessing | Fast Bool
+
+blank w := {
+  game = "menu", w = w, sim = wave.start w, sources = [], level = 0, message = "", fast = true,
+  sim2 = wave.start w, sources2 = [], -- the right player's waves, in Duel
+  -- focus
+  taps = 0, peakTower = 0, peakVillage = 0, done = false,
+  -- echoes
+  shots = 0, gather = [], guessing = false, guess = cols * rows, revealed = false, score = 0, total = 0,
+  -- steer
+  walls = [], phase = "build", round = 1, houses = [cell 66 12, cell 68 24, cell 66 36], fallen = [],
+  -- duel
+  hp = [100, 100, 100, 100, 100, 100], coolL = 0, coolR = 0, winner = "" }
+
+menuWorld := wave.world like cols rows soil false
+
+focusAt k s := let lv = nth focusLevels (k % length focusLevels) in
+  let w = wave.world like cols rows lv.ground false in
+  { blank w with game = "focus", level = k, message = lv.hint, fast = s.fast }
+
+echoesAt k s := let h = nth hidden (k % length hidden) in
+  let w = wave.world like cols rows (if circle h.x h.y h.r it then 0 else if k >= 2 then layered it else 1) true in
+  { blank w with game = "echoes", level = k, total = s.total, fast = s.fast,
+    message = "Tap the surface (the top rows) to send a pulse down. Five shots, then guess." }
+
+steerWorld walls := wave.world like cols rows (\i -> if any (it == i) walls then 0 else 1) false
+steerStart s := { blank (steerWorld []) with game = "steer", fast = s.fast, message = "Tap to place walls (14 left), then Quake!" }
+
+duelStart s := { blank menuWorld with game = "duel", fast = s.fast, message = "Left player taps the left half, right player the right." }
+
+duelHouses := [cell 11 12, cell 10 24, cell 11 36, cell 68 12, cell 69 24, cell 68 36]
+
+-- ---------------------------------------------------------------- the frame: a few steps, then the rules
+stepsPerFrame s := if s.fast then 3 else 1
+
+focusLevel s := nth focusLevels (s.level % length focusLevels)
+lastStart s := s.sources |> map (.start) |> maximum
+focusRules s :=
+  let lv = focusLevel s in
+  let pt = max s.peakTower (wave.shakeAt s.w s.sim lv.tower) in
+  let pv = max s.peakVillage (wave.shakeAt s.w s.sim lv.village) in
+  let over = s.taps > 0 && s.sim.t > lastStart s + 260 in
+  let msg = if pv >= topple then "The village fell. Try again."
+            else if over && pt >= topple then (if pv < 0.7 then "★★★ Down, and the village barely felt it." else if pv < 0.95 then "★★ Down. The village shook." else "★ Down, but the village nearly fell.")
+            else if over then "Not enough: the tower stands. Again?"
+            else s.message in
+  { s with peakTower = pt, peakVillage = pv, message = msg, done = over || pv >= topple }
+
+echoesRules s :=
+  if s.revealed || s.shots == 0 then s
+  else if s.sim.t % 2 == 0 && length s.gather < 150 then
+    -- how fast the ground moves (now minus before): the slow wake behind each wave drops out, the echoes stay
+    let us = zipWith (\a b -> a - b) (vlist s.sim.cur) (vlist s.sim.prev) in
+    { s with gather = append s.gather [range 0 cols |> map (nth us (cell it 1))] }
+  else s
+
+steerRules s :=
+  if s.phase != "quake" then s
+  else
+    let falling = s.houses |> filter (\h -> not (any (it == h) s.fallen) && wave.shakeAt s.w s.sim h >= topple * 0.8) in
+    let fallen = append s.fallen falling in
+    let standing = length s.houses - length fallen in
+    if s.sim.t > 300 then
+      (if standing == 0 then { s with fallen = fallen, phase = "over", message = "The city fell in round " ++ show s.round ++ "." }
+       else { s with fallen = fallen, phase = "build", round = s.round + 1, sources = [], sim = wave.start s.w,
+              message = "Round " ++ show s.round ++ " survived with " ++ show standing ++ " standing. Four more walls; the next one is stronger." })
+    else { s with fallen = fallen }
+
+duelRules s :=
+  if s.winner != "" then s
+  else
+    -- each side's houses feel only the other side's waves (sim: the left player's, sim2: the right player's)
+    let hit k c = if k < 3 then wave.shakeAt s.w s.sim2 c else wave.shakeAt s.w s.sim c in
+    let hp = range 0 6 |> map (let h = nth s.hp it in if h <= 0 then 0 else max 0 (h - 1.5 * max 0 (hit it (nth duelHouses it) - 0.25))) in
+    let leftAlive = hp |> take 3 |> filter (it > 0) |> length in
+    let rightAlive = hp |> drop 3 |> filter (it > 0) |> length in
+    let winner = if leftAlive == 0 then "Right wins!" else if rightAlive == 0 then "Left wins!" else "" in
+    { s with hp = hp, coolL = max 0 (s.coolL - 1), coolR = max 0 (s.coolR - 1), winner = winner, message = if winner == "" then s.message else winner }
+
+tick s :=
+  let sim = wave.step s.w s.sources s.sim in
+  let s2 = if s.game == "duel" then { s with sim = sim, sim2 = wave.step s.w s.sources2 s.sim2 } else { s with sim = sim } in
+  if s.game == "focus" then focusRules s2
+  else if s.game == "echoes" then echoesRules s2
+  else if s.game == "steer" then steerRules s2
+  else if s.game == "duel" then duelRules s2
+  else s2
+
+advance s := range 0 (stepsPerFrame s) |> foldl (\st _ -> tick st) s
+
+-- ---------------------------------------------------------------- taps
+wallBudget s := 10 + 4 * s.round
+distanceTo s p := let h = nth hidden (s.level % length hidden) in sqrt ((p.x - h.x) ^ 2 + (p.y - h.y) ^ 2)
+echoScore s p := max 0 (round (100 - 6 * distanceTo s p))
+
+addSource s c k := { s with sources = append s.sources [{ cell = c, start = s.sim.t, amp = amp * k }] }
+
+tap p s :=
+  let c = cell p.x p.y in
+  if s.game == "focus" then
+    (if s.taps >= 2 || s.done then s
+     else if p.x > 14 then { s with message = "Tap in your quarry: the strip on the left." }
+     else if any (abs (.cell % cols - p.x) + abs (floor (.cell / cols) - p.y) < 7) s.sources then { s with message = "Too close to your first tap: at least 7 cells apart." }
+     else { addSource s c 1 with taps = s.taps + 1, message = if s.taps == 0 then "One more tap…" else "Watch." })
+  else if s.game == "echoes" then
+    (if s.revealed then s
+     else if s.guessing then { s with guess = c, revealed = true, sim = wave.start s.w,
+                                score = echoScore s p, total = s.total + echoScore s p,
+                                message = "Found it within " ++ fmt 0 (distanceTo s p) ++ " cells: " ++ show (echoScore s p) ++ " points." }
+     else if p.y > 2 then { s with message = "Shots go in at the surface: tap the top rows." }
+     else if s.shots >= 5 then { s with message = "No shots left: guess where it is." }
+     else { s with shots = s.shots + 1, gather = [], sim = wave.start s.w, sources = [{ cell = cell p.x 1, start = 0, amp = amp }],
+            message = "Shot " ++ show (s.shots + 1) ++ " of 5. Echoes come back as the faint lines below the first arrival." })
+  else if s.game == "steer" then
+    (if s.phase != "build" then s
+     else let blockCells = [c, c + 1, c + cols, c + cols + 1] |> filter (it < cols * rows && it % cols >= 8) in
+       if any (\b -> any (it == b) s.walls) blockCells then
+         let walls = s.walls |> filter (\w -> not (any (it == w) blockCells)) in { s with walls = walls, w = steerWorld walls, sim = wave.start (steerWorld walls) }
+       else if length s.walls / 4 >= wallBudget s then { s with message = "No walls left: Quake!" }
+       else let walls = append s.walls blockCells in
+         { s with walls = walls, w = steerWorld walls, sim = wave.start (steerWorld walls), message = show (wallBudget s - length walls / 4) ++ " walls left." })
+  else if s.game == "duel" then
+    (if s.winner != "" then s
+     else if p.x < cols / 2 then (if s.coolL > 0 then s else { addSource s c 1.2 with coolL = 45 })
+     else (if s.coolR > 0 then s else { s with sources2 = append s.sources2 [{ cell = c, start = s.sim2.t, amp = amp * 1.2 }], coolR = 45 }))
+  else s
+
+
+quake s :=
+  let ys = [10 + (s.round * 7) % 26, 34 - (s.round * 5) % 20, 30] in
+  { s with phase = "quake", sim = wave.start s.w, message = "Quake!",
+    sources = ys |> zipWith (\k y -> { cell = cell 10 y, start = k * 18, amp = amp * (1 + 0.25 * s.round) }) (range 0 3) }
+
+-- ---------------------------------------------------------------- update and view
+update msg s := match msg with
+  | Frame _   -> if s.game == "menu" then ui.only s else { state = advance s, cmd = ui.nextFrame Frame }
+  | Tap p     -> ui.only (tap p s)
+  | Play g    -> let s2 = if g == "focus" then focusAt 0 s else if g == "echoes" then echoesAt 0 s else if g == "steer" then steerStart s else if g == "duel" then duelStart s else { s with game = "menu" } in
+                 { state = s2, cmd = if s.game == "menu" && g != "menu" then ui.nextFrame Frame else ui.none }
+  | Again     -> ui.only (if s.game == "focus" then focusAt s.level s else if s.game == "echoes" then echoesAt s.level s else if s.game == "steer" then steerStart s else duelStart s)
+  | Next      -> ui.only (if s.game == "focus" then focusAt (s.level + 1) s else echoesAt (s.level + 1) s)
+  | Quake     -> ui.only (if s.game == "steer" && s.phase == "build" then quake s else s)
+  | Guessing  -> ui.only { s with guessing = true, message = "Tap where you think it is." }
+  | Fast f    -> ui.only { s with fast = f }
+
+marksOf s :=
+  if s.game == "focus" then
+    let lv = focusLevel s in
+    append [ { x = lv.tower % cols, y = floor (lv.tower / cols), kind = "target", label = fmt 0 (100 * min 1 (s.peakTower / topple)) ++ "%" },
+             { x = lv.village % cols, y = floor (lv.village / cols), kind = if s.peakVillage >= topple then "fallen" else "protect", label = fmt 0 (100 * min 1 (s.peakVillage / topple)) ++ "%" } ]
+           (s.sources |> map ({ x = .cell % cols, y = floor (.cell / cols), kind = "source", label = "" }))
+  else if s.game == "echoes" then
+    let h = nth hidden (s.level % length hidden) in
+    append (range 0 (cols / 8) |> map ({ x = 8 * it + 4, y = 0, kind = "sensor", label = "" }))
+           (if s.revealed then [{ x = h.x, y = h.y, kind = "truth", label = "" }, { x = s.guess % cols, y = floor (s.guess / cols), kind = "guess", label = "" }] else [])
+  else if s.game == "steer" then
+    s.houses |> map (\h -> { x = h % cols, y = floor (h / cols), kind = if any (it == h) s.fallen then "fallen" else "protect", label = "" })
+  else if s.game == "duel" then
+    zipWith (\h c -> { x = c % cols, y = floor (c / cols), kind = if h <= 0 then "fallen" else "protect", label = fmt 0 h }) s.hp duelHouses
+  else []
+
+-- what the field shows: the waves, except in Echoes before the guess (the ground is hidden too)
+fieldOf s :=
+  let showWaves = s.game != "echoes" || s.revealed in
+  let ground = if s.game == "echoes" && not s.revealed then map (\-> 1) s.w.ground else s.w.ground in
+  let waves = if s.game == "duel" then vlist (s.sim.cur + s.sim2.cur) else vlist s.sim.cur in
+  { columns = cols, values = if showWaves then waves else map (\-> 0) s.w.ground, range = 0.6, ground = ground, marks = marksOf s }
+
+-- squeezed (u / (|u| + c)) so the faint echoes show beside the strong first arrival
+gatherOf s := let all = s.gather |> flatMap (\row -> row) in
+  let m = all |> map abs |> maximum in
+  { columns = cols, values = all |> map (it / (abs it + 0.02 * m + 0.000001)), range = 1, ground = [], marks = [] }
+
+controls s :=
+  if s.game == "focus" then [ ui.button "Again" Again, ui.button "Next level" Next ]
+  else if s.game == "echoes" then [ ui.button "Guess" Guessing, ui.button "Next site" Next, ui.button "Again" Again ]
+  else if s.game == "steer" then [ ui.button "Quake!" Quake, ui.button "Again" Again ]
+  else if s.game == "duel" then [ ui.button "Again" Again ]
+  else []
+
+title s := if s.game == "focus" then "Focus · " ++ (focusLevel s).name
+  else if s.game == "echoes" then "Echoes · site " ++ show (s.level + 1)
+  else if s.game == "steer" then "Steer · round " ++ show s.round
+  else if s.game == "duel" then "Duel" else "Wave games"
+
+menu := ui.column [
+  ui.heading "Wave games",
+  ui.text "Waves on a grid, stepped live: every game runs the wave equation, written in qurio. Pick one.",
+  ui.grid [
+    ui.card "Focus" [ ui.text "Time two taps so their waves meet at the tower, and miss the village.", ui.button "Play" (Play "focus") ],
+    ui.card "Echoes" [ ui.text "Something is buried. Five shots at the surface; read the echoes; guess.", ui.button "Play" (Play "echoes") ],
+    ui.card "Steer" [ ui.text "Build walls so the quake's waves bend around the city.", ui.button "Play" (Play "steer") ],
+    ui.card "Duel" [ ui.text "Two players, one phone. Shake the other side's houses down.", ui.button "Play" (Play "duel") ] ],
+  ui.note "Ground: light is soil, green is soft (slow), grey is rock (fast), brown is a wall. Red is up, blue is down." ]
+
+view s :=
+  if s.game == "menu" then menu
+  else ui.column [
+    ui.row (append [ui.button "‹ Games" (Play "menu"), ui.heading (title s)] []),
+    ui.text s.message,
+    ui.field (fieldOf s) Tap,
+    (if s.game == "echoes" && s.shots > 0 && not s.revealed then ui.card "At the surface: time runs down" [ui.field (gatherOf s) Tap] else ui.text ""),
+    ui.row (append (controls s) [ui.toggle "Fast" s.fast Fast]) ]
+
+main := ui.program { init = blank menuWorld, start = ui.none, update = update, view = view }

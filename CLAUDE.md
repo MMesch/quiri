@@ -1,0 +1,107 @@
+# Working on qurio
+
+qurio is a typed functional language for notebooks and the browser. It compiles to JavaScript in the
+page. The name is always written in lowercase, also at the start of a sentence and in titles.
+
+## Commands
+
+All from the repository root unless noted.
+
+| What | Command |
+|---|---|
+| Install | `npm install` (workspace: `packages/qurio`) |
+| Full build (vendored packages, tsc, labextension, app bundle, assets) | `npm run build` (= `cd packages/qurio && bash build.sh`) |
+| TypeScript only (enough for tests and notebooks) | `cd packages/qurio && npx tsc` |
+| Unit tests (96, node:test) | `npm test` |
+| Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
+| Print every cell's output of one notebook | `node packages/qurio/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
+| Regenerate all notebooks from their generators | `bash notebooks/regenerate.sh` (needs tsc first) |
+| Type-check an example | `node packages/qurio/bin/qurio.mjs check examples/X/main.qr` |
+| Build an app | `node packages/qurio/bin/qurio.mjs build examples/X/main.qr -o out/X` |
+| Regenerate the apartment app | `python3 examples/apartment/generate.py examples/apartment/main.qr` |
+| Build the site | `npm run site` → `site/_build/app` |
+| Serve it like the artifact host | `python3 site/test/serve.py 8771 eval sameorigin` (the kernel needs eval) |
+| Smoke-test a notebook in headless Chrome | `node site/test/smoke.mjs 8771 units.ipynb` |
+
+Before calling a change done: `npx tsc`, `npm test`, `npm run check:notebooks`, and `qurio check` on
+every example. Notebooks or apps that draw: build and look at them in a browser.
+
+## Conventions
+
+- **The notebook generators are the source.** Never edit `notebooks/content/*.ipynb` by hand: edit
+  `notebooks/make-X.py`, run it (`python3 notebooks/make-X.py notebooks/content/X.ipynb`;
+  `make-proofs.py` takes the folder and writes proofs and laws), then the three tools that
+  `regenerate.sh` runs (add-imports, tag-errors, types-on). Commit generator and notebook together.
+- **Cells that fail on purpose** are marked by the words "on purpose" in the markdown cell before
+  them; `tag-errors.py` gives them the `raises-exception` tag. Current counts: intro 4, effects 2,
+  units 5, proofs 3, laws 3, curry-howard 3, induction 1, grids 2, cosmology 2, quantum 2,
+  optics 1, penguins 1, all others 0. `check.mjs` fails if any other cell fails.
+- Inside generator strings, backslashes are doubled (`\\->`, `\\|\\|` in markdown tables).
+- Writing in notebooks and docs: plain, short sentences for newcomers; explain before using a term.
+- Apps in `examples/` must give the same answers on the GPU and the CPU (see GPU below).
+
+## Architecture (packages/qurio/src)
+
+- `syntax.ts` lexer and parser → AST; `types.ts` types, unification helpers.
+- `check.ts` type checker: HM inference, row records, effects, index types (units and sizes),
+  refinements via `solver.ts`/`verify.ts`, type classes, exhaustiveness.
+- `codegen.ts` JS code generation, including the GPU planner (`gpuCall`/`gpuPlan`/`gpuPlanOf`).
+- `inline.ts` whole-program specialisation for built apps (`spec`).
+- `prelude.ts` BUILTINS (types of built-ins) and the runtime string `rt`; imports `UI_BUILTINS`
+  (ui.ts) and `GPU_BUILTINS` (gpu.ts).
+- `modules.ts` library modules (what `import` brings in); `names.ts` free names per cell;
+  `docs.ts` the help texts (`%help`).
+- `session.ts` a notebook session: cells, page-order names, the reactive cell graph, loads
+  `UI_RUNTIME` and `GPU_RUNTIME`.
+- `ui.ts` / `ui-render.ts` Elm-style apps drawn by React; `volume-render.ts` (`ui.volume`),
+  `model-render.ts` (`ui.model`), space (3D views, three.js).
+- `gpu.ts` the WebGPU runtime (`rt.gpu`): device, buffer pool, resident results, error scope.
+- `kernel.ts`, the worker, the labextension entry: the JupyterLite kernel.
+- `bin/qurio.mjs` the command line: run, check, build.
+
+Planned split (not done yet): `packages/compiler` (syntax…inline, no DOM), `packages/runtime`,
+`packages/ui` (ui, gpu, volume, model, space renderers), `packages/kernel` (JupyterLite), `libs/*`.
+The seams are the imports named above: the prelude's UI_BUILTINS/GPU_BUILTINS and the session's
+UI_RUNTIME/GPU_RUNTIME. Keep the compiler free of DOM and Jupyter imports.
+
+## Type system rules worth knowing
+
+- Units and sizes are index types: `Num m/s`, `Vec n a`, `Matrix r c`, `Size n`.
+- `Size n` unifies with `Num` by dropping the index; the `Num` must then have no unit.
+- A number passed where a `Size` is expected becomes the size index when it is static (a literal,
+  or a constant defined from literals with + - * / %, tracked in `Checker.constants`); otherwise
+  it is an unknown size (a fresh skolem).
+- Size ± Size or ± a known number gives a Size; Size × known number scales it; other arithmetic
+  with a Size gives Num.
+- `vfill : Size n -> a -> Vec n a`, `vgen : Size n -> (Num -> a) -> Vec n a`,
+  `vsize : Vec n a -> Size n`. `matchSize a b` forces equal sizes (also passed through on GPU).
+- These are index types and refinements, not full dependent types. Don't claim otherwise.
+
+## GPU path
+
+- `gpu.repeat n step state toMsg`, `gpu.run`, `gpu.benchmark`, `gpu.processor`, `gpu.status`.
+- The planner turns a step function into WGSL passes: lets become passes, records hold structure;
+  it handles vzip/vmap/vzip3/vzip4 lambdas, if→select, math, `^` (squares specialised), mulSparse
+  as an inline CSR loop, matchSize. It inlines the program's helpers; scalar leaves become uniforms.
+- Uniforms are packed into one `var<uniform> u: array<vec4<f32>, N>` (`u[k>>2][k&3]`, always touch
+  `u[0]`). A sparse matrix is one u32 buffer `[io, vo, ptr(n+1), idx, val bits]`.
+- At most 8 storage buffers per pass (`maxStorageBuffersPerShaderStage`): big sums must be split.
+  The runtime checks this and falls back to the CPU.
+- The planner refuses a step when a local name shadows a global or a lambda parameter would be
+  captured on substitution: rename.
+- Test WebGPU headless: Chrome with `--enable-unsafe-webgpu --enable-features=Vulkan
+  --use-angle=swiftshader --use-webgpu-adapter=swiftshader` on an http://127.0.0.1 page.
+  `globalThis.$quriogpu` exposes `check(k)` and `stats`. See `examples/test/probe-gpu.mjs`.
+  Known agreement GPU vs CPU: double slit ~1e-8, wind tunnel 7e-7, apartment 2.8e-7.
+
+## Pitfalls
+
+- `+` on record fields defaults to Num: pin vector fields with `matchSize like`.
+- Definitions are in page order in notebooks; in apps a name must be defined before a value uses it.
+- `site/test/probe-*.mjs` are older, ad hoc probes: they assume paths and options from the old
+  setup. Prefer `smoke.mjs`. Don't leave headless Chrome processes running.
+- `build-vendor.mjs` needs network access to npm (simple-statistics, apache-arrow).
+- The site is hosted as an artifact with a 512-file limit; the build removes unneeded files
+  (the count is printed, currently 507).
+- `jupyterlab-mobile` comes as a wheel in `site/third_party` (0.6.0, BSD-3). Its source is a
+  separate project.

@@ -1,0 +1,22 @@
+qurio
+Copyright (c) 2026, the qurio contributors. BSD 3-Clause License (see LICENSE).
+
+The built kernel extension and built apps bundle third-party code, each under its own licence:
+
+- JupyterLab and JupyterLite packages (@jupyterlab/*, @jupyterlite/*, @lumino/*): BSD-3-Clause,
+  Copyright (c) Jupyter Development Team.
+- CodeMirror (@codemirror/*): MIT, Copyright (c) Marijn Haverbeke and others.
+- React and React DOM: MIT, Copyright (c) Meta Platforms, Inc. and affiliates.
+- three.js: MIT, Copyright (c) 2010-2026 three.js authors.
+- Vega, Vega-Lite, Vega-Embed: BSD-3-Clause, Copyright (c) University of Washington Interactive
+  Data Lab.
+- simple-statistics (vendored for offline use): ISC, Copyright (c) Tom MacWright.
+- Apache Arrow for JavaScript (bundled as arrow.js): Apache License 2.0, Copyright The Apache
+  Software Foundation.
+- flatbuffers (a dependency of Apache Arrow): Apache License 2.0, Copyright Google Inc.
+
+The notebook site also includes:
+
+- jupyterlab-mobile 0.6.0 (site/third_party, a wheel): BSD-3-Clause.
+
+Data files have their own terms: see DATA-LICENSES.md.

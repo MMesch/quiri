@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.27", "hatch-nodejs-version>=0.3.2", "hatch-jupyter-builder>=0.5"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jupyterlite-qurio-kernel"
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Jupyter",
+    "Framework :: Jupyter :: JupyterLab",
+    "Framework :: Jupyter :: JupyterLab :: 4",
+    "Framework :: Jupyter :: JupyterLab :: Extensions",
+    "Framework :: Jupyter :: JupyterLab :: Extensions :: Prebuilt",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+]
+dependencies = []
+dynamic = ["version", "description", "authors", "keywords"]
+
+[tool.hatch.version]
+source = "nodejs"
+
+[tool.hatch.metadata.hooks.nodejs]
+fields = ["description", "authors", "keywords"]
+
+[tool.hatch.build.targets.sdist]
+# the built extension (with the compiler and the vendored packages) is part of the sdist,
+# so installing from it needs neither node nor network access
+artifacts = ["jupyterlite_qurio_kernel/labextension"]
+exclude = [".github", "/site", "/vendor", "/assets", "node_modules", "lib"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+"jupyterlite_qurio_kernel/labextension" = "share/jupyter/labextensions/jupyterlite-qurio-kernel"
+
+[tool.hatch.build.hooks.version]
+path = "jupyterlite_qurio_kernel/_version.py"
+
+[tool.hatch.build.hooks.jupyter-builder]
+dependencies = ["hatch-jupyter-builder>=0.5"]
+build-function = "hatch_jupyter_builder.npm_builder"
+# the extension is built beforehand (./build.sh: vendor, TypeScript, labextension, assets);
+# building the Python package only checks that it is there
+ensured-targets = [
+    "jupyterlite_qurio_kernel/labextension/package.json",
+    "jupyterlite_qurio_kernel/labextension/static/qurio/npm/index.json",
+]
+skip-if-exists = ["jupyterlite_qurio_kernel/labextension/package.json"]

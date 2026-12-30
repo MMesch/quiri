@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// qurio from a terminal.
+//
+//   qurio run   program.qr            run it; print what it shows
+//   qurio check program.qr            check types, units, proofs and laws; print only problems
+//   qurio build program.qr [-o dir]   make a web page of its app (main := ui.app {…})
+//
+// A program imports its own files by name: `import physics` reads physics.qr next to it. Data files
+// (readCsv "penguins.csv") are read from the program's folder too.
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { join, dirname, basename, resolve, relative } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+
+const here = dirname(dirname(fileURLToPath(import.meta.url)));
+const { Session } = await import(pathToFileURL(join(here, 'lib/session.js')).href);
+
+const usage = `qurio: a small typed functional language for data and science
+
+  qurio run   program.qr            run it and print what it shows
+  qurio check program.qr            check types, units, proofs and laws; print only problems
+  qurio build program.qr [-o dir]   make a web page of the program's app (main := ui.app {…})
+  --general                        compile without whole-program specialisation (as a notebook does)
+
+A program imports its own files with  import name  (name.qr next to it).`;
+
+const [cmd, file, ...rest] = process.argv.slice(2);
+if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { console.log(usage); process.exit(0); }
+if (!['run', 'check', 'build'].includes(cmd)) { console.error(`qurio: unknown command '${cmd}'\n\n${usage}`); process.exit(2); }
+if (!file) { console.error(`qurio ${cmd}: which program? e.g.  qurio ${cmd} main.qr`); process.exit(2); }
+const path = resolve(file);
+if (!existsSync(path)) { console.error(`qurio: there is no file ${file}`); process.exit(2); }
+const dir = dirname(path);
+
+function packages() {
+  const d = join(here, 'assets/qurio/npm');
+  if (!existsSync(join(d, 'index.json'))) return {};
+  const index = JSON.parse(readFileSync(join(d, 'index.json'), 'utf8'));
+  const out = {};
+  for (const [name, p] of Object.entries(index)) {
+    const { entry, files } = JSON.parse(readFileSync(join(d, p.types), 'utf8'));
+    out[name] = { url: pathToFileURL(join(d, p.js)).href, entry, files };
+  }
+  return out;
+}
+
+/** files the program read (its modules and data): a build copies them */
+const read = new Set();
+async function session() {
+  const realm = { fn: (ps, body) => new Function(...ps, body), import: url => import(url) };
+  const local = p => { const f = resolve(dir, p); if (relative(dir, f).startsWith('..')) throw new Error(`${p}: outside the program's folder`); read.add(relative(dir, f)); return f; };
+  const io = {
+    readBytes: async p => new Uint8Array(readFileSync(local(p))),
+    writeBytes: async (p, bytes) => { const f = resolve(dir, p); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, bytes); },
+    arrowUrl: existsSync(join(here, 'assets/qurio/arrow.js')) ? pathToFileURL(join(here, 'assets/qurio/arrow.js')).href : undefined
+  };
+  const s = new Session(realm, packages(), async p => readFileSync(local(p), 'utf8'), io);
+  await s.init();
+  return s;
+}
+
+const tty = process.stdout.isTTY;
+const dim = t => tty ? `\x1b[2m${t}\x1b[0m` : t, red = t => tty ? `\x1b[31m${t}\x1b[0m` : t;
+
+const s = await session();
+const code = readFileSync(path, 'utf8');
+// a program file is a whole program: unless it takes derivatives or samples, its numbers compile as plain JS
+// (built apps do the same in the browser); --general keeps the general code, as a notebook has
+if (!rest.includes('--general')) await s.wholeProgram(code);
+const quiet = cmd !== 'run';
+let apps = 0;
+const r = await s.execute(code, {
+  log: (text, stream) => { if (!quiet || stream === 'stderr' || /^law |fails|counterexample/i.test(text)) (stream === 'stderr' ? process.stderr : process.stdout).write(text); },
+  display: b => {
+    if (quiet) return;
+    if (b['application/vnd.qurio.app+json']) { apps++; console.log(dim(`<app: see it with  qurio build ${file}>`)); return; }
+    if (b['application/vnd.vegalite.v5+json']) { console.log(dim('<chart: charts show in a notebook or in a built app>')); return; }
+    console.log(String(b['text/plain'] ?? ''));
+  }
+});
+if (r.status === 'error') {
+  const tb = r.traceback.join('\n');
+  const m = /^(\w+) \(line (\d+), column (\d+)\): ([^\n]*)\n?([\s\S]*)$/.exec(tb);
+  console.error(m ? `${red(`${file}:${m[2]}:${m[3]}: ${m[1]}`)}: ${m[4]}\n${m[5]}` : `${red(`${file}: ${r.ename}`)}\n${tb}`);
+  process.exit(1);
+}
+if (cmd === 'check') { console.log(`${basename(file)}: ok`); process.exit(0); }
+if (cmd === 'run') process.exit(0);
+
+// ---- build: a folder with index.html, the app script, the program and every file it read
+const out = resolve(rest[rest.indexOf('-o') + 1] && rest.includes('-o') ? rest[rest.indexOf('-o') + 1] : join(dir, 'dist'));
+const main = s.env.main;
+if (!main || !main.$app) { console.error(red(`${basename(file)}: nothing to build`) + `\nA built app shows the program's 'main', made by ui.app:\n  main := ui.app { init = …, update = …, view = … }`); process.exit(1); }
+mkdirSync(out, { recursive: true });
+const bundle = join(here, 'dist/qurio-app.js');
+if (!existsSync(bundle)) { console.error(red('qurio build: the app script is missing (dist/qurio-app.js); run the package build first')); process.exit(1); }
+copyFileSync(bundle, join(out, 'qurio-app.js'));
+copyFileSync(path, join(out, 'main.qr'));
+for (const f of read) { const to = join(out, f); mkdirSync(dirname(to), { recursive: true }); copyFileSync(join(dir, f), to); }
+const titleOf = /ui\.page\s+"([^"]*)"/.exec(code)?.[1] ?? basename(file, '.qr');
+const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+writeFileSync(join(out, 'index.html'), `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${esc(titleOf)}</title>
+<meta name="color-scheme" content="light dark">
+<style>
+  html,body{margin:0;min-height:100%;background:#f6f7fb}
+  @media (prefers-color-scheme:dark){html,body{background:#0f1117}}
+  #app{min-height:100vh}
+  .qurio-host .qa-app.qa-full{border-radius:0;min-height:100vh;max-width:1280px;margin:0 auto}
+  .qurio-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:14px;font:14px ui-sans-serif,system-ui,sans-serif;color:#8a90a0}
+  .qurio-loading i{width:28px;height:28px;border-radius:50%;border:3px solid #8a90a044;border-top-color:#4f46e5;animation:qs 0.8s linear infinite}
+  @keyframes qs{to{transform:rotate(360deg)}}
+  .qurio-foot{text-align:center;font:12px ui-sans-serif,system-ui,sans-serif;color:#8a90a0;padding:6px 0 18px}.qurio-foot a{color:inherit}
+  .qurio-fail{max-width:760px;margin:40px auto;padding:0 18px;font:14px ui-sans-serif,system-ui,sans-serif;color:#9b1c1c}
+  .qurio-fail h1{font-size:18px}.qurio-fail pre{white-space:pre-wrap;background:#fdecec;padding:12px;border-radius:10px;font-size:13px}
+</style>
+</head>
+<body>
+<div id="app"><div class="qurio-loading"><i></i>Starting ${esc(titleOf)}…</div></div>
+<footer class="qurio-foot">Made with qurio · <a href="main.qr">the program</a>${[...read].filter(f => f.endsWith('.qr')).map(f => ` · <a href="${esc(f)}">${esc(f)}</a>`).join('')}</footer>
+<script>window.QURIO = { main: "main.qr" };</script>
+<script type="module" src="qurio-app.js"></script>
+</body>
+</html>
+`);
+const shown = (p) => { const r = relative(process.cwd(), p) || '.'; return r.startsWith('..') ? p : r; };
+const size = readdirSync(out).reduce((a, f) => a + statSync(join(out, f)).size, 0);
+console.log(`built ${shown(out)}/: index.html, qurio-app.js, main.qr${read.size ? ', ' + [...read].join(', ') : ''} (${(size / 1e6).toFixed(1)} MB). Open index.html through a web server, e.g.  npx serve ${shown(out)}`);

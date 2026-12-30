@@ -1,0 +1,20 @@
+-- The penguins' measurements, by the names the app shows.
+import stats (mean, sd, correlation)
+
+names := ["Bill length", "Bill depth", "Flipper length", "Body mass"]
+
+-- the measurement a name stands for (lengths in mm, mass in kg)
+pick name p := match name with
+  | "Bill length"    -> p.bill_length_mm
+  | "Bill depth"     -> p.bill_depth_mm
+  | "Flipper length" -> p.flipper_length_mm
+  | _                -> p.body_mass_g / 1000
+
+unit name := if name == "Body mass" then "kg" else "mm"
+
+-- the straight line that fits y against x best (least squares): y = a + b x
+fit xs ys :=
+  if length xs > 1 && length ys == length xs then
+    let b = correlation xs ys * sd ys / sd xs in
+    Some { a = mean ys - b * mean xs, b = b, r = correlation xs ys }
+  else None

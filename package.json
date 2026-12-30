@@ -1,0 +1,21 @@
+{
+  "name": "qurio-monorepo",
+  "private": true,
+  "description": "qurio: a typed functional language for notebooks and the browser",
+  "license": "BSD-3-Clause",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "cd packages/qurio && bash build.sh",
+    "tsc": "npm --workspace packages/qurio exec tsc",
+    "test": "npm --workspace packages/qurio test",
+    "check:notebooks": "node notebooks/check.mjs",
+    "check:examples": "for f in examples/*/main.qr; do node packages/qurio/bin/qurio.mjs check \"$f\" || exit 1; done",
+    "notebooks": "bash notebooks/regenerate.sh",
+    "site": "bash site/build.sh"
+  }
+}

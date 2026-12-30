@@ -1,0 +1,18 @@
+node_modules/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+.DS_Store
+
+# build output of packages/qurio
+packages/qurio/lib/
+packages/qurio/dist/
+packages/qurio/assets/
+packages/qurio/vendor/
+packages/qurio/jupyterlite_qurio_kernel/labextension/
+packages/qurio/jupyterlite_qurio_kernel/_version.py
+
+# site build and app builds
+site/_build/
+out/
+.jupyterlite.doit.db

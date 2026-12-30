@@ -1,0 +1,70 @@
+# qurio
+
+qurio is a small typed functional language for notebooks and the browser, in the spirit of
+PureScript and Elm. It compiles to JavaScript inside the page, so a notebook runs with no server:
+the compiler, the kernel and the notebooks all load as static files.
+
+What the language has:
+
+- **Type inference** (Hindley–Milner) with row-typed records and data-frame verbs on them.
+- **Effects** in the style of Koka: effects declared like types, handlers as ordinary functions.
+- **Units and sizes in types**: `Num m/s`, `Vec n Num`, `Size n` with size arithmetic, checked
+  at compile time.
+- **Refinement types, laws and proofs**: facts proved by a small solver, checked at run time when
+  it can't prove them, or tested on random values.
+- **Light type classes**, lazy sequences, automatic differentiation (forward and reverse, unit-aware).
+- **Libraries** for tables and plots, Arrow and Zarr data, gridded data, Bayesian inference,
+  sparse matrices and FEM, optics, 3D views.
+- **Apps** in the Elm style (`ui` module), built to a single page with `qurio build`, with a GPU
+  path: a step function written in plain qurio is turned into WebGPU compute passes, with a CPU
+  fallback that gives the same answers.
+
+The notebooks run in [JupyterLite](https://jupyterlite.readthedocs.io) with
+[jupyterlab-mobile](https://pypi.org/project/jupyterlab-mobile/) for a phone-friendly layout.
+
+## Layout
+
+| Folder | What is in it |
+|---|---|
+| `packages/qurio` | The compiler, the language service, the runtime, the `ui`/`gpu`/`space` renderers, the JupyterLite kernel and the `qurio` command line. |
+| `notebooks` | The notebook generators (`make-*.py`), the generated notebooks and their data (`content/`), and the scripts that made the data files (`data-sources/`). |
+| `examples` | Apps written in qurio: double slit, wind tunnel, apartment ventilation, viruses in 3D, wave games, echoes, penguins. |
+| `site` | Everything that turns the notebooks into the static notebook site. |
+
+## Getting started
+
+Needs Node 22 and Python 3.11+ with JupyterLab 4.6 (`pip install "jupyterlab>=4.6,<4.7" "jupyterlite-core==0.8.*"`).
+
+```sh
+npm install
+npm run build          # compiler, kernel extension and vendored packages
+npm test               # unit tests
+npm run check:notebooks  # run every notebook; only the cells meant to fail may fail
+```
+
+Run or build a qurio program from the command line:
+
+```sh
+node packages/qurio/bin/qurio.mjs run file.qr
+node packages/qurio/bin/qurio.mjs check examples/wind-tunnel/main.qr
+node packages/qurio/bin/qurio.mjs build examples/double-slit/main.qr -o out/double-slit
+```
+
+Build the notebook site into `site/_build/app` and serve it locally:
+
+```sh
+npm run site
+python3 site/test/serve.py 8771 eval sameorigin   # then open http://127.0.0.1:8771/
+```
+
+## Status
+
+qurio is an experiment, written quickly and tested mostly through its notebooks. The language will
+change. Its type system has index types and refinements, not full dependent types; the units and
+Curry–Howard notebooks explain what that means next to a proof assistant such as Lean.
+
+## License
+
+The code is under the BSD 3-Clause License (see `LICENSE`). The data files in `notebooks/content`
+have their own licences and sources, listed in `DATA-LICENSES.md`. Bundled third-party code is
+listed in `NOTICE`.

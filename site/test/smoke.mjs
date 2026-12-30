@@ -1,0 +1,32 @@
+// Smoke test for a built site: open a notebook in headless Chrome, run all cells, and count the
+// cells that ran and the cells that failed.  Serve the site first:
+//   python3 site/test/serve.py 8771 eval sameorigin &
+//   node site/test/smoke.mjs 8771 units.ipynb [seconds]
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const [port, nb, secs = '60'] = process.argv.slice(2);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const cdp = 9300 + Number(port) % 50;
+const chrome = spawn(process.env.CHROME ?? 'google-chrome', ['--headless=new', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+  `--remote-debugging-port=${cdp}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'cdp-'))}`, 'about:blank'], { stdio: 'ignore' });
+let ws;
+for (let i = 0; i < 50 && !ws; i++) { await sleep(200); try { const t = await (await fetch(`http://127.0.0.1:${cdp}/json`)).json(); const p = t.find(x => x.type === 'page'); if (p) ws = new WebSocket(p.webSocketDebuggerUrl); } catch {} }
+await new Promise(r => ws.onopen = r);
+let id = 0; const wait = new Map();
+ws.onmessage = m => { const d = JSON.parse(m.data); if (wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); } };
+const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+const ev = async e => (await send('Runtime.evaluate', { expression: e, returnByValue: true })).result?.result?.value;
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/a/x7/index.html` });
+let result = 'no notebook';
+for (let i = 0; i < Number(secs) * 2; i++) {
+  await sleep(500);
+  const s = await ev(`(()=>{const a=window.jupyterapp;if(!a)return null;const w=[...a.shell.widgets('main')].find(w=>w.context?.path===${JSON.stringify(nb)});
+    if(!w){if(!window.__op){window.__op=1;a.commands.execute('docmanager:open',{path:${JSON.stringify(nb)},factory:'Notebook',kernel:{name:'qurio'}})}return null}if(!w.sessionContext.session?.kernel)return null;if(!window.__ran){window.__ran=1;a.commands.execute('notebook:run-all-cells');return null}
+    const d=w.content.node;const p=[...d.querySelectorAll('.jp-CodeCell .jp-InputPrompt')].map(x=>x.textContent);
+    return {cells:p.length,ran:p.filter(x=>/\\[\\d+\\]/.test(x)).length,busy:p.filter(x=>x.includes('*')).length,errors:d.querySelectorAll('.jp-RenderedText[data-mime-type="application/vnd.jupyter.stderr"]').length}})()`);
+  if (s) { result = s; if (s.ran === s.cells && !s.busy && s.cells) break; }
+}
+console.log(nb, JSON.stringify(result));
+chrome.kill(); process.exit(result.cells && result.ran === result.cells ? 0 : 1);
