@@ -1,0 +1,31 @@
+{
+ "size": {
+  "compiler core (min)": 240396,
+  "compiler core (gzip)": 65723,
+  "session (min)": 486537,
+  "session (gzip)": 151877,
+  "runtime text (min)": 74463,
+  "runtime text (gzip)": 27281,
+  "compiled libraries (min)": 93709,
+  "compiled libraries (gzip)": 16726,
+  "jupyterlite kernel (min)": 518112,
+  "jupyterlite kernel (gzip)": 159469
+ },
+ "speed": {
+  "recursion (fib 27)": 2.313,
+  "fused loop (sum of squares, 1e6)": 0.624,
+  "tail loop (1e7 steps)": 9.752,
+  "match in foldl (1e6 shapes)": 2.764,
+  "record updates (1e6)": 1.351
+ },
+ "compile": {
+  "compile per item": 0.0456,
+  "parse per item": 0.0025,
+  "check per item": 0.0408,
+  "codegen per item": 0.0023,
+  "new session": 0.184
+ },
+ "memory": {
+  "new session heap (MB)": 1.97
+ }
+}

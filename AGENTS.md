@@ -27,9 +27,16 @@ All from the repository root unless noted.
 | Build the site | `npm run site` → `site/_build/app` |
 | Serve it like the artifact host | `python3 site/test/serve.py 8771 eval sameorigin` (the kernel needs eval) |
 | Smoke-test a notebook in headless Chrome | `node site/test/smoke.mjs 8771 units.ipynb` |
+| Size and speed against the baseline (after a build) / write a new baseline | `npm run bench` / `npm run bench -- --update` |
 
 Before calling a change done: `npm run build`, `npm test`, `npm run lint`, `npm run check:notebooks`,
-and `npm run check:examples`. Notebooks or apps that draw: build and look at them in a browser.
+`npm run check:examples` and `npm run bench`.
+
+**Size and speed only go down.** `bench/run.mjs` measures bundle sizes (exact; +1% fails), generated code
+against the same task in JavaScript (+15%), compile time per definition and session startup against a
+fixed JavaScript workload (+30%), and a new session's heap (+15%), against `bench/baseline.json`. A change
+that makes something worse on purpose updates the baseline in the same commit and says why; a change that
+improves something past its threshold updates it too, so the gain is kept. In CI the times only warn. Notebooks or apps that draw: build and look at them in a browser.
 
 ## Conventions
 

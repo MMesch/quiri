@@ -21,7 +21,8 @@
     "site": "bash site/build.sh",
     "check:core": "! grep -rnE \"from '@(jupyter|jupyterlab|jupyterlite|lumino)/\" packages/qurio/src packages/qurio/bin && echo 'qurio core: no Jupyter imports'",
     "lint": "eslint . && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "bench": "node --expose-gc bench/run.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

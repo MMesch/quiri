@@ -25,6 +25,8 @@ jobs:
       - run: npm test
       - run: npm run check:notebooks
       - run: npm run check:examples
+      - name: Size and speed against bench/baseline.json
+        run: npm run bench
       - name: Notebooks match their generators
         run: |
           bash notebooks/regenerate.sh
