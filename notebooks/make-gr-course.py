@@ -119,7 +119,7 @@ law christoffelRtt (r : Num where it > 2.1 && it < 1000) : abs ((christoffel r).
 law christoffelRpp (r : Num where it > 2.1 && it < 1000) : abs ((christoffel r).rpp + (r - 2)) < 0.000000001
 """)
 n.md("""
-A state of motion is a record of the three coordinates and their rates of change in proper time. Records add and scale like vectors, so the derivative of a state is a record too, and a fourth-order Runge–Kutta step is written as its formula:
+A state of motion is a record of the three coordinates and their rates of change in proper time. Records add and scale like vectors, so the derivative of a state is a record too, and a fourth-order Runge–Kutta step is written as its formula. `after k f x` applies a step k times:
 """)
 n.code("""
 rates s := let c = christoffel s.r in {
@@ -134,6 +134,8 @@ rk4 h s :=
   let k3 = rates (s + (h / 2) * k2) in
   let k4 = rates (s + h * k3) in
   s + (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
+
+after k f x := if k == 0 then x else after (k - 1) f (f x)
 """)
 n.md("""
 To start an orbit that swings between r₁ and r₂, its angular momentum follows from the effective potential (Part 4); it starts at r₂, moving sideways, with dt/dτ fixed by the normalization of the four-velocity:
@@ -142,9 +144,9 @@ n.code("""
 orbitL r1 r2 := sqrt ((2 / r1 - 2 / r2) / ((1 - 2 / r1) / r1 ^ 2 - (1 - 2 / r2) / r2 ^ 2))
 startAt r2 l := { t = 0, r = r2, phi = 0, ut = sqrt ((1 + l ^ 2 / r2 ^ 2) / (1 - 2 / r2)), ur = 0, up = l / r2 ^ 2 }
 
-tight := iterate (rk4 0.5) (startAt 24 (orbitL 8 24)) |> prefix 6000
-everyNth k xs := zipWith (\\i x -> { i = i, x = x }) (range 0 (length xs)) xs |> filter (.i % k == 0) |> map (.x)
-plot [named "the orbit" (points (.r * cos .phi) (.r * sin .phi) (everyNth 3 tight)), named "the mass" (points (\\-> 0) (\\-> 0) [{ r = 0 }])]
+start := startAt 24 (orbitL 8 24)
+path := iterate (after 3 (rk4 0.5)) start |> prefix 2000
+plot [named "the orbit" (points (.r * cos .phi) (.r * sin .phi) path), named "the mass" (points (\\-> 0) (\\-> 0) [{ r = 0 }])]
   |> titled "An orbit close to a black hole" "r between 8 and 24 GM/c²: it does not close" |> xLabel "x (GM/c²)" |> yLabel "y (GM/c²)" |> size 340 340
 """)
 n.md("""
@@ -162,9 +164,8 @@ n.code("""
 energy s := (1 - 2 / s.r) * s.ut
 angular s := s.r ^ 2 * s.up
 interval s := gtt s.r * s.ut ^ 2 + grr s.r * s.ur ^ 2 + gpp s.r * s.up ^ 2
-first := tight |> take 1
-lastOne := tight |> drop 5999
-{ start = map ([energy it, angular it, interval it]) first, after6000steps = map ([energy it, angular it, interval it]) lastOne }
+conserved steps s := { steps = steps, energy = energy s, angularMomentum = angular s, interval = interval s }
+[conserved 0 start, conserved 6000 (after 6000 (rk4 0.5) start)]
 """)
 n.md("""
 As a law, for random orbits: after 200 steps, E and L have not moved by more than a few parts in a billion.
@@ -172,10 +173,8 @@ As a law, for random orbits: after 200 steps, E and L have not moved by more tha
 n.code("""
 law noether (r1 : Num where it > 7 && it < 15) (r2 : Num where it > 16 && it < 40) :
   let s0 = startAt r2 (orbitL r1 r2) in
-  let s1 = iterate (rk4 0.5) s0 |> prefix 201 |> drop 200 |> head in
-  match s1 with
-  | Some s -> abs (energy s - energy s0) < 0.000001 && abs (angular s - angular s0) < 0.00001
-  | None -> false
+  let s1 = after 200 (rk4 0.5) s0 in
+  abs (energy s1 - energy s0) < 0.000001 && abs (angular s1 - angular s0) < 0.00001
 """)
 n.md("""
 ## The effective potential, and the last stable orbit
@@ -273,7 +272,7 @@ n.md("""
 
 # Part 7: gravitational waves
 
-On 14 September 2015 the two LIGO detectors, 3000 km apart, recorded the same signal 7 milliseconds apart: GW150914, from two black holes of about 30 solar masses each, merging 1.3 billion light years away. The strain data are public (LIGO Open Science Center). The file here is 0.3 seconds around the event, whitened and band-passed (35 to 350 Hz) as in the LIGO tutorial, with Livingston shifted by 7 ms and inverted for its orientation; the processing script is `scripts/data/gw150914.py` in the kernel's repository.
+On 14 September 2015 the two LIGO detectors, 3000 km apart, recorded the same signal 7 milliseconds apart: GW150914, from two black holes of about 30 solar masses each, merging 1.3 billion light years away. The strain data are public (LIGO Open Science Center). The file here is 0.3 seconds around the event, whitened and band-passed (35 to 350 Hz) as in the LIGO tutorial, with Livingston shifted by 7 ms and inverted for its orientation; the processing script is `notebooks/data-sources/gw150914.py` in quiri's repository.
 """)
 n.code("""
 strain <- readCsv "gw150914.csv"
@@ -294,15 +293,13 @@ track := append (cycles (zeros (.hanford))) (cycles (zeros (.livingston))) |> fi
 track |> map ({ t = .t as ms, f = .f as hertz })
 """)
 n.md("""
-The window keeps the last 30 ms before the peak, where the signal stands clearly above the noise. A straight-line fit of f⁻⁸ᐟ³ against t gives the slope, and from it the chirp mass. The units check the formula: f⁻⁸ᐟ³ is a time to the 8/3, its slope a time to the 5/3, and c³/G times a time is a mass:
+The window keeps the last 30 ms before the peak, where the signal stands clearly above the noise. A straight-line fit of f⁻⁸ᐟ³ against t gives the slope (the correlation times the ratio of the spreads, from the module `stats`), and from it the chirp mass. The units check the formula: f⁻⁸ᐟ³ is a time to the 8/3, its slope a time to the 5/3, and c³/G times a time is a mass:
 """)
 n.code("""
 chirpFit := let xs = map (.t) track in
   let ys = map (.f ^ (-8 / 3)) track in
-  let mx = sum xs / length xs in
-  let my = sum ys / length ys in
-  let k = sum (zipWith (\\x y -> (x - mx) * (y - my)) xs ys) / sum (map ((it - mx) ^ 2) xs) in
-  { slope = k, merger = mx - my / k }
+  let k = correlation xs ys * sd ys / sd xs in
+  { slope = k, merger = mean xs - mean ys / k }
 chirpMass := speedOfLight ^ 3 / gravitation * (abs chirpFit.slope / (256 / 5 * pi ^ (8 / 3))) ^ (3 / 5)
 { chirpMass = chirpMass as solarMass, merger = chirpFit.merger as ms }
 """)

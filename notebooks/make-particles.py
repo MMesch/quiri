@@ -174,50 +174,30 @@ offsets := linspace (-3) 3 25
 smeared mz sigma m := sum (map (gaussian 1 it * breitWigner mz zWidth (m + it * sigma)) offsets)
 """)
 n.md("""
-Below the peak there is a tail: a muon that radiates a photon on its way out loses energy, and the pair's mass comes out low. The simple model has no such tail, so the fit uses the window from 84 to 98 GeV, with a background that may slope. For each candidate M and σ, the normalisation and the background's two coefficients solve a 3×3 linear system, here by Cramer's rule, which divides by the determinant. The guard `det != 0` is exactly the proof those divisions need:
+Below the peak there is a tail: a muon that radiates a photon on its way out loses energy, and the pair's mass comes out low. The simple model has no such tail, so the fit uses the window from 84 to 98 GeV, with a background that may slope. That makes five parameters: M, σ, the normalisation, and the background's level and slope. A list pattern names them. The best values make χ², the weighted squared distance between model and data, as small as possible:
 """)
 n.code("""
-fitAt mz sigma :=
-  let rows = zBins
-    |> filter (.mass > 84 && .mass < 98)
-    |> map ({ f = smeared mz sigma .mass, x = .mass - 91, y = .events, w = 1 / max 1 .events }) in
-  let total g = sum (map g rows) in
-  let a11 = total (.w * .f * .f) in let a12 = total (.w * .f) in let a13 = total (.w * .f * .x) in
-  let a22 = total .w in let a23 = total (.w * .x) in let a33 = total (.w * .x * .x) in
-  let v1 = total (.w * .f * .y) in let v2 = total (.w * .y) in let v3 = total (.w * .x * .y) in
-  let det = a11 * (a22 * a33 - a23 * a23) - a12 * (a12 * a33 - a23 * a13) + a13 * (a12 * a23 - a22 * a13) in
-  if det != 0 then
-    let norm = (v1 * (a22 * a33 - a23 * a23) - a12 * (v2 * a33 - a23 * v3) + a13 * (v2 * a23 - a22 * v3)) / det in
-    let c0 = (a11 * (v2 * a33 - a23 * v3) - v1 * (a12 * a33 - a23 * a13) + a13 * (a12 * v3 - v2 * a13)) / det in
-    let c1 = (a11 * (a22 * v3 - v2 * a23) - a12 * (a12 * v3 - v2 * a13) + v1 * (a12 * a23 - a22 * a13)) / det in
-    Some { mz, sigma, norm, c0, c1, dof = length rows - 5,
-           chi2 = total (let res = .y - norm * .f - c0 - c1 * .x in .w * res ^ 2) }
-  else None
-
-fits := linspace 90 92 41 |> flatMap (\\mz -> linspace 0.5 3 26 |> flatMap (\\s ->
-  match fitAt mz s with | Some f -> [f] | None -> []))
-
-best := match fits with
-  | [] -> None
-  | [f, ..rest] -> Some (foldl (\\a g -> if g.chi2 < a.chi2 then g else a) f rest)
+window := zBins |> filter (.mass > 84 && .mass < 98)
+model [mz, sigma, norm, c0, c1] m := norm * smeared mz sigma m + c0 + c1 * (m - 91)
+chi2 p := sum (map (\\b -> (b.events - model p b.mass) ^ 2 / max 1 b.events) window)
+""")
+n.md("""
+`minimize` (from the module `calculus`) walks downhill on χ² from a starting guess (the BFGS method). Which way is downhill comes from χ²'s derivatives with respect to all five parameters, and those are not estimated from nearby values: automatic differentiation computes them exactly, through the sum over the Gaussian, every Breit–Wigner term and the histogram:
 """)
 n.code("""
-match best with
-  | None -> markdown "no fit"
-  | Some f -> markdown ("**M = " ++ fmt 2 f.mz ++ " GeV**, detector resolution σ = " ++ fmt 1 f.sigma ++ " GeV, χ² = " ++ fmt 0 f.chi2 ++ " for " ++ show f.dof ++ " degrees of freedom. The world average is M = 91.19 GeV.")
+fit := minimize chi2 [91, 1.5, 70, 10, 0]
+
+markdown (match fit with
+  | [mz, sigma, ..rest] -> "**M = " ++ fmt 2 mz ++ " GeV**, detector resolution σ = " ++ fmt 1 sigma ++ " GeV, χ² = " ++ fmt 0 (chi2 fit) ++ " for " ++ show (length window - 5) ++ " degrees of freedom. The world average is M = 91.19 GeV."
+  | _ -> "no fit")
 """)
 n.md("""
 The fit describes the window well (χ² close to the number of degrees of freedom), and the mass lands within 0.3 % of the world average. A full analysis calibrates the muon momenta at that level, which this simple fit does not. Below 84 GeV the data rise above the curve: that is the radiation tail, physics the model leaves out.
 """)
 n.code("""
-model f m := f.norm * smeared f.mz f.sigma m + f.c0 + f.c1 * (m - 91)
-
-zChart f :=
-  plot [ band 84 98, errorBars .mass .events .err zBins |> named "data", curve (model f) 84 98 |> named "fit" ]
-    |> titled "The Z boson" "10,583 events · fit window 84–98 GeV shaded"
-    |> xLabel "μμ invariant mass (GeV)" |> yLabel "events per 0.5 GeV"
-
-match best with | Some f -> zChart f | None -> markdown "no fit"
+plot [ band 84 98, errorBars .mass .events .err zBins |> named "data", curve (model fit) 84 98 |> named "fit" ]
+  |> titled "The Z boson" "10,583 events · fit window 84–98 GeV shaded"
+  |> xLabel "μμ invariant mass (GeV)" |> yLabel "events per 0.5 GeV"
 """)
 n.md("""
 ## Laws of special relativity
@@ -248,6 +228,7 @@ n.md("""
 * **Records** let one set of functions handle four-vectors from any source, whether the CSV's nested columns or the detector coordinates. The data moved between columns and rows without losing their types.
 * **Refinements** marked exactly the places where physics enters the mathematics: the square root of m², the speed limit, a positive width or resolution. Some were proved (energies from detector coordinates, the Lorentz factor's square root, every logarithm in the histogram). The one that could not be proved, m² ≥ 0 for measured data, was a real question about real data, and counting answered it.
 * **Laws** stated the principle behind the analysis, Lorentz invariance, and checked the code against it.
+* **Automatic differentiation** gave the Z fit its exact slopes in all five parameters, so a general minimizer could do what would otherwise take a grid search or hand-derived formulas.
 
 Next: [cosmology.ipynb](cosmology.ipynb) uses general relativity and supernovae to show that the expansion of the universe is accelerating.
 """)

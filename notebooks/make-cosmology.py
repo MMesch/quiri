@@ -99,7 +99,7 @@ Scan Ωm from 0.05 to 1 in steps of 0.01. Each value comes from `linspace`, whos
 n.code("""
 %proofs
 scan := linspace 0.05 1 96 |> map ({ omegaM = it, fit = fitFlat it })
-best := foldl (\\a g -> if g.fit.chi2 < a.fit.chi2 then g else a) { omegaM = 0.3, fit = { offset = 0, chi2 = 1e99 } } scan
+best := first (sortBy (.fit.chi2) scan)
 """)
 n.md("""
 The best value is used below wherever a physical Ωm is required, so its range is stated once. The compiler cannot follow a minimum through a list, so this is checked when it is computed; from then on it is a known fact:

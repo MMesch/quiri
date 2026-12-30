@@ -74,7 +74,7 @@ n.md("""
 The coarse scan, in steps of a millikelvin, lands near 2.725 K; the fine one, in steps of 10 μK, pins it down. The fitted temperature is stated with a refinement: positive. The compiler cannot see that a minimum over a list of positive temperatures is positive, so it checks it once, here; every use further down then relies on the fact:
 """)
 n.code("""
-lowest := foldl (\\a b -> if b.chi2 < a.chi2 then b else a) { t = 2.725 * kelvin, chi2 = 1e99 } fine
+lowest := first (sortBy .chi2 fine)
 
 temperature : Num<K> where it > 0
 temperature := lowest.t
