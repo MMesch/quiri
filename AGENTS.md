@@ -33,7 +33,7 @@ While working, run only what the change touches (seconds, not minutes):
 
 | Changed | Quick check |
 |---|---|
-| compiler or runtime (`packages/qurio/src`) | `npm run tsc -w qurio`, then `npm test -w qurio -- --test-name-pattern 'tail loop'` |
+| compiler or runtime (`packages/qurio/src`) | `npm run tsc -w qurio`, then `node --test --test-name-pattern 'tail loop' packages/qurio/test/*.test.mjs` |
 | generated code speed | `npm run bench -- --only speed --case 'tail' --quick` |
 | sizes | `npm run bench -- --only size` (sizes of the browser kernel need `npm run build`) |
 | one notebook | `node notebooks/check.mjs notebooks/content/units.ipynb` |
