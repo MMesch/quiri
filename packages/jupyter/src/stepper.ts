@@ -22,6 +22,7 @@ const stepIcon = new LabIcon({ name: 'qurio:step', svgstr: STEP_SVG });
 
 const CSS = `.qurio-hint{opacity:.5;font-size:.86em;margin-left:1.5em;cursor:pointer;white-space:pre;font-variant-numeric:tabular-nums}
 .qurio-hint:hover{opacity:.85}
+.jp-Cell:has(.jpm-dbg-value) .qurio-hint{display:none}
 .qurio-step{background:rgba(255,200,60,.16)}
 .qurio-step-error{background:rgba(236,70,71,.14)}
 .qurio-pop{position:fixed;z-index:1000;max-width:min(92vw,640px);max-height:50vh;overflow:auto;background:var(--jp-layout-color0,#fff);color:var(--jp-ui-font-color0,#222);border:1px solid var(--jp-border-color1,#ccc);border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.18);padding:8px 10px;font-family:var(--jp-code-font-family);font-size:12px}

@@ -72,6 +72,8 @@ export interface Backend {
 export interface LineValue {
   line: number;
   endLine: number;
+  /** the name the line defines, when it is a definition */
+  name?: string;
   short: string;
   full: string;
   type: string;

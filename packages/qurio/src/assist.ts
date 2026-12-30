@@ -674,6 +674,7 @@ export function hint(ses: Session, it: Item, src: string, value: unknown, t: Typ
   hints.set(line, {
     line,
     endLine,
+    name: it.name,
     short: shortText(ses, value, u),
     full: fullText(ses, value, u),
     type: ses.typeLine(it.name, t).trim()

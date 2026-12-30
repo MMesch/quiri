@@ -333,7 +333,8 @@ export class Debugger {
         .map(v => ({
           line: v.line,
           endLine: v.endLine,
-          text: shorten(v.short, max),
+          // as the spec has it: the line's names and values for the text, the value alone in full
+          text: shorten(v.name ? `${v.name} = ${v.short}` : v.short, max),
           fullText: maxFull > 0 ? shorten(v.full, maxFull) : '',
           type: v.type ?? ''
         }))

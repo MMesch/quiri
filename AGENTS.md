@@ -82,7 +82,10 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   bool, and other types are left out. JupyterLite ships that debugger from 0.10. Tests:
   `site/test/debug-lite.mjs` (the protocol in JupyterLite), `site/test/jupyterlab-debugger.mjs` (JupyterLab's
   debugger UI on a 0.10 site; headless Chrome needs focus emulation, or JupyterLab never has a current
-  notebook) and `test_debugger` (server).
+  notebook), `site/test/mobile-debugger.mjs PORT [qurio|xpython]` (jupyterlab-mobile's debugger in a phone
+  viewport with touch events, and its values beside lines at desktop size) and `test_debugger` (server).
+  `inlineValues` text is `name = value` (fullText the value alone), as jupyterlab-mobile's spec has it.
+  Where jupyterlab-mobile shows values in a cell (`.jpm-dbg-value`), qurio's own hints hide (CSS `:has`).
 - Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
   renderer come from different bundles. The server kernel cannot share them: it shows a note instead.
 - In a regular JupyterLab a chart that fills its container makes the output grow without end, so the

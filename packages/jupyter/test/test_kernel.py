@@ -221,7 +221,9 @@ def test_debugger(kernel):
     dap("continue", threadId=1)
     assert [e["event"] for e in events] == ["continued"]
     after = dap("inlineValues", cellId="dbg1")["body"]
-    assert [(v["line"], v["text"]) for v in after["values"]] == [(1, "2"), (2, "20"), (3, "21")]
+    # text: names and values, as jupyterlab-mobile's spec has it; fullText the value alone
+    assert [(v["line"], v["text"], v["fullText"]) for v in after["values"]] == [
+        (1, "da = 2", "2"), (2, "db = 20", "20"), (3, "dc = 21", "21")]
     assert after["executionCount"]
     assert dap("disconnect")["success"]
 
