@@ -787,3 +787,15 @@ test('line by line: values beside lines, one step at a time, and what flows into
   assert.match(s.inspectAt(code, code.indexOf('|> map')), /what flows into this \|> : List Num\n\[3, 4, 5\]/);
   assert.match(s.inspectAt('g y := y |> map (it * 2)', 9), /known only when the code runs/);
 });
+
+test('offline sessions load vendored packages only, and say so for any other', async () => {
+  const { Session } = await import('../lib/session.js');
+  const { packages } = await import('./node-session.mjs');
+  const realm = { fn: (ps, body) => new Function(...ps, body), import: url => import(url) };
+  const s = new Session(realm, packages(), undefined, { remotePackages: false });
+  await s.init();
+  const [ok, refused] = (await run(s, ['import js "simple-statistics" as ss pure', 'import js "left-pad" as lp pure'])).map(({ r }) => r);
+  assert.equal(ok.status, 'ok');
+  assert.equal(refused.status, 'error');
+  assert.match(refused.evalue, /left-pad.*not one of the packages that come with qurio.*network is turned off/);
+});

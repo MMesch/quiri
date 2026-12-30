@@ -50,6 +50,8 @@ export interface SessionIO {
   /** false where the front end cannot size a chart to its container (a plain JupyterLab output grows
    * with a chart that fills it): charts then get the fixed width chartWidth gives */
   chartFill?: boolean;
+  /** false: never load a package that is not vendored from the network (esm.sh); importing one is an error */
+  remotePackages?: boolean;
 }
 
 export interface Package { url: string; entry: string | (() => Promise<string | undefined>); files?: Record<string, string>; load?: Loader }
@@ -985,7 +987,10 @@ export class Session {
   }
 
   private async importJs(it: Extract<Item, { k: 'import' }>, out: Output): Promise<void> {
-    const pkg = this.packages[it.pkg] ?? esmSh(it.pkg);
+    const vendored = this.packages[it.pkg];
+    if (!vendored && this.io.remotePackages === false)
+      throw new QurioError(`"${it.pkg}" is not one of the packages that come with qurio (${Object.keys(this.packages).join(', ') || 'none'}), and loading packages from the network is turned off here`, it.at, 'ImportError');
+    const pkg = vendored ?? esmSh(it.pkg);
     const load: Loader = pkg.load ?? (async p => pkg.files?.[p]);
     const t0 = performance.now();
     const entry = typeof pkg.entry === 'string' ? pkg.entry : await pkg.entry();

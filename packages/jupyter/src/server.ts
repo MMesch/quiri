@@ -59,7 +59,9 @@ const io = {
   arrowUrl: pathToFileURL(join(assets, 'arrow.js')).href,
   // a chart that fills a JupyterLab output makes the output grow without end: draw it at a set width
   chartWidth: () => Number(process.env.QURIO_CHART_WIDTH) || 640,
-  chartFill: false
+  chartFill: false,
+  // QURIO_OFFLINE=1: only the vendored packages, nothing fetched from esm.sh
+  remotePackages: !/^(1|true|yes)$/i.test(process.env.QURIO_OFFLINE ?? '')
 };
 const session = new Session(realm as any, packages(), async path => readFileSync(resolve(cwd, path), 'utf8'), io);
 const lsp = new LanguageService(session);
