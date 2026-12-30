@@ -24,6 +24,8 @@ First public version.
 - A function that calls itself in tail position runs as a loop: no stack overflow on deep recursion.
   A list it builds with `append acc [x]` grows in place: linear time.
 - lazy is written in qurio too, on three primitives that only the library can use.
+- A debugger for both kernels (the Jupyter Debug Protocol): breakpoints, stepping from definition to
+  definition, variables, and values beside lines. Stops are replays, so they also work in JupyterLite.
 - The kernels speak jupyterlab-reactive's cell graph protocol: facts about each cell, and which names
   changed after a run, so the notebook can run what a cell needs and what depends on it.
 - bayes inference (enumerate, importance, rejection, mh, smc, rmsmc, hmc, evidence, expect,

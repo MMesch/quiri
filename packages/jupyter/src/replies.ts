@@ -16,6 +16,11 @@ export const KERNEL_INFO = {
     codemirror_mode: 'qurio'
   },
   protocol_version: '5.3',
+  // the Jupyter Debug Protocol (debug.ts): both the old flag and JEP 92's list; values beside lines also
+  // without a debug session (a request jupyterlab-mobile's debugger may send whenever a kernel says so)
+  debugger: true,
+  supported_features: ['debugger'],
+  inline_values: true,
   banner: `qurio ${VERSION}: a typed functional language with row-typed records and effects, compiled to JavaScript. %help for help.`,
   help_links: [] as { text: string; url: string }[]
 };

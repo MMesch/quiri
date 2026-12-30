@@ -62,6 +62,15 @@ and `npm run check:examples`. Notebooks or apps that draw: build and look at the
   and a run report after each run (names whose value or printed type changed, from the cell records'
   `vals` and `types`). While that comm is open the session does not plan (`selfPlanning` false) and the
   old run-plan messages (`jupyter.run_plan`, jupyterlab-mobile) are not sent.
+- Both kernels speak the Jupyter Debug Protocol (`src/debug.ts`, shared): breakpoints, `inlineValues`
+  (jupyterlab-mobile's custom request: values beside lines, from the session's line values; also without a
+  debug session, announced as `inline_values` in the kernel info), and stops as a replay: a cell with
+  breakpoints runs to the end, then the debugger stops at the first item (definition or expression) holding
+  one; steps go item by item, variables are the names defined so far, the call stack is the cell. Paths are
+  ipykernel's (`murmur2`, seed 3339675911). JupyterLite's BaseKernel drops `debug_request`, so the lite
+  kernel catches it in `handleMessage` and sends busy, reply and idle itself; the server kernel overrides
+  ipykernel's `do_debug_request` and `kernel_info`. Test: `site/test/debug-lite.mjs` (JupyterLite) and
+  `test_debugger` (server).
 - Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
   renderer come from different bundles. The server kernel cannot share them: it shows a note instead.
 - In a regular JupyterLab a chart that fills its container makes the output grow without end, so the

@@ -162,3 +162,77 @@ def test_jupyterlab_reactive_protocol(kernel):
         "type": "cells", "cells": [cells[0], {"id": "r2", "kind": "code", "source": "ry := rx * 20"}]}}))
     got = comm_messages(kernel)
     assert [f["id"] for f in got[0]["cells"]] == ["r2"]
+
+
+def test_debugger(kernel):
+    """The Jupyter Debug Protocol: breakpoints, a replayed stop, stepping, variables, values beside lines."""
+    seq = [0]
+    events = []
+
+    def dap(command, **arguments):
+        seq[0] += 1
+        msg = kernel.session.msg("debug_request", {"type": "request", "seq": seq[0], "command": command,
+                                                   "arguments": arguments})
+        kernel.control_channel.send(msg)
+        while True:
+            reply = kernel.control_channel.get_msg(timeout=30)
+            if reply["parent_header"].get("msg_id") == msg["header"]["msg_id"]:
+                break
+        events.extend(iopub_debug_events(kernel, 1))
+        return reply["content"]
+
+    info = kernel.kernel_info()
+    reply = kernel.get_shell_msg(timeout=30)
+    while reply["msg_type"] != "kernel_info_reply":
+        reply = kernel.get_shell_msg(timeout=30)
+    assert "debugger" in reply["content"]["supported_features"]
+
+    caps = dap("initialize", clientID="test", adapterID="qurio", linesStartAt1=True)
+    assert caps["success"] and caps["body"]["supportsInlineValues"]
+    assert dap("attach")["success"]
+    code = "da := 2\ndb := da * 10\ndc := db + 1"
+    path = dap("dumpCell", code=code)["body"]["sourcePath"]
+    assert path.startswith("/qurio/cells/") and path.endswith(".qr")
+    bp = dap("setBreakpoints", source={"path": path}, breakpoints=[{"line": 2}])
+    assert bp["body"]["breakpoints"][0]["verified"]
+    dap("configurationDone")
+
+    # running the cell: it runs to the end, then the debugger stops at the breakpoint (line 2)
+    msg = kernel.session.msg("execute_request", {"code": code, "silent": False, "store_history": True,
+                                                 "user_expressions": {}, "allow_stdin": False})
+    msg["metadata"] = {"cellId": "dbg1"}
+    kernel.shell_channel.send(msg)
+    stops = [e for e in iopub_debug_events(kernel, 10) if e["event"] == "stopped"]
+    assert stops and stops[0]["body"]["reason"] == "breakpoint"
+    frames = dap("stackTrace", threadId=1)["body"]["stackFrames"]
+    assert frames[0]["line"] == 2 and frames[0]["source"]["path"] == path
+    scopes = dap("scopes", frameId=frames[0]["id"])["body"]["scopes"]
+    cell = dap("variables", variablesReference=scopes[0]["variablesReference"])["body"]["variables"]
+    assert [(v["name"], v["value"]) for v in cell] == [("da", "2")]
+    events.clear()
+    dap("next", threadId=1)
+    assert [e["event"] for e in events] == ["continued", "stopped"]
+    cell = dap("variables", variablesReference=scopes[0]["variablesReference"])["body"]["variables"]
+    assert [v["name"] for v in cell] == ["da", "db"]
+    # values beside lines: as of the stop, and after the run
+    at_stop = dap("inlineValues", cellId="dbg1", frameId=1)["body"]["values"]
+    assert [v["line"] for v in at_stop] == [1, 2]
+    events.clear()
+    dap("continue", threadId=1)
+    assert [e["event"] for e in events] == ["continued"]
+    after = dap("inlineValues", cellId="dbg1")["body"]
+    assert [(v["line"], v["text"]) for v in after["values"]] == [(1, "2"), (2, "20"), (3, "21")]
+    assert after["executionCount"]
+    assert dap("disconnect")["success"]
+
+
+def iopub_debug_events(kc, timeout=2):
+    out = []
+    while True:
+        try:
+            m = kc.get_iopub_msg(timeout=timeout)
+        except Exception:
+            return out
+        timeout = 0.5
+        if m["msg_type"] == "debug_event":
+            out.append(m["content"])

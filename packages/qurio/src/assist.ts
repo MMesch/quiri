@@ -5,7 +5,7 @@ import { Checker } from './check.js';
 import { genItem } from './codegen.js';
 import { showExpr, showType } from './verify.js';
 import { rowExpressions } from './rows.js';
-import { cellItems, endsInQuestion, questionMarks, withoutQuestion } from './names.js';
+import { cellItems, endsInQuestion, itemDefines, questionMarks, withoutQuestion } from './names.js';
 import { BUILTINS } from './prelude.js';
 import { DOCS, docOf } from './docs.js';
 import { MODULES, qualified, resolveExpr, resolveModules } from './modules.js';
@@ -753,6 +753,30 @@ export function tableText(ses: Session, rows: Record<string, unknown>[], max = 1
 export function lineValues(ses: Session, cellIds: string[]): Record<string, LineValue[]> {
   const out: Record<string, LineValue[]> = {};
   for (const id of cellIds) out[id] = ses.showValues ? [...(ses.lineHints.get(id)?.values() ?? [])] : [];
+  return out;
+}
+
+/** The items of a cell as the stepper sees them (% lines left out): each one's lines and the names it defines.
+ *  Empty when the cell does not parse. For the debugger (stops and steps are items). */
+export function itemSpans(code: string): { line: number; endLine: number; defines: string[] }[] {
+  const out: { line: number; endLine: number; defines: string[] }[] = [];
+  try {
+    for (const [line0, text] of splitItems(code)) {
+      if (text.trimStart().startsWith('%')) continue;
+      const src = questionMarks(text) ? withoutQuestion(text) : text;
+      const it = parseItem(src, line0);
+      const endLine =
+        it.at.line +
+        src
+          .replace(/^\s*\n/, '')
+          .replace(/\s+$/, '')
+          .split('\n').length -
+        1;
+      out.push({ line: it.at.line, endLine, defines: itemDefines(it) });
+    }
+  } catch {
+    return [];
+  }
   return out;
 }
 

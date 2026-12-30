@@ -10,7 +10,8 @@ import {
   Reactive,
   REACTIVE_TARGET
 } from 'qurio-jupyter/lib/replies.js';
-import type { KernelMessage } from '@jupyterlab/services';
+import { KernelMessage } from '@jupyterlab/services';
+import { Debugger, type DapRequest } from 'qurio-jupyter/lib/debug.js';
 import { BaseKernel, type IKernel } from '@jupyterlite/services';
 
 import { IframeRealm } from './realm.js';
@@ -103,6 +104,57 @@ export class QurioKernel extends BaseKernel {
     super.dispose();
   }
 
+  // ---- the debugger (qurio-jupyter's debug.ts): JupyterLite's BaseKernel drops debug_request, so it is
+  // caught here, answered, and the reply sent on the control channel; events go out as debug_event
+  private debugger: Debugger | null = null;
+  private get dbg(): Debugger {
+    return (this.debugger ??= new Debugger(this.session));
+  }
+  async handleMessage(msg: KernelMessage.IMessage): Promise<void> {
+    if (msg.header.msg_type !== 'debug_request') return super.handleMessage(msg);
+    await this.ready;
+    // busy and idle around it, as the base kernel does for its own requests: a client's request is done
+    // only with its reply and the idle status
+    const status = (state: 'busy' | 'idle') =>
+      this.send(
+        KernelMessage.createMessage({
+          channel: 'iopub',
+          msgType: 'status',
+          session: msg.header.session,
+          parentHeader: msg.header as never,
+          content: { execution_state: state }
+        })
+      );
+    status('busy');
+    const { reply, events } = await this.dbg.request(msg.content as unknown as DapRequest);
+    for (const e of events) this.debugEvent(e, msg.header);
+    this.send(
+      KernelMessage.createMessage({
+        channel: 'control',
+        msgType: 'debug_reply',
+        session: msg.header.session,
+        parentHeader: msg.header as never,
+        content: reply as never
+      })
+    );
+    status('idle');
+  }
+  private debugEvent(content: Record<string, unknown>, parent?: KernelMessage.IHeader): void {
+    this.send(
+      KernelMessage.createMessage({
+        channel: 'iopub',
+        msgType: 'debug_event',
+        session: parent?.session ?? '',
+        parentHeader: parent as never,
+        content: content as never
+      })
+    );
+  }
+  /** the base kernel's own way out (not public in its types) */
+  private send(msg: KernelMessage.IMessage): void {
+    (this as unknown as { _sendMessage: (m: KernelMessage.IMessage) => void })._sendMessage(msg);
+  }
+
   async kernelInfoRequest(): Promise<KernelMessage.IInfoReplyMsg['content']> {
     return { implementation: 'jupyterlite-qurio', implementation_version: VERSION, status: 'ok', ...KERNEL_INFO };
   }
@@ -124,6 +176,10 @@ export class QurioKernel extends BaseKernel {
           ? { cellId: meta.cellId, deleted: meta.deletedCells, count: this.executionCount }
           : {};
       result = await this.session.execute(content.code, out, info);
+      // the debugger: a run with breakpoints stops at the first one (a replay; debug.ts)
+      if (info.cellId)
+        for (const e of this.dbg.afterRun(meta.cellId, content.code, this.executionCount, result.status === 'ok'))
+          this.debugEvent(e, this.parent?.header);
       // the run-plan protocol (jupyterlab-mobile's RUN_PLAN.md): cells above to run first, or cells below to
       // run again (fast ones) or mark out of date (slow ones); then what Run on each cell would also run
       if (this.reactiveComm) {

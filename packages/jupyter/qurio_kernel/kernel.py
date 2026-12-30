@@ -111,6 +111,21 @@ class QurioKernel(Kernel):
                 if on_event:
                     on_event(event)
 
+    # ---- the debugger: the Node side answers (src/debug.ts); a cell with breakpoints runs to the end and the
+    # debugger then stops in it as a replay, so a request never has to reach a cell that is still running
+
+    @property
+    def kernel_info(self):
+        info = super().kernel_info
+        features = [f for f in info.get("supported_features", []) if f != "debugger"] + ["debugger"]
+        return {**info, "supported_features": features, "debugger": True, "inline_values": True}
+
+    async def do_debug_request(self, msg):
+        reply = self._request({"type": "debug", "data": msg})
+        for event in reply.get("events") or []:
+            self.send_response(self.iopub_socket, "debug_event", event, channel="control")
+        return reply.get("reply") or {}
+
     # ---- requests
 
     def do_execute(self, code, silent, store_history=True, user_expressions=None, allow_stdin=False, *, cell_id=None, **kwargs):
@@ -130,6 +145,8 @@ class QurioKernel(Kernel):
                 self._send_plan(event["data"])
             elif kind == "reactive":
                 self._send_reactive(event["data"])
+            elif kind == "debug":
+                self.send_response(self.iopub_socket, "debug_event", event["data"])
 
         try:
             reply = self._request(

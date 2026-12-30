@@ -13,11 +13,21 @@ import { LanguageService } from 'qurio/lib/lsp.js';
 import { APP_MIME } from 'qurio/lib/apps.js';
 import { atOf as _atOf, messageOf, stackOf } from 'qurio/lib/errors.js';
 import { completeReply, inspectReply, planOf, Reactive } from './replies.js';
+import { Debugger, type DapRequest } from './debug.js';
 
 /** A request from the Python side. */
 interface Request {
   id: number;
-  type: 'execute' | 'complete' | 'inspect' | 'cells' | 'ping' | 'reactive-open' | 'reactive-cells' | 'reactive-close';
+  type:
+    | 'execute'
+    | 'complete'
+    | 'inspect'
+    | 'cells'
+    | 'ping'
+    | 'reactive-open'
+    | 'reactive-cells'
+    | 'reactive-close'
+    | 'debug';
   code?: string;
   cursor?: number;
   cellId?: string;
@@ -27,6 +37,10 @@ interface Request {
   cells?: { id: unknown; source?: unknown }[];
   data?: unknown;
 }
+
+/** the debugger (debug.ts): the Python side passes debug_request contents and sends replies and events */
+let debuggerState: Debugger | null = null;
+const dbg = () => (debuggerState ??= new Debugger(session));
 
 /** jupyterlab-reactive's comm, when the notebook opened one (the Python side owns the comm) */
 let reactive: Reactive | null = null;
@@ -148,6 +162,14 @@ async function execute(id: number, msg: Request): Promise<void> {
         ? { cellId: String(msg.cellId), deleted: msg.deleted, count: msg.count }
         : {};
     result = await session.execute(String(msg.code ?? ''), out, info);
+    if (msg.cellId && msg.storeHistory !== false)
+      for (const e of dbg().afterRun(
+        String(msg.cellId),
+        String(msg.code ?? ''),
+        Number(msg.count ?? 0),
+        result.status === 'ok'
+      ))
+        send({ id, type: 'debug', data: e });
     if (reactive) {
       const report = reactive.report(result, msg.cellId);
       if (report) send({ id, type: 'reactive', data: report });
@@ -197,6 +219,11 @@ async function handle(msg: Request): Promise<void> {
       case 'reactive-cells':
         await ready;
         return send({ id, type: 'reply', messages: reactive ? reactive.cells(msg.cells) : [] });
+      case 'debug': {
+        await ready;
+        const { reply, events } = await dbg().request(msg.data as DapRequest);
+        return send({ id, type: 'reply', reply, events });
+      }
       case 'reactive-close':
         reactive = null;
         session.selfPlanning = true;
