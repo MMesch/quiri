@@ -55,8 +55,8 @@
     "@types/three": "^0.188.0",
     "esbuild": "^0.28.2",
     "typescript": "~5.9.0",
-    "vega": "^5.33.1",
-    "vega-embed": "^6.29.0",
-    "vega-lite": "^5.23.0"
+    "vega": "^6.4.6",
+    "vega-embed": "^8.0.2",
+    "vega-lite": "^6.5.0"
   }
 }
