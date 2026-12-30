@@ -33,7 +33,14 @@ cp "$here/boot.js" "$here/qurio-cells.js" "$here/index.html" "$app/"
 # files the site does not need: fewer files to host
 rm -f "$app"/build/*.eot "$app"/build/*.ttf "$app/jupyterlite.schema.v0.json" "$app/lab/package.json" "$app/package.json" "$app"/rspack.config*.js "$app/service-worker.js"
 rm -rf "$app/doc/tree" "$app/doc/workspaces" "$app/lab/tree" "$app/lab/workspaces"
-echo "built site/_build/app: $(find "$app" -type f | wc -l) files"
+# settings schemas: JupyterLite reads only the combined all.json (core) and all_federated.json (extensions);
+# the 90 per-plugin copies beside them are never fetched (checked: themes, notebook, jupyterlab-mobile settings)
+find "$app/build/schemas" -mindepth 1 -type f ! -name 'all*.json' -delete
+find "$app/build/schemas" -mindepth 1 -type d -empty -delete
+n=$(find "$app" -type f | wc -l)
+echo "built site/_build/app: $n files"
+# the artifact host's preview takes at most 512 files
+[ "$n" -le 512 ] || { echo "site: $n files, more than the 512 the preview host allows" >&2; exit 1; }
 
 # --apps: every example app, built with qurio build, under apps/<name>/, sharing one copy of the app
 # script and its licence notices (apps/qurio-app.js), with an index page

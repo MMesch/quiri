@@ -262,7 +262,8 @@ What made compiled qurio fast (all outside built apps too):
 - `site/test/probe-*.mjs` are older, ad hoc probes: they assume paths and options from the old
   setup. Prefer `smoke.mjs`. Don't leave headless Chrome processes running.
 - `build-vendor.mjs` needs network access to npm (simple-statistics, apache-arrow).
-- The preview host of the site allows 512 files; the build removes unneeded files (the count is
-  printed, currently 512: at the limit).
+- The preview host of the site allows 512 files; the build removes unneeded files (among them the 90
+  per-plugin settings schemas: JupyterLite reads only `all.json` and `all_federated.json`) and fails above
+  512 (currently 433). Module runtimes, libraries and help texts are files of their own in the kernel.
 - `jupyterlab-mobile` comes as a wheel in `site/third_party` (0.6.0, BSD-3). Its source is a
   separate project.
