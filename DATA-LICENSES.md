@@ -15,7 +15,7 @@ its credit below.
 | `hydrogen.csv` | A few wavelengths and intensities of hydrogen lines from the NIST Atomic Spectra Database (NIST Standard Reference Database 78) and the NIST Handbook of Basic Atomic Spectroscopic Data | © U.S. Secretary of Commerce on behalf of the United States of America. All rights reserved. (NIST Standard Reference Data.) |
 | `firas.csv` | COBE FIRAS monopole spectrum, Fixsen et al. 1996, *ApJ* 473, 576, from NASA's LAMBDA archive | US government work, public domain in the US |
 | `union21.csv` | Union2.1 supernova compilation, Supernova Cosmology Project ([supernova.lbl.gov/union](https://supernova.lbl.gov/union)), Suzuki et al. 2012, *ApJ* 746, 85 | Published for others' cosmology fits; no licence stated. Cite Suzuki et al. 2012. |
-| `air2014.csv` | Monthly air temperature, NCEP/NCAR Reanalysis 1, NOAA Physical Sciences Laboratory (a 2.5° subset, as in the xarray tutorial data; exact subset still to confirm) | Public domain, no use restrictions. Acknowledgement below. |
+| `air2014.csv` | Air temperature at the 0.995 sigma level, NCEP/NCAR Reanalysis 1, NOAA Physical Sciences Laboratory, via the xarray tutorial dataset `air_temperature` ([pydata/xarray-data](https://github.com/pydata/xarray-data)): the 2014 monthly means, made by `notebooks/data-sources/air2014.py` (reproduces the file exactly) | Public domain, no use restrictions. Acknowledgement below. |
 
 ## Acknowledgements the sources ask for
 
