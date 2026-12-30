@@ -7,7 +7,13 @@
   const isObj = v => v !== null && typeof v === 'object';
   const rt = {
     None: { $: 'None' },
-    Some: v => ({ $: 'Some', _: [v] }),
+    Some: v => ({ $: 'Some', _0: v }),
+    // a constructor value is { $: name, _0, _1, ... }: its fields in order (by key: Unit is undefined)
+    ctorArgs: v => {
+      const out = [];
+      for (let i = 0; '_' + i in v; i++) out.push(v['_' + i]);
+      return out;
+    },
     out: null,
     nm: l => {
       throw new Error('no match (line ' + l + ')');
@@ -327,9 +333,9 @@
         if (v.$optic) return '<optic>';
         if (v.$layer) return '<' + v.$layer + ' layer>';
         if (typeof v.$ === 'string') {
-          const a = (v._ || []).map(x => {
+          const a = rt.ctorArgs(v).map(x => {
             const s = rt.show(x, 1);
-            return isObj(x) && x._ && x._.length ? '(' + s + ')' : s;
+            return isObj(x) && typeof x.$ === 'string' && '_0' in x ? '(' + s + ')' : s;
           });
           return [v.$, ...a].join(' ');
         }

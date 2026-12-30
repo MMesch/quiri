@@ -1197,6 +1197,7 @@ export class Session {
   genEnv(): GenEnv {
     return {
       effOf: op => this.checker.opEffect.get(op),
+      ctorArity: name => this.checker.ctors.get(name)?.arity,
       valueOp: n => (this.checker.valueOps.has(n) ? this.checker.opEffect.get(n) : undefined),
       spec: this.spec,
       gpu: this.spec ?? (this.gpuInfo ??= this.typeInfo())
@@ -1210,7 +1211,7 @@ export class Session {
     const ps = Array.from({ length: c.arity }, (_, i) => `a${i}`);
     return this.realm.fn(
       [],
-      `return ${ps.map(p => `${p}=>`).join('')}({$:${JSON.stringify(name)},_:[${ps.join(',')}]})`
+      `return ${ps.map(p => `${p}=>`).join('')}({$:${JSON.stringify(name)},${ps.map((p, i) => `_${i}:${p}`).join(',')}})`
     )();
   }
 

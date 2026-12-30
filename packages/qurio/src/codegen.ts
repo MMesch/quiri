@@ -1,5 +1,5 @@
 // JavaScript generation. Values are native JS: numbers, strings, booleans, arrays (List), plain
-// objects (records), undefined (Unit), functions (curried). Variants are {$: "Ctor", _: [args]}.
+// objects (records), undefined (Unit), functions (curried). Variants are {$: "Ctor", _0, _1, ...} (fields in the object itself: one allocation).
 // An item compiles to a function body over ($env, $rt): the names it uses from earlier items are
 // destructured once from $env (so later redefinitions do not change it), then its value returned.
 import { AD_OPS } from './ad.js';
@@ -26,6 +26,8 @@ const prop = (o: string, l: string) =>
 
 export interface GenEnv {
   gpu?: Spec;
+  /** how many fields a constructor takes (Some: 1), so a full application is built in place */
+  ctorArity?: (name: string) => number | undefined;
   effOf?: (op: string) => string | undefined;
   valueOp?: (name: string) => string | undefined;
   /** %why: record the first value of each of these expressions, by its number, through $tr (why.ts) */
@@ -129,7 +131,12 @@ class Ctx {
     this.trace = g.trace;
     this.spec = g.spec;
     this.gpu = g.gpu;
+    this.ctorArity = g.ctorArity ?? (() => undefined);
   }
+  ctorArity: (name: string) => number | undefined;
+  /** the definition being generated (outside built apps), whose calls of itself with every argument go to
+   *  its uncurried form (self$u) instead of allocating a partial application per call */
+  genSelf?: { name: string; k: number; scope: number };
   scopes: Set<string>[] = [new Set()];
   env = new Set<string>();
   n = 0;
@@ -166,7 +173,7 @@ function pat(p: Pat, s: string, c: Ctx, conds: string[], binds: string[]): void 
       return;
     case 'pcon':
       conds.push(`${s}.$===${JSON.stringify(p.name)}`);
-      p.args.forEach((a, i) => pat(a, `${s}._[${i}]`, c, conds, binds));
+      p.args.forEach((a, i) => pat(a, `${s}._${i}`, c, conds, binds));
       return;
     case 'plist':
       conds.push(`${s}.length${p.rest ? '>=' : '==='}${p.items.length}`);
@@ -261,6 +268,20 @@ function genNode(e: Expr, c: Ctx): string {
         const l = loop(e, c);
         if (l !== undefined) return l;
       }
+      {
+        const { head, args } = spine(e);
+        if (head.k === 'con') {
+          // a constructor with all its fields: the value itself, { $: "Some", _0: x }, with no call (an effect
+          // operation, also capitalised, is not a constructor: ctorArity knows only constructors)
+          const n = c.ctorArity(head.name);
+          if (n !== undefined && n === args.length && n > 0)
+            return `{$:${JSON.stringify(head.name)},${args.map((a, i) => `_${i}:${gen(a, c)}`).join(',')}}`;
+        }
+        // the definition calling itself with every argument: its uncurried form, no partial applications
+        const s = c.genSelf;
+        if (s && head.k === 'var' && head.name === s.name && args.length === s.k && !shadowedAbove(c, s.name, s.scope))
+          return `${jsName(s.name)}$u(${args.map(a => gen(a, c)).join(',')})`;
+      }
       const f = gen(e.fn, c);
       const a = gen(e.arg, c);
       return `${f}(${e.arg.k === 'lam' && !e.arg.acc && !a.startsWith('$rt.fn2(') ? a.slice(1, -1) : a})`;
@@ -354,7 +375,7 @@ function genNode(e: Expr, c: Ctx): string {
       if (e.op === '^' && e.r.k === 'num' && !e.r.imag && e.r.v === 2)
         return `(t=>typeof t==="number"?t*t:$ar.pow(t,2))(${l})`;
       // + - * / on two plain numbers: done in place; anything else through $ar (dual numbers, vectors, units' values)
-      if (INLINE_NUM[e.op] && hotLoop.depth > 0)
+      if (op && INLINE_NUM[e.op] && hotLoop.depth > 0)
         return `((a,b)=>typeof a==="number"&&typeof b==="number"?a${e.op}b:$ar.${op}(a,b))(${l},${r})`;
       if (op) return `$ar.${op}(${l},${r})`;
       return `(${l}${e.op === '++' ? '+' : e.op}${r})`;
@@ -851,7 +872,16 @@ const L = {
 const oneOf = (g: string | undefined, set: Set<string>) => !!g && set.has(g);
 /** arithmetic done in place when both sides are plain numbers: in the body of a fused loop, where it runs for
  *  every element (outside built apps, which know the kinds; other code stays compact for %js) */
-const INLINE_NUM: Record<string, boolean> = { '+': true, '-': true, '*': true, '/': true };
+const INLINE_NUM: Record<string, boolean> = {
+  '+': true,
+  '-': true,
+  '*': true,
+  '/': true,
+  '<': true,
+  '>': true,
+  '<=': true,
+  '>=': true
+};
 
 /** A lambda of simple parameters, as an uncurried arrow function defined once */
 
@@ -1697,6 +1727,27 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
         const loop = tailLoop(it, c);
         if (loop) return loop;
       }
+      if (!c.spec && simple && it.params.length >= 2) {
+        // one uncurried body (self$u) and a curried function calling it, as a built app's definitions; calls
+        // of itself with every argument go straight to self$u
+        const self = jsName(it.name),
+          k = it.params.length;
+        c.push([it.name]);
+        c.genSelf = { name: it.name, k, scope: (c as unknown as { scopes: unknown[] }).scopes.length - 1 };
+        c.push();
+        const ps = it.params.map((p, i) => (p.k === 'pvar' ? c.bind(p.name) : `_${i}`));
+        const body = gen(it.body, c);
+        c.pop();
+        c.pop();
+        c.genSelf = undefined;
+        const env = [...c.env];
+        const as = ps.map((_, i) => `$a${i}`);
+        const cur = as.map(a => `${a}=>`).join('') + `${self}$u(${as.join(',')})`;
+        return {
+          body: `${destructure(env)}const ${self}$u=(${ps.join(',')})=>${wrap(body)};const ${self}=${cur};${self}.u=${self}$u;${k === 2 ? `${self}.u2=${self}$u;` : ''}return ${self}`,
+          env
+        };
+      }
       if (it.params.length) {
         c.push([it.name]); // recursive reference to itself
         const lam: Expr = { k: 'lam', params: it.params, body: it.body, at: it.at };
@@ -1898,6 +1949,13 @@ function tailStmt(e: Expr, c: Ctx, t: Tail): string {
   return `return ${gen(e, c)};`;
 }
 
+/** Is name bound by a scope above the given one (a local that hides the definition's own name)? */
+function shadowedAbove(c: Ctx, name: string, own: number): boolean {
+  const scopes = (c as unknown as { scopes: Set<string>[] }).scopes;
+  for (let i = scopes.length - 1; i > own; i--) if (scopes[i].has(name)) return true;
+  return false;
+}
+
 /** Is name bound by a scope inside the function's own (a local that hides it)? */
 function shadowed(c: Ctx, name: string): boolean {
   const scopes = (c as unknown as { scopes: Set<string>[] }).scopes;
@@ -1918,7 +1976,13 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
   const vars = it.params.map((_, i) => `$t${i}`);
   const ps = it.params.map((p, i) => (p.k === 'pvar' ? c.bind(p.name) : `_${i}`));
   const bs = builders(it, c);
-  const body = tailStmt(it.body, c, { name: it.name, k, vars, builders: bs });
+  hotLoop.depth++; // a loop: plain-number arithmetic in place, as in a fused one
+  let body: string;
+  try {
+    body = tailStmt(it.body, c, { name: it.name, k, vars, builders: bs });
+  } finally {
+    hotLoop.depth--;
+  }
   c.pop();
   c.pop();
   const env = [...c.env];

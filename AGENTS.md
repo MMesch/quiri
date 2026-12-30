@@ -155,10 +155,19 @@ Building lists: in a tail loop (above), a parameter used only as `append acc ys`
 (or an `if` choosing between that and `acc`), or returned as it is, is copied once and then added to in
 place (codegen `builders`): linear time. A library's own primitives go in its lib.json (`primitives`:
 name -> type and JavaScript): known to the checker only while the library compiles, so no notebook can
-call them. lazy (libs/lazy) is written this way on three primitives (delaySeq, uncons, stop); it is
-about as fast as its old JavaScript for takeWhile, firstWhere and settle and 1.2-1.6x slower for
-prefix, mapSeq, filterSeq and scanSeq (a Some { head, tail } is three objects where the old code made
-one array).
+call them. lazy (libs/lazy) is written this way on three primitives (delaySeq, uncons, stop); against its old
+JavaScript (best of 15 runs): mapSeq 1.7x faster, takeWhile, firstWhere and settle equal, prefix,
+filterSeq and scanSeq 1.1-1.25x slower.
+
+What made compiled qurio fast (all outside built apps too):
+- constructor values keep their fields in the object, `{ $: "Some", _0: x }` (one allocation, not an
+  object plus an array); a full constructor application is built in place, without a call (the
+  session passes `ctorArity`, since effect operations are capitalised too)
+- a definition with two or more simple parameters has one uncurried body (`f$u`) and a curried
+  wrapper; its calls of itself with every argument go to `f$u` (no partial application per call)
+- in fused loops and tail loops, + - * / < > <= >= on two plain numbers are done in place
+- runtime code that reads constructor fields uses `v._0`, `v._1` (or `rt.ctorArgs(v)`)
+- measure with the best of many runs: single timings here vary by 20-30%
 
 ## Pitfalls
 

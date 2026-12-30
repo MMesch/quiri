@@ -175,7 +175,7 @@ export const BUILTINS: [string, string, string][] = [
   ['over', 'Optic k s a -> (a -> a) -> s -> s', 'o=>f=>s=>o.over(s,x=>f(x))'],
   ['listOf', 'Optic k s a -> s -> List a', 'o=>s=>o.list(s)'],
   ['every', 'Optic Many (List a) a', '$rt.optic(xs=>xs,(xs,g)=>xs.map(x=>g(x)))'],
-  ['some', 'Optic Many (Opt a) a', '$rt.optic(o=>o.$==="Some"?[o._[0]]:[],(o,g)=>o.$==="Some"?$rt.Some(g(o._[0])):o)'],
+  ['some', 'Optic Many (Opt a) a', '$rt.optic(o=>o.$==="Some"?[o._0]:[],(o,g)=>o.$==="Some"?$rt.Some(g(o._0)):o)'],
   ['filtered', '(a -> Bool) -> Optic Many a a', 'p=>$rt.optic(x=>p(x)?[x]:[],(x,g)=>p(x)?g(x):x)'],
   [
     'at',

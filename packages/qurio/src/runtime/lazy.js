@@ -27,8 +27,8 @@ rt => {
       const xs = [];
       let c = s.force();
       while (c.$ === 'Some' && xs.length < 6) {
-        xs.push(c._[0].head);
-        if (xs.length < 6) c = c._[0].tail.force();
+        xs.push(c._0.head);
+        if (xs.length < 6) c = c._0.tail.force();
         else break;
       }
       const more = xs.length > 5 || (c.$ === 'Some' && xs.length === 5);

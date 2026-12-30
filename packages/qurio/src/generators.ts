@@ -104,22 +104,20 @@ export function generator(
         gen: size => {
           const pool = depth > 3 || size < 0.2 ? all().filter(x => leaf.includes(x.c)) : all();
           const { c, g } = pick(pool.length ? pool : all());
-          return g.length ? { $: c.name, _: g.map(x => x.gen(size * 0.6)) } : { $: c.name };
+          const v: Record<string, unknown> = { $: c.name };
+          g.forEach((x, i) => (v[`_${i}`] = x.gen(size * 0.6)));
+          return v;
         },
         shrink: v => {
-          const o = v as { $: string; _?: unknown[] };
+          const o = v as Record<string, unknown> & { $: string };
           const x = all().find(y => y.c.name === o.$);
-          if (!x || !o._) return [];
+          if (!x || !x.g.length) return [];
           const out: unknown[] = [];
-          o._.forEach((a, i) =>
-            x.g[i]
-              .shrink(a)
+          x.g.forEach((gi, i) =>
+            gi
+              .shrink(o[`_${i}`])
               .slice(0, 3)
-              .forEach(c => {
-                const args = o._!.slice();
-                args[i] = c;
-                out.push({ $: o.$, _: args });
-              })
+              .forEach(c => out.push({ ...o, [`_${i}`]: c }))
           );
           return out;
         }
