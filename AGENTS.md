@@ -83,16 +83,21 @@ and `npm run check:examples`. Notebooks or apps that draw: build and look at the
   thrown values (`messageOf`, `stackOf`, `atOf`): use these instead of `catch (e: any)`.
 - `modules.ts` library modules (what `import` brings in); `names.ts` free names per cell;
   `docs.ts` the help texts (`%help`).
-- `session.ts` a notebook session: cells, page-order names, the reactive cell graph, loads
-  `UI_RUNTIME` and `GPU_RUNTIME`.
+- `session.ts` a notebook session: cells, running and checking items, loads `UI_RUNTIME` and
+  `GPU_RUNTIME`. Parts of the class live in their own files as functions taking the session first
+  (`fn(ses, ...)`); the session keeps a one-line delegate for those others call:
+  `cells.ts` the reactive cell graph (which cells a change reaches, the state each sees),
+  `laws.ts` type class instances and laws, `imports.ts` modules, files, compiled libraries and
+  JavaScript packages, `magics.ts` the % commands, `assist.ts` editor support (completion, help,
+  hover, inline values, diagnostics, the stepper). `editor.ts` is the CodeMirror language mode.
+  Session fields are not `private`, because these files read them; treat them as internal.
 - `ui.ts` / `ui-render.ts` Elm-style apps drawn by React; `volume-render.ts` (`ui.volume`),
   `model-render.ts` (`ui.model`), space (3D views, three.js).
 - `gpu.ts` the GPU built-ins; its runtime (`rt.gpu`: device, buffer pool, resident results, error
   scope) is `runtime/gpu.js`.
 - `bin/qurio.mjs` the command line: run, check, build.
 
-`session.ts` (about 2,400 lines) is still one class; splitting it (the editor support from
-`complete` to `inspectAt`, the magics, the run planning) is the next refactor. Possible further split
+A possible further split
 of `packages/qurio`: compiler (syntax…inline, no DOM), runtime, ui (ui, gpu,
 volume, model, space renderers), `libs/*`. The seams are the imports named above: the prelude's
 UI_BUILTINS/GPU_BUILTINS and the session's UI_RUNTIME/GPU_RUNTIME.
