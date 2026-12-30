@@ -1,0 +1,86 @@
+{
+  "module": "bayes",
+  "about": "probabilistic models: distributions, Sample and Factor, inference (enumerate, importance, rejection, mh, smc, rmsmc, hmc)",
+  "primitives": {
+    "reseed": {
+      "type": "Unit -> Unit",
+      "js": "_=>$rt.b.fresh()"
+    },
+    "random": {
+      "type": "Unit -> Num",
+      "js": "_=>$rt.b.random()"
+    },
+    "logRandom": {
+      "type": "Unit -> Num",
+      "js": "_=>Math.log($rt.b.random())"
+    },
+    "gauss": {
+      "type": "Unit -> Num",
+      "js": "_=>$rt.b.gauss()"
+    },
+    "infinity": {
+      "type": "Num",
+      "js": "Infinity"
+    },
+    "primal": {
+      "type": "Num -> Num",
+      "js": "x=>$rt.ar.prim(x)"
+    },
+    "draw": {
+      "type": "Dist a -> a",
+      "js": "d=>d.s()"
+    },
+    "density": {
+      "type": "Dist a -> a -> Num",
+      "js": "d=>x=>d.lp(x)"
+    },
+    "support": {
+      "type": "Dist a -> Opt (List a)",
+      "js": "d=>d.sup?$rt.Some(d.sup()):$rt.None"
+    },
+    "distName": {
+      "type": "Dist a -> Str",
+      "js": "d=>String(d.$dist)"
+    },
+    "continuous": {
+      "type": "Dist a -> Bool",
+      "js": "d=>!d.sup&&d.lo!==undefined"
+    },
+    "lower": {
+      "type": "Dist a -> Num",
+      "js": "d=>d.lo"
+    },
+    "upper": {
+      "type": "Dist a -> Num",
+      "js": "d=>d.hi"
+    },
+    "hide": {
+      "type": "a -> Js",
+      "js": "x=>x"
+    },
+    "reveal": {
+      "type": "Js -> a",
+      "js": "x=>x"
+    },
+    "isNum": {
+      "type": "Js -> Bool",
+      "js": "x=>typeof x==='number'"
+    },
+    "stop": {
+      "type": "Str -> a",
+      "js": "m=>{throw new Error(m)}"
+    },
+    "merge": {
+      "type": "List { p : Num, value : a } -> List { p : Num, value : a }",
+      "js": "ps=>$rt.b.merge(ps)"
+    },
+    "valueAndGradient": {
+      "type": "(List Num -> <e> Num) -> List Num -> <e> { value : Num, gradient : List Num }",
+      "js": "f=>zs=>{const r=$rt.ar.valueAndGradient(f,zs),P=$rt.ar.prim;return{value:P(r.v),gradient:r.g.map(P)}}"
+    },
+    "discrete": {
+      "type": "Dist a -> Bool",
+      "js": "d=>!!d.sup"
+    }
+  }
+}

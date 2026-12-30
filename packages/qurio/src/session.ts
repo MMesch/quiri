@@ -701,11 +701,9 @@ export class Session {
         if (it.k === 'def') this.inlineAsts.set(it.name, it);
         else this.inlineAsts.delete(it.name);
       }
-      if (this.spec && it.k === 'def') {
-        if (/\.u=/.test(g.body) && g.body.includes(`${jsName(it.name)}$u=`))
-          this.arities.set(it.name, it.params.length);
-        else this.arities.delete(it.name);
-      }
+      if (it.k === 'def' && /\.u=/.test(g.body) && g.body.includes(`${jsName(it.name)}$u=`))
+        this.arities.set(it.name, it.params.length);
+      else if (it.k === 'def' || it.k === 'bind') this.arities.delete(it.name);
       st.genMs += performance.now() - t1;
       st.jsBytes += g.body.length;
       value = this.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + g.body)(this.env, this.rt);
@@ -809,6 +807,9 @@ export class Session {
     return {
       effOf: op => this.checker.opEffect.get(op),
       ctorArity: name => this.checker.ctors.get(name)?.arity,
+      fastNumbers: this.captureGen !== undefined,
+      arity: name => this.arities.get(name),
+      builtin: name => !this.definedAt.has(name) && !this.arities.has(name),
       valueOp: n => (this.checker.valueOps.has(n) ? this.checker.opEffect.get(n) : undefined),
       spec: this.spec,
       gpu: this.spec ?? (this.gpuInfo ??= this.typeInfo())

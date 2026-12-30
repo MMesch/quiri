@@ -78,7 +78,8 @@ and `npm run check:examples`. Notebooks or apps that draw: build and look at the
   `libs/compiled.ts` / `lib/libs/compiled.js` (generated): each definition's JavaScript, plus the
   exported names' signatures as written and the comment above each as its help. A session loads them
   like built-ins (`loadLibrary`), so nothing is compiled when a notebook starts. Exported = has a
-  written signature; definitions without one are helpers. So far: stats, lazy.
+  written signature; definitions without one are helpers. So far: stats, lazy, bayes (its inference;
+  the distributions stay built in, and a library may add to a module that has built-in members).
 - `generators.ts` random values for testing laws; `help.ts` the help texts; `errors.ts` reading
   thrown values (`messageOf`, `stackOf`, `atOf`): use these instead of `catch (e: any)`.
 - `modules.ts` library modules (what `import` brings in); `names.ts` free names per cell;
@@ -151,10 +152,14 @@ Which libraries stay JavaScript, and why (checked 2026-12-30):
   these verbs by special rule.
 - optics: `lens .a.b` builds a setter from a field path; the combinators would need an exported raw
   constructor that breaks the One/Many guarantee.
-- bayes: inference reruns and replays models thousands of times through effect interception (and HMC
-  pushes dual numbers through them); the distributions are numeric primitives.
-What would change this: fast replayable handlers (bayes), and for tables and optics a way to talk about
-field names that the type system can check.
+What would change this: a way to talk about field names that the type system can check.
+
+bayes moved once handlers became fast enough (libs/bayes): every method is a few handlers for Sample and
+Factor over the model, on primitives in lib.json (random numbers, reading a distribution, hide/reveal to
+keep draws of different types in one trace, merge). Against its old JavaScript (best of 16 runs) the
+results are identical, except hmc's last bits (it sums draws and factors in another order); times:
+importance, mhMass, hmc, evidence equal; enumerate, rmsmc, smc, mh on 16 draws 1.15-1.25x; mh on one
+draw 1.45x (9 against 6 ms). `node test/bench-bayes.mjs` measures them.
 
 Building lists: in a tail loop (above), a parameter used only as `append acc ys` in the call of itself
 (or an `if` choosing between that and `acc`), or returned as it is, is copied once and then added to in
@@ -172,6 +177,13 @@ What made compiled qurio fast (all outside built apps too):
   wrapper; its calls of itself with every argument go to `f$u` (no partial application per call)
 - in fused loops and tail loops, + - * / < > <= >= on two plain numbers are done in place
 - runtime code that reads constructor fields uses `v._0`, `v._1` (or `rt.ctorArgs(v)`)
+- a call of another definition with every argument uses its uncurried form (`f.u(a, b)`; the session
+  keeps `arities`); `length`, `nth` and checks the prover left are done in place unless the user
+  defined the name again (GenEnv `builtin`)
+- handler clauses count as loops (numbers in place, also `==`); a clause that resumes in some branches
+  and stops in others is mode 3 (the stopping branches return `$rt.stops(v)`), not a replayed general
+  clause; a state list that starts as `[]` and is only ever `append`ed to in updates is pushed to
+- compiled libraries do plain-number arithmetic in place everywhere (GenEnv `fastNumbers`)
 - measure with the best of many runs: single timings here vary by 20-30%
 
 ## Pitfalls

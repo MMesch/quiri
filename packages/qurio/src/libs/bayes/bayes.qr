@@ -1,0 +1,381 @@
+-- Inference for probabilistic models. A model is ordinary code with two effects, Sample (draw from a
+-- distribution) and Factor (multiply the run's weight); each method here is a set of handlers for them
+-- that runs the model as often as it needs. The distributions, observe, condition and flip are built in
+-- (bayes.ts, runtime/bayes.js); this library adds a few primitives of its own (lib.json): the random
+-- number generator, reading a distribution, and merging equal results.
+--
+-- Every method gives the same kind of result, a list of { p, value } whose weights add up to 1. Random
+-- numbers come from a generator that each method resets, so a notebook gives the same numbers each run.
+--
+-- A trace records each draw of a run: the distribution and the value (kept as Js, since the draws of one
+-- run have different types), its log density, and whether it was kept from the trace it replays.
+
+minusInfinity := 0 - infinity
+
+finite x := not (isNaN x) && x < infinity && x > minusInfinity
+
+unwrap o := match o with
+  | Some x -> x
+  | None -> stop "bayes: a run did not finish"
+
+-- run results with log weights, made into probabilities that add up to 1
+finish what items :=
+  let mx = maximum (map .lw items) in
+  if mx == minusInfinity then stop (what ++ ": every run was ruled out by the observations (all weights are 0)")
+  else
+    let ws = map (\r -> exp (r.lw - mx)) items in
+    let tot = sum ws in
+    zipWith (\r w -> { p = w / tot, value = r.value }) items ws
+
+equally n vs := map (\v -> { p = 1 / n, value = v }) vs
+
+-- systematic resampling: the index of the weight that each of n evenly spaced points falls in
+advanceTo ws tot t i c last :=
+  if t > c && i < last then advanceTo ws tot t (i + 1) (c + nth ws (i + 1) / tot) last else { i = i, c = c }
+
+systematic ws tot u n last j i c acc :=
+  if j >= n then acc
+  else
+    let at = advanceTo ws tot (u + j / n) i c last in
+    systematic ws tot u n last (j + 1) at.i at.c (append acc [at.i])
+
+resampled n ws :=
+  let tot = sum ws in
+  let u = random () / n in
+  systematic ws tot u n (length ws - 1) 0 0 (nth ws 0 / tot) []
+
+-- ---------------------------------------------------------------- handlers shared by the methods
+
+drawing := handler
+  | Sample d -> resume (draw d)
+
+weighing := handler (lw = 0)
+  | return x -> { lw = lw, value = x }
+  | Factor s -> resume () with lw = lw + s
+
+-- a run that replays the values of old (where they still fit), puts nv at draw number site, and draws
+-- the rest; the factors after the first k stop it
+tracing old site nv := handler (pos = 0, tr = [], freshLp = 0)
+  | return r -> { tr = tr, freshLp = freshLp, done = r.done, value = r.value, fac = r.fac }
+  | Sample d ->
+    let keep = pos != site && pos < length old && primal (density d (reveal (nth old pos).value)) > minusInfinity in
+    let v = if pos == site then reveal nv else if keep then reveal (nth old pos).value else draw d in
+    let l = primal (density d v) in
+    resume v with pos = pos + 1, tr = append tr [{ dist = hide d, value = hide v, lp = l, kept = keep }], freshLp = if pos == site || keep then freshLp else freshLp + l
+
+limited k := handler (fc = 0, fac = 0)
+  | return x -> { done = true, value = Some x, fac = fac }
+  | Factor s -> if fc + 1 > k then { done = false, value = None, fac = fac } else resume () with fc = fc + 1, fac = fac + primal s
+
+summing := handler (fac = 0)
+  | return x -> { done = true, value = Some x, fac = fac }
+  | Factor s -> resume () with fac = fac + primal s
+
+traced m old site nv k :=
+  let r = if k == infinity then tracing old site nv (summing (m ())) else tracing old site nv (limited k (m ())) in
+  { tr = r.tr, value = r.value, done = r.done, score = sum (map .lp r.tr) + r.fac, freshLp = r.freshLp }
+
+-- the log densities of the draws of the old trace that the new one no longer uses
+staleFrom old tr site k acc :=
+  if k >= length old then acc
+  else staleFrom old tr site (k + 1) (if k == site || (k < length tr && (nth tr k).kept) then acc else acc + (nth old k).lp)
+
+staleOf old tr site := staleFrom old tr site 0 0
+
+walkable e := isNum e.value && not (discrete (reveal e.dist))
+
+lpOf e v := primal (density (reveal e.dist) (reveal v))
+
+firstRun failed m tries :=
+  if tries >= 1000 then stop failed
+  else
+    let t = traced m [] (0 - 1) (hide ()) infinity in
+    if t.score > minusInfinity then t else firstRun failed m (tries + 1)
+
+-- ---------------------------------------------------------------- enumerate
+
+pruning := handler (lw = 0)
+  | return x -> { value = Some x, lw = lw }
+  | Factor s -> if lw + s == minusInfinity then { value = None, lw = minusInfinity } else resume () with lw = lw + s
+
+exploring path := handler (pos = 0, taken = [], more = [], lw = 0)
+  | return r -> { value = r.value, lw = lw + r.lw, more = more }
+  | Sample d -> match support d with
+    | None -> stop ("enumerate needs choices with finitely many outcomes, and " ++ distName d ++ " has infinitely many: use importance, mh or smc")
+    | Some sup ->
+      let k = if pos < length path then nth path pos else 0 in
+      let others = if pos >= length path then map (\j -> append taken [j]) (reverse (range 1 (length sup))) else [] in
+      let v = nth sup k in
+      let l = lw + density d v in
+      if l == minusInfinity then { value = None, lw = l, more = append more others }
+      else resume v with pos = pos + 1, taken = append taken [k], more = append more others, lw = l
+
+enumerating m stack done runs :=
+  if length stack == 0 then done
+  else if runs >= 200000 then stop "enumerate: more than 200000 paths; use importance, mh or smc"
+  else
+    let r = exploring (nth stack (length stack - 1)) (pruning (m ())) in
+    let rest = append (take (length stack - 1) stack) r.more in
+    match r.value with
+    | Some x -> enumerating m rest (append done [{ lw = r.lw, value = x }]) (runs + 1)
+    | None -> enumerating m rest done (runs + 1)
+
+-- the exact distribution, by enumeration
+enumerate : (Unit -> <Sample, Factor | e> a) -> <e> List { p : Num, value : a }
+enumerate m := merge (finish "enumerate" (enumerating m [[]] [] 0))
+
+-- ---------------------------------------------------------------- importance and rejection
+
+-- samples weighted by likelihood
+importance : (Num where it > 0) -> (Unit -> <Sample, Factor | e> a) -> <e> List { p : Num, value : a }
+importance n m := reseed (); merge (finish "importance" (map (\_ -> drawing (weighing (m ()))) (range 0 n)))
+
+accepting := handler (lw = 0)
+  | return x -> { lw = lw, value = x }
+  | Factor s ->
+    if s > 0 then stop ("rejection needs factors of at most 0 (conditions, or observations of discrete values), not " ++ show s ++ ": use importance, mh or smc")
+    else resume () with lw = lw + s
+
+rejecting n m most out got tries :=
+  if got >= n then out
+  else if tries >= most then stop ("rejection: only " ++ show got ++ " of " ++ show n ++ " runs accepted in " ++ show most ++ " tries; the observations are too unlikely for rejection: use importance, mh or smc")
+  else
+    let r = drawing (accepting (m ())) in
+    if r.lw == 0 || logRandom () < r.lw then rejecting n m most (append out [r.value]) (got + 1) (tries + 1)
+    else rejecting n m most out got (tries + 1)
+
+-- samples that satisfy the conditions
+rejection : (Num where it > 0) -> (Unit -> <Sample, Factor | e> a) -> <e> List { p : Num, value : a }
+rejection n m := reseed (); merge (equally n (rejecting n m (max 100000 (1000 * n)) [] 0 0))
+
+-- ---------------------------------------------------------------- Metropolis-Hastings
+
+-- A draw from a distribution with finitely many outcomes is proposed again from that distribution (as in
+-- WebPPL and monad-bayes); a continuous one takes a random-walk step, whose size adapts during burn-in.
+stepAt steps i := if i < length steps then nth steps i else 0
+
+setStep steps i x := map (\j -> if j == i then x else stepAt steps j) (range 0 (max (length steps) (i + 1)))
+
+mhLoop m n burn it cur steps out :=
+  if it >= burn + n then out
+  else if length cur.tr == 0 then mhLoop m n burn (it + 1) cur steps (if it >= burn then append out [unwrap cur.value] else out)
+  else
+    let len = length cur.tr in
+    let site = floor (random () * len) in
+    let e = nth cur.tr site in
+    let walk = walkable e in
+    let steps1 = if walk && stepAt steps site == 0 then setStep steps site (max (abs (reveal e.value) * 0.1) 0.1) else steps in
+    let nv = if walk then hide (reveal e.value + stepAt steps1 site * gauss ()) else hide (draw (reveal e.dist)) in
+    if walk && lpOf e nv == minusInfinity then
+      mhLoop m n burn (it + 1) cur (if it < burn then setStep steps1 site (stepAt steps1 site * exp (0 - 0.44 * 0.2)) else steps1) (if it >= burn then append out [unwrap cur.value] else out)
+    else
+      let prop = traced m cur.tr site nv infinity in
+      let q = if walk then 0 else e.lp - lpOf e nv in
+      let a = prop.score - cur.score + log (len / max 1 (length prop.tr)) + q + staleOf cur.tr prop.tr site - prop.freshLp in
+      let ok = prop.score > minusInfinity && (a >= 0 || logRandom () < a) in
+      let steps2 = if walk && it < burn then setStep steps1 site (stepAt steps1 site * exp (((if ok then 1 else 0) - 0.44) * 0.2)) else steps1 in
+      let next = if ok then prop else cur in
+      mhLoop m n burn (it + 1) next steps2 (if it >= burn then append out [unwrap next.value] else out)
+
+-- Markov chain Monte Carlo (Metropolis–Hastings)
+mh : (Num where it > 0) -> (Unit -> <Sample, Factor | e> a) -> <e> List { p : Num, value : a }
+mh n m :=
+  reseed ();
+  let cur = firstRun "mh: the model ruled out all of 1000 runs from its prior; check its observations, or use smc" m 0 in
+  merge (equally n (mhLoop m n (max 200 (floor (n / 4))) 0 cur [] []))
+
+-- ---------------------------------------------------------------- sequential Monte Carlo
+
+-- Each particle runs to its next observation, then the particles are resampled. With moves > 0
+-- (resample-move, as monad-bayes's rmsmc), each particle then takes Metropolis-Hastings steps on the
+-- draws made so far, aimed at the observations so far: this keeps fixed unknowns (a slope, a spread)
+-- from collapsing onto the few values the first particles happened to draw.
+replaying vals := handler (pos = 0, extra = [])
+  | return x -> { value = x, extra = extra }
+  | Sample d ->
+    if pos < length vals then resume (reveal (nth vals pos)) with pos = pos + 1
+    else let v = draw d in resume v with pos = pos + 1, extra = append extra [hide v]
+
+pausing k := handler (fc = 0)
+  | return x -> { value = Some x, add = 0 }
+  | Factor s -> if fc < k then resume () with fc = fc + 1 else { value = None, add = primal s }
+
+advance m p :=
+  if p.done then { p = p, inc = 0 }
+  else
+    let r = replaying p.tr (pausing p.k (m ())) in
+    let tr = append p.tr r.extra in
+    match r.value.value with
+    | Some x -> { p = { tr = tr, k = p.k, lw = p.lw, done = true, value = Some x }, inc = 0 }
+    | None -> { p = { tr = tr, k = p.k + 1, lw = p.lw, done = false, value = p.value }, inc = r.value.add }
+
+spreadAt ps s :=
+  let xs = map reveal (filter isNum (map (\p -> nth p.tr s) (filter (\p -> s < length p.tr) ps))) in
+  if length xs > 1 then
+    let mu = sum xs / length xs in
+    let v = sqrt (sum (map (\c -> (c - mu) * (c - mu)) xs) / length xs) in
+    if isNaN v then 0 else v
+  else 0
+
+moveParticle m moves scale p mv :=
+  if mv >= moves then p
+  else
+    let k = if p.done then infinity else p.k in
+    let cur = traced m (map (\v -> { value = v }) p.tr) (0 - 1) (hide ()) k in
+    if length cur.tr == 0 then p
+    else
+      let site = floor (random () * length cur.tr) in
+      let e = nth cur.tr site in
+      let sc = stepAt scale site in
+      let walk = walkable e && sc > 0 in
+      let nv = if walk then hide (reveal e.value + sc * gauss ()) else hide (draw (reveal e.dist)) in
+      if walk && lpOf e nv == minusInfinity then moveParticle m moves scale p (mv + 1)
+      else
+        let prop = traced m cur.tr site nv k in
+        let a = prop.score - cur.score + log (length cur.tr / max 1 (length prop.tr)) + (if walk then 0 else e.lp - lpOf e nv) + staleOf cur.tr prop.tr site - prop.freshLp in
+        if prop.score > minusInfinity && (a >= 0 || logRandom () < a) then
+          moveParticle m moves scale { tr = map .value prop.tr, k = p.k, lw = p.lw, done = p.done, value = if p.done then prop.value else p.value } (mv + 1)
+        else moveParticle m moves scale p (mv + 1)
+
+rejuvenate m moves ps :=
+  let len = maximum (map (\p -> length p.tr) ps) in
+  let scale = map (spreadAt ps) (range 0 len) in
+  map (\p -> moveParticle m moves scale p 0) ps
+
+smcLoop m n moves what step ps logZ :=
+  if step >= 100000 || all .done ps then { ps = ps, logZ = logZ }
+  else
+    let adv = map (advance m) ps in
+    let mx0 = maximum (map .lw ps) in
+    let ps1 = map (\r -> { tr = r.p.tr, k = r.p.k, lw = r.p.lw + r.inc, done = r.p.done, value = r.p.value }) adv in
+    let mx = maximum (map .lw ps1) in
+    if mx == minusInfinity then stop (what ++ ": every particle was ruled out by the observations; use more particles, or check the model")
+    else
+      let s0 = sum (map (\p -> exp (p.lw - mx0)) ps) in
+      let s1 = sum (map (\p -> exp (p.lw - mx0)) ps1) in
+      let logZ1 = logZ + log (s1 / s0) in
+      if all .done ps1 then { ps = ps1, logZ = logZ1 }
+      else
+        let ps2 = map (\i -> let q = nth ps1 i in { q with lw = 0 }) (resampled n (map (\p -> exp (p.lw - mx)) ps1)) in
+        let ps3 = if moves > 0 then rejuvenate m moves ps2 else ps2 in
+        smcLoop m n moves what (step + 1) ps3 logZ1
+
+smcCore n m moves what :=
+  reseed ();
+  let r = smcLoop m n moves what 0 (map (\_ -> { tr = [], k = 0, lw = 0, done = false, value = None }) (range 0 n)) 0 in
+  { out = merge (finish what (map (\p -> { lw = p.lw, value = unwrap p.value }) r.ps)), logZ = r.logZ }
+
+-- sequential Monte Carlo
+smc : (Num where it > 0) -> (Unit -> <Sample, Factor | e> a) -> <e> List { p : Num, value : a }
+smc n m := (smcCore n m 0 "smc").out
+
+-- sequential Monte Carlo with rejuvenation
+rmsmc : (Num where it > 0) -> (Num where it >= 0) -> (Unit -> <Sample, Factor | e> a) -> <e> List { p : Num, value : a }
+rmsmc n k m := (smcCore n m k "rmsmc").out
+
+-- the marginal likelihood
+evidence : (Num where it > 0) -> (Unit -> <Sample, Factor | e> a) -> <e> Num
+evidence n m := (smcCore n m 0 "smc").logZ
+
+-- ---------------------------------------------------------------- Hamiltonian Monte Carlo
+
+-- Every draw continuous; each draw is moved to the whole real line (a log or logit for a bounded range,
+-- with the matching correction), and the gradient of the log density comes from automatic
+-- differentiation of the model itself (calculus, forward mode: one run per draw).
+toZ e :=
+  let d = reveal e.dist in
+  let x = reveal e.value in
+  let lo = primal (lower d) in
+  let hi = primal (upper d) in
+  if lo == minusInfinity && hi == infinity then x
+  else if hi == infinity then log (x - lo)
+  else
+    let u = (x - lo) / (hi - lo) in
+    log (u / (1 - u))
+
+fromZ lo hi z :=
+  if primal lo == minusInfinity && primal hi == infinity then { x = z, lj = 0 }
+  else if primal hi == infinity then { x = lo + exp z, lj = z }
+  else
+    let s = 1 / (1 + exp (0 - z)) in
+    let w = hi - lo in
+    { x = lo + w * s, lj = log w + (log s + log (1 - s)) }
+
+posting zs := handler (pos = 0, lp = 0)
+  | return x -> { lp = lp, value = x, pos = pos }
+  | Sample d ->
+    if pos >= length zs || not (continuous d) then stop "hmc needs the same continuous draws in every run"
+    else
+      let o = fromZ (lower d) (upper d) (nth zs pos) in
+      resume (reveal (hide o.x)) with pos = pos + 1, lp = lp + (density d (reveal (hide o.x)) + o.lj)
+
+logpost m zs :=
+  let r = weighing (posting zs (m ())) in
+  if r.value.pos != length zs then stop "hmc needs the same draws in every run"
+  else { lp = r.value.lp + r.lw, value = r.value.value }
+
+leap m eps inv dim l zn p s :=
+  if l >= 12 then { ok = true, zn = zn, p = p, s = s }
+  else
+    let zn1 = map (\i -> nth zn i + eps * nth inv i * nth p i) (range 0 dim) in
+    let s1 = valueAndGradient (\q -> (logpost m q).lp) zn1 in
+    if not (finite s1.value) then { ok = false, zn = zn1, p = p, s = s1 }
+    else
+      let p1 = if l < 11 then map (\i -> nth p i + eps * nth s1.gradient i) (range 0 dim) else p in
+      leap m eps inv dim (l + 1) zn1 p1 s1
+
+kinetic inv q := 0.5 * sum (map (\i -> nth q i * nth q i * nth inv i) (range 0 (length q)))
+
+spreads dim seen :=
+  map (\i ->
+    let xs = map (\q -> nth q i) seen in
+    let mu = sum xs / length xs in
+    max 0.00000001 (sum (map (\c -> (c - mu) * (c - mu)) xs) / length xs)) (range 0 dim)
+
+hmcLoop m n burn dim it z cur val eps inv seen out :=
+  if it >= burn + n then out
+  else if dim == 0 then hmcLoop m n burn dim (it + 1) z cur val eps inv seen (if it >= burn then append out [val] else out)
+  else
+    let p0 = map (\i -> gauss () / sqrt (nth inv i)) (range 0 dim) in
+    let half = map (\i -> nth p0 i + 0.5 * eps * nth cur.gradient i) (range 0 dim) in
+    let f = leap m eps inv dim 0 z half cur in
+    let pf = map (\i -> nth f.p i + 0.5 * eps * nth f.s.gradient i) (range 0 dim) in
+    let acc = if f.ok then min 1 (exp ((0 - cur.value + kinetic inv p0) - (0 - f.s.value + kinetic inv pf))) else 0 in
+    let take1 = f.ok && random () < acc in
+    let z1 = if take1 then f.zn else z in
+    let cur1 = if take1 then f.s else cur in
+    let val1 = if take1 then (logpost m z1).value else val in
+    let eps1 = if it < burn then eps * exp (0.15 * (acc - 0.65)) else eps in
+    let seen1 = if it < burn && it >= burn * 0.3 && it < burn * 0.75 then append seen [z1] else seen in
+    let inv1 = if it < burn && it == floor (burn * 0.75) && length seen1 > 10 then spreads dim seen1 else inv in
+    hmcLoop m n burn dim (it + 1) z1 cur1 val1 eps1 inv1 seen1 (if it >= burn then append out [val1] else out)
+
+-- Hamiltonian Monte Carlo
+hmc : (Num where it > 0) -> (Unit -> <Sample, Factor | e> a) -> <e> List { p : Num, value : a }
+hmc n m :=
+  reseed ();
+  let init = firstRun "hmc: the model ruled out all of 1000 runs from its prior; check its observations" m 0 in
+  each (\e -> if continuous (reveal e.dist) then () else stop ("hmc needs every draw to be continuous, and " ++ distName (reveal e.dist) ++ " is not: use mh or smc")) init.tr;
+  let dim = length init.tr in
+  let z = map toZ init.tr in
+  let cur = valueAndGradient (\q -> (logpost m q).lp) z in
+  let val = (logpost m z).value in
+  if not (finite cur.value) then stop "hmc: the log density is not finite at the starting point"
+  else merge (equally n (hmcLoop m n (max 300 (floor (n / 2))) dim 0 z cur val 0.05 (map (\_ -> 1) z) [] []))
+
+-- ---------------------------------------------------------------- results
+
+-- the expected value of f over a result
+expect : (a -> <e> Num<u>) -> List { p : Num, value : a } -> <e> Num<u>
+expect f ps := sum (map (\r -> r.p * f r.value) ps)
+
+-- the probability that p holds
+probability : (a -> <e> Bool) -> List { p : Num, value : a } -> <e> Num
+probability f ps := sum (map (\r -> if f r.value then r.p else 0) ps)
+
+-- draw n values from a weighted result
+resample : (n : Num where it > 0) -> List { p : Num, value : a } -> List a where length it == n
+resample n ps :=
+  reseed ();
+  if length ps == 0 then stop "resample: the list is empty"
+  else map (\i -> (nth ps i).value) (resampled n (map .p ps))

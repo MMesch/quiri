@@ -977,3 +977,52 @@ test('library primitives are hidden from notebooks', async () => {
   assert.match(a, /ERROR unknown name 'delaySeq'/);
   assert.match(b, /\[0, 1, 2\]/);
 });
+
+test('a clause that resumes in some branches and stops in others is fast and keeps its state', async () => {
+  const [both] = await results([
+    `effect Obs = Obs : Num -> Unit
+upTo k := handler (n = 0, sum = 0)
+  | return x -> { done = true, sum = sum }
+  | Obs v -> if n < k then resume () with n = n + 1, sum = sum + v else { done = false, sum = sum }
+go _ := Obs 1; Obs 2; Obs 3; 0
+[upTo 2 (go ()), upTo 5 (go ())]`
+  ]);
+  assert.match(both, /\[\{ done = false, sum = 3 \}, \{ done = true, sum = 6 \}\]/);
+});
+
+test("a handler's state list that only grows is added to in place, fresh for each use", async () => {
+  const [twice, big] = await results([
+    `effect Log = Note : Str -> Unit
+logged := handler (log = [])
+  | return x -> log
+  | Note m -> resume () with log = append log [m]
+[logged (Note "a"; Note "b"), logged (Note "c")]`,
+    `effect Log = Note : Str -> Unit
+logged := handler (log = [])
+  | return x -> length log
+  | Note m -> resume () with log = append log [m]
+logged (each (\\i -> Note "x") (range 0 200000))`
+  ]);
+  assert.match(twice, /\[\["a", "b"\], \["c"\]\]/);
+  assert.match(big, /200000|2e5/);
+});
+
+test('calls of definitions with every argument use their uncurried form, also after a redefinition', async () => {
+  const [a, b, c] = await results([
+    'add3 x y z := x + y + z\nadd3 1 2 3',
+    'add3 x y := x * y\nadd3 4 5',
+    'length xs := 42\nlength [1, 2]'
+  ]);
+  assert.match(a, /6/);
+  assert.match(b, /20/);
+  assert.match(c, /42/); // a redefined built-in is not taken in place
+});
+
+test('the bayes inference written in qurio gives the same numbers as before', async () => {
+  const [coins, bias] = await results([
+    'import bayes (*)\ntwoCoins := \\-> let a = flip 0.5 in let b = flip 0.5 in condition (a || b); a && b\n[probability (it) (enumerate twoCoins), probability (it) (rejection 2000 twoCoins)]',
+    'import bayes (*)\nbias heads := let p = Sample (uniform 0 1) in observe (binomial 10 p) heads; p\n[expect (it) (importance 4000 (bias 7)), expect (it) (mh 4000 (bias 7)), evidence 2000 (\\-> observe (binomial 10 (Sample (uniform 0 1))) 9)]'
+  ]);
+  assert.match(coins, /\[0\.333333, 0\.3455\]/);
+  assert.match(bias, /\[0\.670246, 0\.674216, -2\.37724\]/);
+});

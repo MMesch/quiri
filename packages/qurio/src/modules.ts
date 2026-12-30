@@ -206,8 +206,12 @@ export const MODULES: Record<string, { about: string; names: string[] }> = {
 };
 
 // the libraries written in qurio (libs/*), compiled ahead of time: their exported names
-for (const lib of COMPILED_LIBS)
-  MODULES[lib.module] = { about: lib.about, names: lib.items.filter(it => it.sig).map(it => it.name) };
+// (a library may add to a module with built-in members, as bayes does: inference in qurio, distributions built in)
+for (const lib of COMPILED_LIBS) {
+  const own = lib.items.filter(it => it.sig).map(it => it.name);
+  const builtIn = (MODULES[lib.module]?.names ?? []).filter(n => !own.includes(n));
+  MODULES[lib.module] = { about: lib.about, names: [...builtIn, ...own] };
+}
 
 /** module of each member */
 export const MODULE_OF = new Map<string, string>(

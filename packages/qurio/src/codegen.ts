@@ -28,6 +28,12 @@ export interface GenEnv {
   gpu?: Spec;
   /** how many fields a constructor takes (Some: 1), so a full application is built in place */
   ctorArity?: (name: string) => number | undefined;
+  /** how many parameters a global definition takes when it has an uncurried form (.u), outside built apps */
+  arity?: (name: string) => number | undefined;
+  /** plain-number arithmetic in place everywhere, not only in loops (compiled libraries: no one reads their code) */
+  fastNumbers?: boolean;
+  /** is this global name the built-in (not defined again by the user)? */
+  builtin?: (name: string) => boolean;
   effOf?: (op: string) => string | undefined;
   valueOp?: (name: string) => string | undefined;
   /** %why: record the first value of each of these expressions, by its number, through $tr (why.ts) */
@@ -132,8 +138,12 @@ class Ctx {
     this.spec = g.spec;
     this.gpu = g.gpu;
     this.ctorArity = g.ctorArity ?? (() => undefined);
+    this.arity = g.arity ?? (() => undefined);
+    this.builtin = g.builtin ?? (() => false);
   }
   ctorArity: (name: string) => number | undefined;
+  arity: (name: string) => number | undefined;
+  builtin: (name: string) => boolean;
   /** the definition being generated (outside built apps), whose calls of itself with every argument go to
    *  its uncurried form (self$u) instead of allocating a partial application per call */
   genSelf?: { name: string; k: number; scope: number };
@@ -141,7 +151,7 @@ class Ctx {
   env = new Set<string>();
   n = 0;
   /** the handler clauses being generated, innermost last: how their resume compiles */
-  clauses: { mode: 1 | 2; k: string; ps: string }[] = [];
+  clauses: { mode: 1 | 2; k: string; ps: string; inPlace?: Set<string> }[] = [];
   local(name: string): boolean {
     return this.scopes.some(s => s.has(name));
   }
@@ -216,6 +226,8 @@ function gen(e: Expr, c: Ctx): string {
   return id === undefined ? genNode(e, c) : `$tr(${id},${genNode(e, c)})`;
 }
 function genNode(e: Expr, c: Ctx): string {
+  // a branch of an answer-or-stop clause that does not resume (markStops)
+  if ((e as { k: string }).k === 'stops') return `$rt.stops(${gen((e as unknown as { e: Expr }).e, c)})`;
   switch (e.k) {
     case 'num':
       return e.imag ? `$rt.ar.cx(0,${e.v})` : e.v < 0 ? `(${e.v})` : String(e.v);
@@ -281,6 +293,26 @@ function genNode(e: Expr, c: Ctx): string {
         const s = c.genSelf;
         if (s && head.k === 'var' && head.name === s.name && args.length === s.k && !shadowedAbove(c, s.name, s.scope))
           return `${jsName(s.name)}$u(${args.map(a => gen(a, c)).join(',')})`;
+        const g = global(head, c);
+        if (g && c.builtin(g)) {
+          const fast = fastBuiltin(g, args, c);
+          if (fast !== undefined) return fast;
+        }
+        // another definition with every argument: its uncurried form
+        const k = g ? c.arity(g) : undefined;
+        if (g && k !== undefined && k >= 2 && args.length >= k) {
+          c.env.add(g);
+          return (
+            `${jsName(g)}.u(${args
+              .slice(0, k)
+              .map(a => gen(a, c))
+              .join(',')})` +
+            args
+              .slice(k)
+              .map(a => `(${gen(a, c)})`)
+              .join('')
+          );
+        }
       }
       const f = gen(e.fn, c);
       const a = gen(e.arg, c);
@@ -367,6 +399,9 @@ function genNode(e: Expr, c: Ctx): string {
       }
       const l = gen(e.l, c),
         r = gen(e.r, c);
+      // in loops and handler clauses, two plain numbers are compared in place (NaN equals NaN, as in $rt.eq)
+      if ((e.op === '==' || e.op === '!=') && hotLoop.depth > 0)
+        return `${e.op === '!=' ? '!' : ''}((a,b)=>typeof a==="number"&&typeof b==="number"?a===b||(a!==a&&b!==b):$rt.eq(a,b))(${l},${r})`;
       if (e.op === '==') return `$rt.eq(${l},${r})`;
       if (e.op === '!=') return `!$rt.eq(${l},${r})`;
       if (e.op === 'implies') return `(!${l}||${r})`;
@@ -397,7 +432,23 @@ function genNode(e: Expr, c: Ctx): string {
       if (cl.mode === 2)
         return `${cl.k}(${v}${ups.length ? `,{${ups.map(([n, x]) => `${key(n)}:${x}`).join(',')}}` : ''})`;
       if (!ups.length) return v; // the clause's last step: its value is the answer
+      // a list of the state that only grows (inPlaceLists): added to in place
+      const grow = (e.updates ?? []).map(u => (cl.inPlace?.has(u.name) ? appendedTo(u.value, u.name) : undefined));
       const t = c.tmp(); // new state, computed from the old, then stored
+      if (grow.some(g => g)) {
+        const parts = (e.updates ?? []).map((u, i) => {
+          const g = grow[i];
+          if (!g) return undefined;
+          const arr = prop(cl.ps, u.name);
+          const items = g.k === 'list' && !g.rest ? g.items.map(x => gen(x, c)).join(',') : `...${gen(g, c)}`;
+          return `${arr}.push(${items})`;
+        });
+        const rest = ups.filter((_, i) => !grow[i]);
+        return `((${t},${rest.map((_, i) => `${t}_${i}`).join(',')})=>(${[
+          ...parts.filter(p => p),
+          ...rest.map(([n], i) => `${prop(cl.ps, n)}=${t}_${i}`)
+        ].join(',')},${t}))(${v},${rest.map(([, x]) => x).join(',')})`;
+      }
       return `((${t},${ups.map((_, i) => `${t}_${i}`).join(',')})=>(${ups.map(([n], i) => `${prop(cl.ps, n)}=${t}_${i}`).join(',')},${t}))(${v},${ups.map(([, x]) => x).join(',')})`;
     }
     case 'handler': {
@@ -406,11 +457,17 @@ function genNode(e: Expr, c: Ctx): string {
       const ps = c.tmp();
       const names = params.map(p => p.name);
       const unpack = names.length ? `const {${names.map(n => `${key(n)}:${jsName(n)}`).join(',')}}=${ps};` : '';
-      const clause = (pt: Pat, body: Expr, mode: 0 | 1 | 2) => {
+      const clause = (pt: Pat, body: Expr, mode: 0 | 1 | 2 | 3) => {
         const k = c.tmp();
         c.push(names);
-        c.clauses.push({ mode: mode === 2 ? 2 : 1, k, ps });
-        const fn = arrow(pt, c, () => gen(body, c));
+        c.clauses.push({ mode: mode === 2 ? 2 : 1, k, ps, inPlace });
+        hotLoop.depth++; // a clause runs once per operation: plain-number arithmetic in place, as in a loop
+        let fn: string;
+        try {
+          fn = arrow(pt, c, () => gen(body, c));
+        } finally {
+          hotLoop.depth--;
+        }
         c.clauses.pop();
         c.pop();
         const x = c.tmp();
@@ -425,10 +482,11 @@ function genNode(e: Expr, c: Ctx): string {
             return `(${x},${ps})=>{${unpack}return (${fn})(${x})}`;
           })()
         : '0';
-      const ops = e.ops.map(o => {
-        const mode = o.general ? 2 : mentions(o.body) && endsInResume(o.body) ? 1 : mentions(o.body) ? 2 : 0;
-        return `${key(o.op)}:[${mode},${clause(o.pat, o.body, mode)}]`;
-      });
+      // 0 stops the computation, 1 answers, 3 answers or stops (by branch), 2 is general (replayed)
+      const modes = e.ops.map(o => (o.general ? 2 : !mentions(o.body) ? 0 : endsInResume(o.body) ? 1 : 3));
+      const bodies = e.ops.map((o, i) => (modes[i] === 3 ? markStops(o.body) : o.body));
+      const inPlace = modes.includes(2) ? new Set<string>() : inPlaceLists(params, bodies);
+      const ops = e.ops.map((o, i) => `${key(o.op)}:[${modes[i]},${clause(o.pat, bodies[i], modes[i])}]`);
       const init = params.length ? `{${params.map(p => `${key(p.name)}:${gen(p.init, c)}`).join(',')}}` : '{}';
       return `(f=>{const ${ps}=${init};return $rt.h(${JSON.stringify(e.eff)},${ret},{${ops.join(',')}},()=>f(void 0),${ps})})`;
     }
@@ -445,6 +503,82 @@ function genNode(e: Expr, c: Ctx): string {
 const wrap = (s: string) => (s.startsWith('{') ? `(${s})` : s);
 function mentions(e: Expr): boolean {
   return JSON.stringify(e).includes('"k":"resume"');
+}
+/** The handler's state lists that only grow: initially [], and in the clauses (outside the branches that
+ *  stop) only ever written as `p = append p ys` in a resume's update. Their updates push in place: the
+ *  state is new for each use of the handler, and nothing else holds the list until the handler ends. */
+function inPlaceLists(params: { name: string; init: Expr }[], bodies: Expr[]): Set<string> {
+  const out = new Set<string>();
+  for (const p of params) {
+    if (p.init.k !== 'list' || p.init.items.length || p.init.rest) continue;
+    let ok = true;
+    const go = (x: Expr, allowed: boolean): void => {
+      if (!ok || !x || typeof x !== 'object') return;
+      const k = (x as { k: string }).k;
+      if (k === 'stops' || k === 'handler') return; // a branch that ends the handler; a handler's own state
+      if (x.k === 'var' && x.name === p.name) {
+        if (!allowed) ok = false;
+        return;
+      }
+      // a binding of the same name could hide the state: give up on this list
+      const binders =
+        x.k === 'lam' ? x.params : x.k === 'let' ? [x.pat] : x.k === 'match' ? x.arms.map(a => a.pat) : [];
+      if (binders.some(b => JSON.stringify(b).includes(`"name":"${p.name}"`))) ok = false;
+      if (x.k === 'resume') {
+        go(x.e, false);
+        for (const u of x.updates ?? []) {
+          const a = u.name === p.name ? appendedTo(u.value, p.name) : undefined;
+          if (a) go(a, false);
+          else go(u.value, false);
+        }
+        return;
+      }
+      for (const v of Object.values(x)) {
+        if (Array.isArray(v)) v.forEach(y => y && typeof y === 'object' && go(y as Expr, false));
+        else if (v && typeof v === 'object' && 'k' in v) go(v as Expr, false);
+        else if (v && typeof v === 'object')
+          for (const w of Object.values(v)) if (w && typeof w === 'object' && 'k' in w) go(w as Expr, false);
+      }
+    };
+    bodies.forEach(b => go(b, false));
+    if (ok) out.add(p.name);
+  }
+  return out;
+}
+/** append p ys: ys */
+function appendedTo(e: Expr, name: string): Expr | undefined {
+  const { head, args } = spine(e);
+  if (head.k !== 'var' || (head.name !== 'append' && head.name !== 'lists.append') || args.length !== 2)
+    return undefined;
+  return args[0].k === 'var' && args[0].name === name ? args[1] : undefined;
+}
+/** Built-ins done in place (outside built apps too): the length of a list, an element by index, a check. */
+function fastBuiltin(g: string, args: Expr[], c: Ctx): string | undefined {
+  if ((g === 'length' || g === 'lists.length') && args.length === 1) {
+    c.env.add(g);
+    return `((x)=>Array.isArray(x)?x.length:${jsName(g)}(x))(${gen(args[0], c)})`;
+  }
+  if ((g === 'nth' || g === 'lists.nth') && args.length === 2) {
+    c.env.add(g);
+    return `((x,i)=>Array.isArray(x)&&Number.isInteger(i)&&i>=0&&i<x.length?x[i]:${jsName(g)}(x)(i))(${gen(args[0], c)},${gen(args[1], c)})`;
+  }
+  if (g === 'require' && args.length === 2) return `(${gen(args[0], c)}||$rt.fail(${gen(args[1], c)}),void 0)`;
+  return undefined;
+}
+/** The branches of a clause that do not end in resume, marked: their value stops the computation. */
+function markStops(e: Expr): Expr {
+  switch (e.k) {
+    case 'resume':
+      return e;
+    case 'if':
+      return { ...e, t: markStops(e.t), e: markStops(e.e) };
+    case 'match':
+      return { ...e, arms: e.arms.map(a => ({ ...a, body: markStops(a.body) })) };
+    case 'let':
+      return { ...e, body: markStops(e.body) };
+    default:
+      return { k: 'stops', e, at: e.at } as unknown as Expr;
+  }
 }
 /** Does every branch of a clause end in resume? (Then it just answers; otherwise some branch stops the computation.) */
 function endsInResume(e: Expr): boolean {
@@ -1699,6 +1833,14 @@ export interface GenResult {
 
 /** The JS function body (over $env, $rt) computing an item's value. */
 export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
+  if (g.fastNumbers) {
+    hotLoop.depth++;
+    try {
+      return genItem(it, { ...g, fastNumbers: false });
+    } finally {
+      hotLoop.depth--;
+    }
+  }
   const c = new Ctx(g);
   let expr: string;
   switch (it.k) {
@@ -1992,7 +2134,7 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
   const as = vars.map((_, i) => `$a${i}`);
   const cur = as.map(a => `${a}=>`).join('') + `${self}$u(${as.join(',')})`;
   return {
-    body: `${destructure(env)}const ${self}$u=${loop};const ${self}=${cur};${k === 2 ? `${self}.u2=${self}$u;` : ''}return ${self}`,
+    body: `${destructure(env)}const ${self}$u=${loop};const ${self}=${cur};${self}.u=${self}$u;${k === 2 ? `${self}.u2=${self}$u;` : ''}return ${self}`,
     env
   };
 }

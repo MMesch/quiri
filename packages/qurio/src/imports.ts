@@ -1,5 +1,6 @@
 // Imports: library modules, qurio files, compiled libraries and JavaScript packages.
 // These are Session methods kept in their own file; the session delegates to the ones others call.
+import { jsName } from './codegen.js';
 import { readDts, type Loader } from './dts.js';
 import { MODULES, qualified } from './modules.js';
 import { QurioError, parseItem, parseType, splitItems, type Item } from './syntax.js';
@@ -167,6 +168,7 @@ export function loadLibrary(ses: Session, lib: CompiledLibrary): void {
   for (const it of lib.items) {
     ses.env[it.name] = ses.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + it.body)(ses.env, ses.rt);
     if (it.ast) ses.inlineAsts.set(it.name, it.ast);
+    if (it.ast && it.body.includes(`${jsName(it.name)}$u=`)) ses.arities.set(it.name, it.ast.params.length);
     if (!it.sig) continue;
     const ast = parseType(it.sig);
     ses.checker.define(it.name, ses.checker.schemeOf(ast));

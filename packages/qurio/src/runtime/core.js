@@ -4,10 +4,17 @@
 // constant RUNTIME in runtime/text.ts.
 (() => {
   const H = [];
+  // the value of a branch that stops the computation, in a clause that answers in its other branches
+  class Stops {
+    constructor(v) {
+      this.v = v;
+    }
+  }
   const isObj = v => v !== null && typeof v === 'object';
   const rt = {
     None: { $: 'None' },
     Some: v => ({ $: 'Some', _0: v }),
+    stops: v => new Stops(v),
     // a constructor value is { $: name, _0, _1, ... }: its fields in order (by key: Unit is undefined)
     ctorArgs: v => {
       const out = [];
@@ -235,11 +242,11 @@
           H.push(...saved);
         }
       }
-      if (mode === 1) {
-        rt.rec(i, v);
-        return v;
-      }
-      throw { $abort: f.id, v };
+      if (mode === 3) {
+        if (v instanceof Stops) throw { $abort: f.id, v: v.v };
+      } else if (mode !== 1) throw { $abort: f.id, v };
+      rt.rec(i, v);
+      return v;
     },
     rec: (from, v) => {
       for (let j = from; j < H.length; j++) {

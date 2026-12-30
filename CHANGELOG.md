@@ -24,6 +24,11 @@ First public version.
 - A function that calls itself in tail position runs as a loop: no stack overflow on deep recursion.
   A list it builds with `append acc [x]` grows in place: linear time.
 - lazy is written in qurio too, on three primitives that only the library can use.
+- bayes inference (enumerate, importance, rejection, mh, smc, rmsmc, hmc, evidence, expect,
+  probability, resample) is written in qurio; results are the same as before.
+- Handlers: a clause that resumes in some branches and stops in others no longer replays; handler state
+  lists that only grow are added to in place. Calls with every argument use the uncurried form of any
+  definition, not only of the one being defined.
 - Faster compiled code: constructor values are one object, constructors are built without a call,
   a function calling itself with every argument skips currying, and arithmetic and comparisons in
   loops take a plain-number path.
