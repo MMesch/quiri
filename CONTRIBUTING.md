@@ -29,5 +29,5 @@ The notebooks in `notebooks/content` are generated. Change `notebooks/make-X.py`
 - Notebook text is written for newcomers: short sentences, and each term explained before it is used.
 - TypeScript: keep the compiler (`syntax`, `check`, `codegen`, …) free of DOM and Jupyter imports.
 
-By contributing you agree that your contribution is licensed under the BSD 3-Clause License, and that
-you follow the [code of conduct](CODE_OF_CONDUCT.md).
+By contributing you agree that your contribution is licensed under the BSD 3-Clause License. Please be
+kind and respectful in issues, pull requests and reviews.
