@@ -65,6 +65,8 @@ const plugin: JupyterFrontEndPlugin<void> = {
         display_name: 'qurio',
         language: 'qurio',
         argv: [],
+        // JupyterLab's debugger looks here, not at kernel_info
+        metadata: { debugger: true },
         resources: { 'logo-32x32': LOGO, 'logo-64x64': LOGO }
       },
       create: async options => new QurioKernel({ ...options, assetsUrl, files })

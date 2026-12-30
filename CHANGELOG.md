@@ -5,6 +5,9 @@ before 1.0, a minor version may change the language.
 
 ## Unreleased
 
+- JupyterLab's own debugger works with qurio (JupyterLite 0.10 and the server kernel): both kernelspecs say
+  `debugger: true`, and variables show their values in its tree.
+
 First public version.
 
 ### The language

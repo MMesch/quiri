@@ -69,8 +69,13 @@ and `npm run check:examples`. Notebooks or apps that draw: build and look at the
   one; steps go item by item, variables are the names defined so far, the call stack is the cell. Paths are
   ipykernel's (`murmur2`, seed 3339675911). JupyterLite's BaseKernel drops `debug_request`, so the lite
   kernel catches it in `handleMessage` and sends busy, reply and idle itself; the server kernel overrides
-  ipykernel's `do_debug_request` and `kernel_info`. Test: `site/test/debug-lite.mjs` (JupyterLite) and
-  `test_debugger` (server).
+  ipykernel's `do_debug_request` and `kernel_info`. JupyterLab's own debugger shows its bug button only
+  when the kernelspec has `metadata.debugger: true` (kernel_info is not enough), and its variable tree shows
+  a value only for Python type names, so for `clientID: "jupyterlab"` numbers are typed int/float, booleans
+  bool, and other types are left out. JupyterLite ships that debugger from 0.10. Tests:
+  `site/test/debug-lite.mjs` (the protocol in JupyterLite), `site/test/jupyterlab-debugger.mjs` (JupyterLab's
+  debugger UI on a 0.10 site; headless Chrome needs focus emulation, or JupyterLab never has a current
+  notebook) and `test_debugger` (server).
 - Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
   renderer come from different bundles. The server kernel cannot share them: it shows a note instead.
 - In a regular JupyterLab a chart that fills its container makes the output grow without end, so the

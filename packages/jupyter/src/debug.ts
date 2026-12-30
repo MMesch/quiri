@@ -62,6 +62,8 @@ export class Debugger {
   private cellOf = new Map<string, string>();
   private counts = new Map<string, number>();
   private stop: Stop | null = null;
+  /** JupyterLab's variable tree shows a value only for Python type names (int, float, str, bool) */
+  private pythonTypes = false;
 
   constructor(private session: Session) {}
 
@@ -87,6 +89,7 @@ export class Debugger {
     try {
       switch (req.command) {
         case 'initialize':
+          this.pythonTypes = a.clientID === 'jupyterlab';
           return { reply: ok(CAPABILITIES), events };
         case 'attach':
         case 'launch':
@@ -298,7 +301,12 @@ export class Debugger {
           text = String(v);
         }
         const type = (rec!.types?.get(n) ?? '').replace(/^[^:]*:\s*/, '').trim();
-        return { name: n, value: shorten(text, 200), type, variablesReference: 0 };
+        const value = shorten(text, 200);
+        if (!this.pythonTypes) return { name: n, value, type, variablesReference: 0 };
+        // there, any other type name is shown in place of the value: leave it out
+        const py =
+          typeof v === 'number' ? (Number.isInteger(v) ? 'int' : 'float') : typeof v === 'boolean' ? 'bool' : undefined;
+        return py ? { name: n, value, type: py, variablesReference: 0 } : { name: n, value, variablesReference: 0 };
       });
   }
 
