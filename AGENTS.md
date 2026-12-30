@@ -168,7 +168,7 @@ UI_BUILTINS/GPU_BUILTINS and the session's module runtimes (RUNTIME_FILES).
 
 ## Type system rules worth knowing
 
-- Units and sizes are index types: `Num m/s`, `Vec n a`, `Matrix r c`, `Size n`.
+- Units and sizes are index types: `Num<m/s>`, `Vec n a`, `Matrix r c`, `Size n`.
 - `Size n` unifies with `Num` by dropping the index; the `Num` must then have no unit.
 - A number passed where a `Size` is expected becomes the size index when it is static (a literal,
   or a constant defined from literals with + - * / %, tracked in `Checker.constants`); otherwise
