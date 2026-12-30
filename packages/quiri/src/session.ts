@@ -158,6 +158,8 @@ export class Session {
   pureModules = new Set<string>();
   proofs?: Obligation[];
   memo = new Memo();
+  /** a kept value is announced when computing it took longer than this (ms) */
+  keptNoteMs = 300;
   why = new Provenance();
   // reactivity: cells by id, their order on the page, and the state after the prelude
   cells = new Map<string, CellRecord>();
@@ -738,7 +740,7 @@ export class Session {
     const t2 = performance.now();
     if (keptMs !== undefined && it.k === 'def') {
       value = this.env[it.name];
-      if (keptMs > 300)
+      if (keptMs > this.keptNoteMs)
         out.log(
           `${it.name}: kept from the last run (it took ${(keptMs / 1000).toFixed(1)} s, and nothing it uses has changed)\n`,
           'stdout'

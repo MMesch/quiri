@@ -579,6 +579,7 @@ test('a match that misses a case says which, before it runs', async () => {
 
 test('a definition run again with the same code and inputs keeps its value', async () => {
   const s = await newSession();
+  s.keptNoteMs = 0; // announce every kept value: how long the first run takes depends on the machine
   const slow = [
     'slow := sum (range 0 6000000 |> map (it * 2) |> filter (it > 3) |> map (it / 2))',
     'n := 1',
