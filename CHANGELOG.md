@@ -10,6 +10,11 @@ before 1.0, a minor version may change the language.
 - Faster arithmetic in loops: a tail loop over plain numbers runs as fast as hand-written JavaScript (was 10x
   slower), fused loops 10% faster, and compiled libraries 23% smaller (small runtime helpers instead of a
   function written out at each use).
+- Echoes is harder: the wave underground is no longer shown, recordings carry noise that grows from site to
+  site, later sites allow fewer bangs and show no echo map until you dig (read the recording, with a depth
+  scale), and stars are stricter. The wave games (Focus, Steer, Duel) are gone; ui.pixels has a `tick` mark.
+- `sum (map f xs)` over plain numbers runs a plain copy of its loop: about 4x faster (the benchmark's
+  reference is now an indexed JavaScript loop, against which it was 7x slower; it is 1.8x).
 - The notebook site runs on JupyterLite 0.10 (alpha): JupyterLab's own debugger works there with qurio.
 - Source maps, opt-in: `%sourcemaps on` in a notebook or `qurio build --sourcemap` for an app, and the
   browser's debugger shows the qurio code (breakpoints, stepping, the cell or file by name). Off, they cost

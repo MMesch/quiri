@@ -184,9 +184,10 @@ async function speedCase(newSession, run, which) {
   );
   const js = {
     fib: n => (n < 2 ? n : js.fib(n - 1) + js.fib(n - 2)),
+    // an indexed loop, as qurio's fused loop is (for…of varied between processes by 30%)
     sumSq: xs => {
       let t = 0;
-      for (const x of xs) t += x * x;
+      for (let i = 0; i < xs.length; i++) t += xs[i] * xs[i];
       return t;
     },
     countDown: (n, acc) => {

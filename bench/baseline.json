@@ -1,39 +1,39 @@
 {
  "size": {
-  "compiler core (min)": 151633,
-  "compiler core (gzip)": 50214,
-  "session at start (min)": 342587,
-  "session at start (gzip)": 115681,
+  "compiler core (min)": 152681,
+  "compiler core (gzip)": 50561,
+  "session at start (min)": 343635,
+  "session at start (gzip)": 116031,
   "session, loaded later (min)": 131927,
-  "session, loaded later (gzip)": 39303,
-  "session, all files (min)": 474514,
-  "session, all files (gzip)": 154447,
+  "session, loaded later (gzip)": 39387,
+  "session, all files (min)": 475562,
+  "session, all files (gzip)": 154867,
   "runtime text (min)": 38213,
   "runtime text (gzip)": 13839,
   "compiled libraries (min)": 73188,
-  "compiled libraries (gzip)": 16510,
-  "jupyterlite kernel at start (min)": 374375,
-  "jupyterlite kernel at start (gzip)": 123241,
-  "jupyterlite kernel, all files (min)": 507220,
-  "jupyterlite kernel, all files (gzip)": 162844,
+  "compiled libraries (gzip)": 16589,
+  "jupyterlite kernel at start (min)": 375435,
+  "jupyterlite kernel at start (gzip)": 123561,
+  "jupyterlite kernel, all files (min)": 508280,
+  "jupyterlite kernel, all files (gzip)": 163235,
   "jupyterlite kernel, loaded later (min)": 132845,
-  "jupyterlite kernel, loaded later (gzip)": 39802
+  "jupyterlite kernel, loaded later (gzip)": 39883
  },
  "speed": {
-  "recursion (fib 27)": 2.432,
-  "fused loop (sum of squares, 1e6)": 0.405,
-  "tail loop (1e7 steps)": 0.99,
-  "match in foldl (1e6 shapes)": 2.133,
-  "record updates (1e6)": 1.422
+  "recursion (fib 27)": 2.321,
+  "fused loop (sum of squares, 1e6)": 1.833,
+  "tail loop (1e7 steps)": 0.999,
+  "match in foldl (1e6 shapes)": 2.028,
+  "record updates (1e6)": 1.339
  },
  "compile": {
-  "compile per item": 0.0399,
-  "parse per item": 0.0015,
-  "check per item": 0.0359,
-  "codegen per item": 0.0019,
-  "new session": 0.164
+  "compile per item": 0.0412,
+  "parse per item": 0.0018,
+  "check per item": 0.037,
+  "codegen per item": 0.0023,
+  "new session": 0.189
  },
  "memory": {
-  "new session heap (MB)": 0.66
+  "new session heap (MB)": 0.65
  }
 }

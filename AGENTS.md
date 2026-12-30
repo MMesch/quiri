@@ -251,6 +251,10 @@ What made compiled qurio fast (all outside built apps too):
   and stops in others is mode 3 (the stopping branches return `$rt.stops(v)`), not a replayed general
   clause; a state list that starts as `[]` and is only ever `append`ed to in updates is pushed to
 - compiled libraries do plain-number arithmetic in place everywhere (GenEnv `fastNumbers`)
+- `sum` over a list or range whose map stages are plain arithmetic on the element (+ - * /, ^ with a
+  number written in the code) gets a plain copy of its loop with its own total (`plainSum`), run while each
+  element is a plain number (checked before any stage runs); at the first that is not, the general loop takes
+  over from that element. A total kept apart from the general loop's stays unboxed: 4x faster
 - `foldl` with a lambda becomes a loop with the lambda's body in it, also with no map or filter before it: the
   builtin's call of the function is one call site shared by all of a session's folds, which the engine cannot
   specialise

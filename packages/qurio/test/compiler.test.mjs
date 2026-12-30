@@ -945,7 +945,10 @@ test('fused loops and the compiled stats library also take dual numbers (derivat
   ]);
   assert.match(g, /\[2, 4, 6\]/); // d/dx sum x^2 = 2x
   assert.match(v, /\[-2, -1, 3\]/); // d/dx_i variance = 2 (x_i - mean) / (n - 1): mean 3, n - 1 = 2
-  assert.match(js, /for\(let/); // sum (map f xs): one loop
+  assert.match(js, /for\(let|for\(;/); // sum (map f xs): one loop
+  // with a plain copy for plain numbers, its own total, the element checked first
+  assert.match(js, /if\(typeof \$\d+==="number"\)\{let \$\d+=\$\d+;for\(;/);
+  assert.match(js, /if\(typeof \$\d+!=="number"\)break;/);
 });
 
 test('a function that calls itself in tail position runs as a loop: no stack overflow, closures keep their values', async () => {
