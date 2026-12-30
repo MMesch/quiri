@@ -24,7 +24,7 @@ The notebook site also includes:
 
 - site/index.html and site/boot.js, from JupyterLite, with splash styles adapted from JupyterLab:
   BSD-3-Clause, Copyright (c) Jupyter Development Team. The notices are kept in the files.
-- jupyterlab-mobile 0.6.0 (site/third_party, a prebuilt wheel): BSD-3-Clause, Copyright (c) 2026,
-  jupyterlab-mobile contributors.
+- when built with them (site/fetch-extensions.sh), the companion extensions jupyterlab-mobile and
+  jupyterlab-reactive, downloaded at build time and not part of this repository: each under its own licence.
 
 Data files have their own terms: see DATA-LICENSES.md.

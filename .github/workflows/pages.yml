@@ -26,6 +26,8 @@ jobs:
           python-version: '3.12'
       - run: pip install "jupyterlab>=4.6,<4.7" "jupyterlite-core==0.10.0a1"
       - run: npm ci
+      # the companion extensions, from PyPI once published; skipped until then
+      - run: bash site/fetch-extensions.sh
       - run: bash site/build.sh --apps
       - uses: actions/upload-pages-artifact@v3
         with:

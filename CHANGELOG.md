@@ -5,6 +5,8 @@ before 1.0, a minor version may change the language.
 
 ## Unreleased
 
+- The notebook site no longer carries a prebuilt jupyterlab-mobile: its build downloads the companion
+  extensions (jupyterlab-mobile, jupyterlab-reactive) from PyPI once they are published, and works without them.
 - JupyterLab's own debugger works with quiri (JupyterLite 0.10 and the server kernel): both kernelspecs say
   `debugger: true`, and variables show their values in its tree.
 - Faster arithmetic in loops: a tail loop over plain numbers runs as fast as hand-written JavaScript (was 10x

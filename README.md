@@ -22,9 +22,9 @@ What the language has:
 quiri itself does not depend on Jupyter: the compiler, the runtime and the command line work alone.
 For notebooks there is a kernel for any Jupyter server (JupyterLab, Notebook, VS Code), which runs
 quiri in Node.js, and one for [JupyterLite](https://jupyterlite.readthedocs.io), which runs it in the
-browser. The notebook site uses JupyterLite with jupyterlab-mobile, a companion extension for a
-phone-friendly layout (its source will be published separately; the site uses a prebuilt wheel of it, in
-`site/third_party`).
+browser. The notebook site uses JupyterLite. It can include two companion extensions, jupyterlab-mobile (a
+phone-friendly layout) and jupyterlab-reactive (re-runs the cells a change reaches): the site build
+downloads them from PyPI once they are published there, and builds without them until then.
 
 ## Demo
 

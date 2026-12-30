@@ -4,6 +4,9 @@
 #   bash site/build.sh            the notebook site
 #   bash site/build.sh --apps     and the example apps under apps/ (the GitHub Pages site)
 # Needs node 22, and python with jupyterlab 4.6 and jupyterlite-core (see AGENTS.md).
+# Companion extensions (jupyterlab-mobile, jupyterlab-reactive) are optional: the wheels that
+# site/fetch-extensions.sh put in site/_build/ext, and any labextension folders or wheels listed in
+# SITE_EXTENSIONS (space-separated paths), are included.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 bash "$root/build.sh"
@@ -11,6 +14,13 @@ node "$root/notebooks/tools/add-imports.mjs" "$root"/notebooks/content/*.ipynb >
 python3 "$root/notebooks/tools/tag-errors.py" "$root"/notebooks/content/*.ipynb > /dev/null
 python3 "$root/notebooks/tools/types-on.py" "$root"/notebooks/content/{intro,effects,units,proofs,laws,curry-howard}.ipynb > /dev/null
 work="$here/_build/lite"; app="$here/_build/app"
+extra=""
+for e in "$here"/_build/ext/*.whl ${SITE_EXTENSIONS:-}; do
+  [ -e "$e" ] || continue
+  extra="$extra,
+      \"$(cd "$(dirname "$e")" && pwd)/$(basename "$e")\""
+  echo "site: with $e"
+done
 rm -rf "$work" "$app"; mkdir -p "$work"
 cp "$here/jupyter-lite.json" "$work/"
 cat > "$work/jupyter_lite_config.json" <<EOF
@@ -22,8 +32,7 @@ cat > "$work/jupyter_lite_config.json" <<EOF
     "no_sourcemaps": true,
     "federated_extensions": [
       "$root/packages/jupyter/quiri_kernel/labextension",
-      "$root/packages/jupyterlite/jupyterlite_quiri_kernel/labextension",
-      "$here/third_party/jupyterlab_mobile-0.6.0-py3-none-any.whl"
+      "$root/packages/jupyterlite/jupyterlite_quiri_kernel/labextension"$extra
     ]
   }
 }
@@ -34,7 +43,7 @@ cp "$here/boot.js" "$here/quiri-cells.js" "$here/index.html" "$app/"
 rm -f "$app"/build/*.eot "$app"/build/*.ttf "$app/jupyterlite.schema.v0.json" "$app/lab/package.json" "$app/package.json" "$app"/rspack.config*.js "$app/service-worker.js"
 rm -rf "$app/doc/tree" "$app/doc/workspaces" "$app/lab/tree" "$app/lab/workspaces"
 # settings schemas: JupyterLite reads only the combined all.json (core) and all_federated.json (extensions);
-# the 90 per-plugin copies beside them are never fetched (checked: themes, notebook, jupyterlab-mobile settings)
+# the 90 per-plugin copies beside them are never fetched (checked: themes, notebook and extension settings)
 find "$app/build/schemas" -mindepth 1 -type f ! -name 'all*.json' -delete
 find "$app/build/schemas" -mindepth 1 -type d -empty -delete
 n=$(find "$app" -type f | wc -l)

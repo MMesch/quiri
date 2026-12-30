@@ -11,7 +11,6 @@ packages/jupyterlite/jupyterlite_quiri_kernel/labextension/
 site/_build/
 site/index.html
 site/boot.js
-site/third_party/
 notebooks/content/
 *.ipynb
 *.md
