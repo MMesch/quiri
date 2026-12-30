@@ -2,7 +2,7 @@
 // Build and serve it first:
 //   node packages/qurio/bin/qurio.mjs build examples/double-slit/main.qr -o out/double-slit
 //   (cd out/double-slit && python3 -m http.server 8790 --bind 127.0.0.1) &
-//   node examples/test/probe-gpu.mjs 8790 out/shot
+//   node examples/test/probe-gpu.mjs 8790 out/shot [path, e.g. apps/double-slit/]
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -76,7 +76,7 @@ await send('Runtime.enable');
 await send('Page.enable');
 await send('Log.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-await send('Page.navigate', { url: `http://127.0.0.1:${port}/` });
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/${process.argv[4] ?? ''}` });
 const shot = async name => {
   const { result } = await send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(`${out}-${name}.png`, Buffer.from(result.data, 'base64'));

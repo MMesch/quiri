@@ -26,6 +26,16 @@ browser. The notebook site uses JupyterLite with jupyterlab-mobile, a
 companion extension for a phone-friendly layout (its source will be published separately; the site
 uses a prebuilt wheel in `site/third_party` until then).
 
+## Demo
+
+Once GitHub Pages is turned on for the repository (Settings > Pages > Source: GitHub Actions), every
+push to `main` publishes the demo site:
+
+- the notebooks, in JupyterLite: https://mmesch.github.io/qurio/
+- the example apps: https://mmesch.github.io/qurio/apps/
+
+Build the same site locally with `bash site/build.sh --apps` (into `site/_build/app`).
+
 ## Layout
 
 | Folder | What is in it |

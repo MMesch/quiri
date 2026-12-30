@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build the notebook site: the kernel, the notebooks' import cells and tags, then JupyterLite.
 # The result is site/_build/app, a static folder any web server can host.
+#   bash site/build.sh            the notebook site
+#   bash site/build.sh --apps     and the example apps under apps/ (the GitHub Pages site)
 # Needs node 22, and python with jupyterlab 4.6 and jupyterlite-core (see CLAUDE.md).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
@@ -32,3 +34,43 @@ cp "$here/boot.js" "$here/qurio-cells.js" "$here/index.html" "$app/"
 rm -f "$app"/build/*.eot "$app"/build/*.ttf "$app/jupyterlite.schema.v0.json" "$app/lab/package.json" "$app/package.json" "$app"/rspack.config*.js "$app/service-worker.js"
 rm -rf "$app/doc/tree" "$app/doc/workspaces" "$app/lab/tree" "$app/lab/workspaces"
 echo "built site/_build/app: $(find "$app" -type f | wc -l) files"
+
+# --apps: every example app, built with qurio build, under apps/<name>/, sharing one copy of the app
+# script and its licence notices (apps/qurio-app.js), with an index page
+if [ "${1:-}" = "--apps" ]; then
+  mkdir -p "$app/apps"
+  items=""
+  for main in "$root"/examples/*/main.qr; do
+    name="$(basename "$(dirname "$main")")"
+    node "$root/packages/qurio/bin/qurio.mjs" build "$main" -o "$app/apps/$name" > /dev/null
+    mv "$app/apps/$name/qurio-app.js" "$app/apps/qurio-app.js"
+    mv "$app/apps/$name/THIRD-PARTY-LICENSES.txt" "$app/apps/THIRD-PARTY-LICENSES.txt"
+    sed -i 's#src="qurio-app.js"#src="../qurio-app.js"#' "$app/apps/$name/index.html"
+    case "$name" in
+      apartment) title="Fresh air in an apartment (3D airflow)" ;;
+      double-slit) title="The quantum double slit" ;;
+      echoes) title="Echoes: find what is hidden from its echoes" ;;
+      penguins-app) title="Palmer penguins" ;;
+      viruses) title="Viruses in 3D" ;;
+      wave-games) title="Wave games" ;;
+      wind-tunnel) title="Wind tunnel" ;;
+      *) title="$name" ;;
+    esac
+    sed -i "s#<title>[^<]*</title>#<title>$title</title>#" "$app/apps/$name/index.html"
+    items="$items<li><a href=\"$name/\">${title:-$name}</a> <span>· <a href=\"https://github.com/mmesch/qurio/tree/main/examples/$name\">source</a></span></li>"
+  done
+  cat > "$app/apps/index.html" <<HTML
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>qurio apps</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem;color:#1f2933}
+h1{font-size:1.6rem}li{margin:.5rem 0}span,footer{color:#667}a{color:#1f6feb}</style></head>
+<body><h1>qurio apps</h1>
+<p>Apps written in <a href="https://github.com/mmesch/qurio">qurio</a> and built with <code>qurio build</code>. Each page compiles its program in your browser; the simulations use the GPU where the browser offers WebGPU.</p>
+<ul>$items</ul>
+<p><a href="../">The notebooks</a> (JupyterLite, in your browser)</p>
+<footer>Third-party software in the apps: <a href="THIRD-PARTY-LICENSES.txt">licences</a>.</footer>
+</body></html>
+HTML
+  echo "built $(ls -d "$app"/apps/*/ | wc -l) apps in site/_build/app/apps"
+fi
