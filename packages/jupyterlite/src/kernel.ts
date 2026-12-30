@@ -1,7 +1,15 @@
 // The qurio kernel: a JupyterLite kernel around a Session. The compiler runs in the kernel's
 // thread (it is small and fast); compiled code runs in a hidden page (realm.ts).
 import { LanguageService } from 'qurio/lib/lsp.js';
-import { KERNEL_INFO, VERSION, completeReply, inspectReply, planOf } from 'qurio-jupyter/lib/replies.js';
+import {
+  KERNEL_INFO,
+  VERSION,
+  completeReply,
+  inspectReply,
+  planOf,
+  Reactive,
+  REACTIVE_TARGET
+} from 'qurio-jupyter/lib/replies.js';
 import type { KernelMessage } from '@jupyterlab/services';
 import { BaseKernel, type IKernel } from '@jupyterlite/services';
 
@@ -118,9 +126,15 @@ export class QurioKernel extends BaseKernel {
       result = await this.session.execute(content.code, out, info);
       // the run-plan protocol (jupyterlab-mobile's RUN_PLAN.md): cells above to run first, or cells below to
       // run again (fast ones) or mark out of date (slow ones); then what Run on each cell would also run
-      const plan = planOf(result, meta.cellId);
-      if (plan) this.sendPlan(plan);
-      this.sendPreview();
+      if (this.reactiveComm) {
+        // jupyterlab-reactive plans the runs: only the report of what changed
+        const report = this.reactive?.report(result, meta.cellId);
+        if (report) this.sendReactive(report);
+      } else {
+        const plan = planOf(result, meta.cellId);
+        if (plan) this.sendPlan(plan);
+        this.sendPreview();
+      }
     } catch (e) {
       result = {
         status: 'error',
@@ -180,23 +194,50 @@ export class QurioKernel extends BaseKernel {
     const cells = this.session.preview();
     if (cells) this.sendPlan({ type: 'preview', cells, labels: this.session.labels() }); // labels: what to show for each cell instead of [n]
   }
+  // ---- jupyterlab-reactive (its PROTOCOL.md): the notebook sends its cells, the kernel reports facts
+  private reactiveComm: string | null = null;
+  private reactive: Reactive | null = null;
+  private sendReactive(data: Record<string, unknown>): void {
+    if (this.reactiveComm)
+      this.handleComm('comm_msg', { comm_id: this.reactiveComm, data } as any, {}, [], this.parent?.header);
+  }
   async commInfoRequest(
     content: KernelMessage.ICommInfoRequestMsg['content']
   ): Promise<KernelMessage.ICommInfoReplyMsg['content']> {
-    const mine = this.planComm && (!content.target_name || content.target_name === 'jupyter.run_plan');
-    return { status: 'ok', comms: mine ? { [this.planComm!]: { target_name: 'jupyter.run_plan' } } : {} };
+    const comms: Record<string, { target_name: string }> = {};
+    if (this.planComm && (!content.target_name || content.target_name === 'jupyter.run_plan'))
+      comms[this.planComm] = { target_name: 'jupyter.run_plan' };
+    if (this.reactiveComm && (!content.target_name || content.target_name === REACTIVE_TARGET))
+      comms[this.reactiveComm] = { target_name: REACTIVE_TARGET };
+    return { status: 'ok', comms };
   }
   inputReply(): void {}
   async commOpen(msg: KernelMessage.ICommOpenMsg): Promise<void> {
+    if (msg.content.target_name === REACTIVE_TARGET) {
+      await this.ready;
+      this.reactiveComm = msg.content.comm_id;
+      this.reactive = new Reactive(this.session);
+      for (const m of this.reactive.open(msg.content.data)) this.sendReactive(m);
+      return;
+    }
     if (msg.content.target_name !== 'jupyter.run_plan') return;
     this.planComm = msg.content.comm_id;
     await this.onPlanData(msg.content.data);
   }
   async commMsg(msg: KernelMessage.ICommMsgMsg): Promise<void> {
     if (msg.content.comm_id === this.planComm) await this.onPlanData(msg.content.data);
+    if (msg.content.comm_id === this.reactiveComm && this.reactive) {
+      const data = msg.content.data as { type?: string; cells?: unknown };
+      if (data?.type === 'cells') for (const m of this.reactive.cells(data.cells)) this.sendReactive(m);
+    }
   }
   async commClose(msg: KernelMessage.ICommCloseMsg): Promise<void> {
     if (msg.content.comm_id === this.planComm) this.planComm = null;
+    if (msg.content.comm_id === this.reactiveComm) {
+      this.reactiveComm = null;
+      this.reactive = null;
+      this.session.selfPlanning = true;
+    }
   }
   private async onPlanData(data: any): Promise<void> {
     if (data?.type !== 'cells' || !Array.isArray(data.cells)) return;

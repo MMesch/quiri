@@ -2,6 +2,7 @@
 // text): for reactivity (which cells depend on which), for planning runs, for the notebook tools
 // (which library names a notebook uses) and, later, an in-browser language server.
 import { MODULES } from './modules.js';
+import { BUILTINS } from './prelude.js';
 import { lex, parseItem, splitItems, type Expr, type Item, type Pat } from './syntax.js';
 
 /** The items of a cell, parsed; a magic first line (%types on) is skipped, a trailing ? removed.
@@ -265,4 +266,53 @@ export function freeNames(items: Item[]): Set<string> {
     }
   }
   return free;
+}
+
+/** The items of a cell, or the first parse error. */
+function parseCell(code: string): Item[] {
+  const out: Item[] = [];
+  for (const [line0, raw] of splitItems(code)) {
+    const text = endsInQuestion(raw) ? withoutQuestion(raw) : raw;
+    out.push(parseItem(text, line0));
+  }
+  return out;
+}
+
+/** Built-ins whose type has IO: a cell that calls one (or binds with <-) has effects. */
+let IO_NAMES: Set<string> | undefined;
+const ioNames = () => (IO_NAMES ??= new Set(BUILTINS.filter(b => /\bIO\b/.test(b[1])).map(b => b[0])));
+
+/** What the cell graph needs to know about a cell (jupyterlab-reactive's protocol, "facts"), from its source:
+ *  the names it defines and the free names it uses (a module alias counts as used when a qualified name
+ *  is), whether it has effects (binds with <-, or calls a built-in with IO), and whether it changes what
+ *  every later cell sees without naming it (a % setting, an instance). */
+export function cellFacts(code: string): {
+  defines: string[];
+  uses: string[];
+  effectful: boolean;
+  global: boolean;
+  error: string | null;
+} {
+  const trimmed = code.trimStart();
+  if (trimmed.startsWith('%')) {
+    const setting = /^%(types|units|notes|values)\b/.test(trimmed);
+    return { defines: [], uses: [], effectful: !setting, global: setting, error: null };
+  }
+  let items: Item[];
+  try {
+    items = parseCell(code);
+  } catch (e) {
+    return { defines: [], uses: [], effectful: true, global: false, error: e instanceof Error ? e.message : String(e) };
+  }
+  const defines = [...new Set(items.flatMap(itemDefines))];
+  const used = new Set<string>();
+  for (const n of freeNames(items)) {
+    used.add(n);
+    const dot = n.indexOf('.');
+    if (dot > 0) used.add(n.slice(0, dot));
+  }
+  const io = ioNames();
+  const effectful = items.some(it => it.k === 'bind') || [...used].some(n => io.has(n));
+  const global = items.some(it => it.k === 'instance');
+  return { defines, uses: [...used].sort(), effectful, global, error: null };
 }

@@ -12,12 +12,12 @@ import { Session, type ExecuteResult, type Output, type Package } from 'qurio/li
 import { LanguageService } from 'qurio/lib/lsp.js';
 import { APP_MIME } from 'qurio/lib/apps.js';
 import { atOf as _atOf, messageOf, stackOf } from 'qurio/lib/errors.js';
-import { completeReply, inspectReply, planOf } from './replies.js';
+import { completeReply, inspectReply, planOf, Reactive } from './replies.js';
 
 /** A request from the Python side. */
 interface Request {
   id: number;
-  type: 'execute' | 'complete' | 'inspect' | 'cells' | 'ping';
+  type: 'execute' | 'complete' | 'inspect' | 'cells' | 'ping' | 'reactive-open' | 'reactive-cells' | 'reactive-close';
   code?: string;
   cursor?: number;
   cellId?: string;
@@ -25,7 +25,11 @@ interface Request {
   storeHistory?: boolean;
   count?: number;
   cells?: { id: unknown; source?: unknown }[];
+  data?: unknown;
 }
+
+/** jupyterlab-reactive's comm, when the notebook opened one (the Python side owns the comm) */
+let reactive: Reactive | null = null;
 
 const SCENE_MIME = 'application/vnd.qurio.scene+json';
 
@@ -144,10 +148,15 @@ async function execute(id: number, msg: Request): Promise<void> {
         ? { cellId: String(msg.cellId), deleted: msg.deleted, count: msg.count }
         : {};
     result = await session.execute(String(msg.code ?? ''), out, info);
-    const plan = planOf(result, msg.cellId);
-    if (plan) send({ id, type: 'plan', data: plan });
-    const cells = session.preview();
-    if (cells) send({ id, type: 'plan', data: { type: 'preview', cells, labels: session.labels() } });
+    if (reactive) {
+      const report = reactive.report(result, msg.cellId);
+      if (report) send({ id, type: 'reactive', data: report });
+    } else {
+      const plan = planOf(result, msg.cellId);
+      if (plan) send({ id, type: 'plan', data: plan });
+      const cells = session.preview();
+      if (cells) send({ id, type: 'plan', data: { type: 'preview', cells, labels: session.labels() } });
+    }
   } catch (e) {
     result = { status: 'error', ename: 'KernelError', evalue: messageOf(e), traceback: [stackOf(e)] };
   } finally {
@@ -180,6 +189,17 @@ async function handle(msg: Request): Promise<void> {
       }
       case 'ping':
         await ready;
+        return send({ id, type: 'reply', status: 'ok' });
+      case 'reactive-open':
+        await ready;
+        reactive = new Reactive(session);
+        return send({ id, type: 'reply', messages: reactive.open(msg.data) });
+      case 'reactive-cells':
+        await ready;
+        return send({ id, type: 'reply', messages: reactive ? reactive.cells(msg.cells) : [] });
+      case 'reactive-close':
+        reactive = null;
+        session.selfPlanning = true;
         return send({ id, type: 'reply', status: 'ok' });
       default:
         return send({

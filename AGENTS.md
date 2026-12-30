@@ -56,6 +56,12 @@ and `npm run check:examples`. Notebooks or apps that draw: build and look at the
   both kernels share.
 - `packages/jupyterlite` (npm and PyPI `jupyterlite-qurio-kernel`): the in-browser kernel (kernel.ts,
   realm.ts). Separate because `@jupyterlite/services` does not exist in a regular JupyterLab.
+- Both kernels speak jupyterlab-reactive's cell graph protocol (comm `jupyterlab_reactive`; `Reactive` in
+  `src/replies.ts`): facts per cell from `cellFacts` (names.ts: defines, free names used, effectful when it
+  binds with <- or calls a built-in with IO, global for % settings and instances), naming rule `page`,
+  and a run report after each run (names whose value or printed type changed, from the cell records'
+  `vals` and `types`). While that comm is open the session does not plan (`selfPlanning` false) and the
+  old run-plan messages (`jupyter.run_plan`, jupyterlab-mobile) are not sent.
 - Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
   renderer come from different bundles. The server kernel cannot share them: it shows a note instead.
 - In a regular JupyterLab a chart that fills its container makes the output grow without end, so the

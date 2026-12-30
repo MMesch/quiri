@@ -1,7 +1,8 @@
 // The parts of a qurio kernel's replies that do not depend on where it runs: shared by the JupyterLite
 // kernel (kernel.ts, in the browser) and the kernel for Jupyter servers (server.ts, in Node).
 import { LanguageService, offsetAt, positionAt, wordAt, type JsonRpc } from 'qurio/lib/lsp.js';
-import type { ExecuteResult } from 'qurio/lib/session.js';
+import type { ExecuteResult, Session } from 'qurio/lib/session.js';
+import { cellFacts } from 'qurio/lib/names.js';
 import { messageOf } from 'qurio/lib/errors.js';
 
 export const VERSION = '0.1.0';
@@ -25,6 +26,60 @@ export function planOf(result: ExecuteResult, cellId?: string): Record<string, u
   if (result.rerun?.length || result.stale?.length)
     return { type: 'plan', from: cellId, kind: 'dependents', run: result.rerun ?? [], stale: result.stale ?? [] };
   return undefined;
+}
+
+// ---- jupyterlab-reactive's cell graph protocol (its PROTOCOL.md): the notebook opens a comm with this target,
+// sends its cells, and plans runs itself from the facts the kernel reports about each cell.
+export const REACTIVE_TARGET = 'jupyterlab_reactive';
+const REACTIVE_VERSION = 1;
+
+export class Reactive {
+  private analysed = new Map<string, string>();
+  constructor(private session: Session) {}
+
+  /** the comm opened (its data): hello and the facts of every cell, or unsupported */
+  open(data: unknown): Record<string, unknown>[] {
+    const d = (data ?? {}) as { version?: number; cells?: unknown };
+    if (typeof d.version === 'number' && d.version < REACTIVE_VERSION)
+      return [{ type: 'unsupported', versions: [REACTIVE_VERSION] }];
+    this.session.selfPlanning = false;
+    this.analysed.clear();
+    const hello = {
+      type: 'hello',
+      version: REACTIVE_VERSION,
+      language: 'qurio',
+      supplies: 'facts',
+      names: 'page',
+      analyses: 'source',
+      effects: true,
+      handles: false,
+      markdown: false,
+      reports: true,
+      mode: 'run'
+    };
+    return [hello, ...this.cells(d.cells)];
+  }
+
+  /** the notebook's cells (after an edit): the facts of those whose source is new */
+  cells(cells: unknown): Record<string, unknown>[] {
+    if (!Array.isArray(cells)) return [];
+    const code = cells
+      .filter(c => c && (c as { kind?: string }).kind !== 'markdown')
+      .map(
+        c => [String((c as { id: unknown }).id), String((c as { source?: unknown }).source ?? '')] as [string, string]
+      );
+    this.session.setCells(code); // page order: each cell sees the definitions above it
+    const fresh = code.filter(([id, src]) => this.analysed.get(id) !== src);
+    for (const [id, src] of fresh) this.analysed.set(id, src);
+    const ids = new Set(code.map(([id]) => id));
+    for (const id of [...this.analysed.keys()]) if (!ids.has(id)) this.analysed.delete(id);
+    return fresh.length ? [{ type: 'facts', cells: fresh.map(([id, src]) => ({ id, ...cellFacts(src) })) }] : [];
+  }
+
+  /** after a cell ran: which of its names changed value */
+  report(result: ExecuteResult, cellId?: string): Record<string, unknown> | undefined {
+    return cellId && result.changed ? { type: 'report', cell: cellId, changed: result.changed } : undefined;
+  }
 }
 
 export interface CompleteReply {

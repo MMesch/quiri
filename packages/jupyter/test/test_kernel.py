@@ -121,3 +121,44 @@ def test_apps_show_a_note(kernel):
     shown = [m["content"]["data"] for m in out if m["msg_type"] == "display_data"]
     assert shown and all("application/vnd.qurio.app+json" not in d for d in shown)
     assert any("interactive qurio app" in d.get("text/html", "").lower() for d in shown)
+
+
+def comm_messages(kc, timeout=10):
+    """The comm messages on iopub until it is quiet."""
+    out = []
+    while True:
+        try:
+            m = kc.get_iopub_msg(timeout=timeout)
+        except Exception:
+            return out
+        timeout = 1
+        if m["msg_type"] == "comm_msg":
+            out.append(m["content"]["data"])
+
+
+def test_jupyterlab_reactive_protocol(kernel):
+    """jupyterlab-reactive's comm: hello and facts for the cells, then a report after each run."""
+    cells = [{"id": "r1", "kind": "code", "source": "rx := 2"}, {"id": "r2", "kind": "code", "source": "ry := rx * 10"}]
+    msg = kernel.session.msg("comm_open", {"comm_id": "reactive-1", "target_name": "jupyterlab_reactive",
+                                           "data": {"type": "open", "version": 1, "cells": cells}})
+    kernel.shell_channel.send(msg)
+    got = comm_messages(kernel)
+    assert got[0]["type"] == "hello" and got[0]["names"] == "page" and got[0]["reports"] is True
+    facts = {f["id"]: f for f in got[1]["cells"]}
+    assert facts["r1"]["defines"] == ["rx"] and facts["r2"]["uses"] == ["rx"]
+
+    def run_cell(cell_id, code):
+        msg = kernel.session.msg("execute_request", {"code": code, "silent": False, "store_history": True,
+                                                     "user_expressions": {}, "allow_stdin": False})
+        msg["metadata"] = {"cellId": cell_id}
+        kernel.shell_channel.send(msg)
+        return [m for m in comm_messages(kernel) if m.get("type") == "report"]
+
+    assert run_cell("r1", "rx := 2") == []  # the first run: what changed is unknown, no report
+    assert run_cell("r1", "rx := 3") == [{"type": "report", "cell": "r1", "changed": ["rx"]}]
+    assert run_cell("r1", "rx := 1 + 2") == [{"type": "report", "cell": "r1", "changed": []}]
+    # an edit: facts for the cell whose source is new
+    kernel.shell_channel.send(kernel.session.msg("comm_msg", {"comm_id": "reactive-1", "data": {
+        "type": "cells", "cells": [cells[0], {"id": "r2", "kind": "code", "source": "ry := rx * 20"}]}}))
+    got = comm_messages(kernel)
+    assert [f["id"] for f in got[0]["cells"]] == ["r2"]

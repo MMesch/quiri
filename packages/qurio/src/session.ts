@@ -92,6 +92,8 @@ export type ExecuteResult = (
   stale?: string[];
   /** the cell did not run: the cells in rerun (which end with it) run first, because it needs them */
   plan?: boolean;
+  /** the names the cell defines whose values changed since its last run (unknown on its first run) */
+  changed?: string[];
 };
 
 /** Where a cell sits, for reactive notebooks: its id, and cells the user deleted. */
@@ -110,6 +112,9 @@ interface CellRecord {
   ms: number;
   ok: boolean;
   code: string;
+  /** the runtime values of what it defines, as of its run (for run reports) */
+  vals?: Map<string, unknown>;
+  types?: Map<string, string>;
 }
 const SLOW_MS = 1500;
 
@@ -333,6 +338,10 @@ export class Session {
     return out;
   }
 
+  /** Does the session plan runs itself (cells above first, dependents after: the run-plan protocol)? Off
+   *  when the notebook plans them (jupyterlab-reactive): the session then only runs what it is sent. */
+  selfPlanning = true;
+
   /** The notebook's code cells, in page order, with their sources (from the run-plan comm, or %cells). */
   setCells(cells: [string, string][]): void {
     this.order = cells.map(([id]) => id);
@@ -342,7 +351,7 @@ export class Session {
   /** Run a cell of a reactive notebook: see the cells above, then report the cells below that depend on it. */
   async runCell(code: string, out: Output, info: CellInfo): Promise<ExecuteResult> {
     const id = info.cellId!;
-    const { run: first, failed } = this.plan(id, code);
+    const { run: first, failed } = this.selfPlanning ? this.plan(id, code) : { run: [], failed: undefined };
     if (failed) {
       const msg = `this cell depends on ${this.label(failed[1])} above (for '${failed[0]}'), which failed: fix that cell first`;
       return { status: 'error', ename: 'error', evalue: msg, traceback: [`error: ${msg}`] } as ExecuteResult;
@@ -417,10 +426,31 @@ export class Session {
         r.defines.forEach(n => changed.add(n));
       } else r.defines.forEach(n => changed.delete(n));
     }
-    rerun.forEach(c => this.pending.add(c));
-    stale.forEach(c => this.outOfDate.add(c));
+    if (this.selfPlanning) {
+      rerun.forEach(c => this.pending.add(c));
+      stale.forEach(c => this.outOfDate.add(c));
+    }
+    // the run report: which of its names came out different (a value that compares equal did not change)
+    // a name changed if its value or its type (as printed) did
+    rec.vals = new Map([...rec.defines].filter(n => n in this.env).map(n => [n, this.env[n]]));
+    rec.types = new Map(
+      [...rec.defines].map(n => {
+        const e = rec.delta.find(([k, key]) => k === 'values' && key === n)?.[2] as
+          { scheme?: { type: Type } } | undefined;
+        return [n, e?.scheme ? this.typeLine(n, e.scheme.type) : ''];
+      })
+    );
+    let report: string[] | undefined;
+    if (old?.vals && old.types && result.status === 'ok')
+      report = [...rec.defines].filter(
+        n =>
+          !old.vals!.has(n) ||
+          !rec.vals!.has(n) ||
+          old.types!.get(n) !== rec.types!.get(n) ||
+          !this.rt.eq(old.vals!.get(n), rec.vals!.get(n))
+      );
     // leave the session in the state after the last cell, for completion and inspection
-    return { ...result, rerun, stale };
+    return { ...result, rerun, stale, ...(report ? { changed: report } : {}) };
   }
 
   execute(code: string, out: Output, info: CellInfo = {}): Promise<ExecuteResult> {

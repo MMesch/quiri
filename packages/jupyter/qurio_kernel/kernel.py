@@ -20,6 +20,7 @@ from . import __version__
 HERE = Path(__file__).parent
 SERVER = HERE / "server" / "server.mjs"
 RUN_PLAN_TARGET = "jupyter.run_plan"
+REACTIVE_TARGET = "jupyterlab_reactive"  # jupyterlab-reactive's cell graph protocol (its PROTOCOL.md)
 
 
 def find_node() -> str:
@@ -119,7 +120,7 @@ class QurioKernel(Kernel):
 
         def on_event(event: dict) -> None:
             kind = event.get("type")
-            if silent and kind != "plan":
+            if silent and kind not in ("plan", "reactive"):
                 return
             if kind == "stream":
                 self.send_response(self.iopub_socket, "stream", {"name": event["name"], "text": event["text"]})
@@ -127,6 +128,8 @@ class QurioKernel(Kernel):
                 self.send_response(self.iopub_socket, "display_data", {"data": event["data"], "metadata": {}, "transient": {}})
             elif kind == "plan":
                 self._send_plan(event["data"])
+            elif kind == "reactive":
+                self._send_reactive(event["data"])
 
         try:
             reply = self._request(
@@ -198,6 +201,33 @@ class QurioKernel(Kernel):
         for msg_type in ("comm_open", "comm_msg", "comm_close"):
             self.shell_handlers[msg_type] = getattr(self.comm_manager, msg_type)
         self.comm_manager.register_target(RUN_PLAN_TARGET, self._on_comm_open)
+        self.comm_manager.register_target(REACTIVE_TARGET, self._on_reactive_open)
+
+    # ---- jupyterlab-reactive: the notebook sends its cells; the kernel reports facts (the Node side
+    # computes them, replies.ts Reactive) and, after each run, which names changed
+
+    def _on_reactive_open(self, comm, open_msg) -> None:
+        self._reactive_comm = comm
+        comm.on_msg(lambda msg: self._on_reactive_data(msg["content"]["data"]))
+        comm.on_close(lambda msg: self._close_reactive())
+        reply = self._request({"type": "reactive-open", "data": open_msg["content"].get("data") or {}})
+        for m in reply.get("messages") or []:
+            self._send_reactive(m)
+
+    def _on_reactive_data(self, data: dict) -> None:
+        if isinstance(data, dict) and data.get("type") == "cells":
+            reply = self._request({"type": "reactive-cells", "cells": data.get("cells") or []})
+            for m in reply.get("messages") or []:
+                self._send_reactive(m)
+
+    def _close_reactive(self) -> None:
+        self._reactive_comm = None
+        self._request({"type": "reactive-close"})
+
+    def _send_reactive(self, data: dict) -> None:
+        comm = getattr(self, "_reactive_comm", None)
+        if comm is not None:
+            comm.send(data)
 
     def _on_comm_open(self, comm, open_msg) -> None:
         self._plan_comm_obj = comm
