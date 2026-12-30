@@ -94,8 +94,8 @@ test('a program with derivatives, a sampler or their import stays general', asyn
   }
 });
 
-test('the wave games compute the same either way', async () => {
-  const dir = new URL('../../../examples/wave-games/', import.meta.url).pathname;
+test('the wave module (echoes) computes the same either way', async () => {
+  const dir = new URL('../../../examples/echoes/', import.meta.url).pathname;
   const code = `import wave
 import linalg (*)
 w := wave.world (vec (range 0 600 |> map (\\_ -> 0))) 30 20 (\\i -> if i % 30 == 15 && i > 200 then 0 else 1) false

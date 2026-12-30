@@ -148,6 +148,26 @@ function makeApp(host: RenderHost) {
           c.fillStyle = '#8c8c8c';
           c.fillRect(x - u, y, u * 2, u * 0.5);
           break;
+        case 'tick': {
+          // a scale mark: a short line at the left of the point, its label to the right of it
+          c.strokeStyle = '#1d1f24';
+          c.beginPath();
+          c.moveTo(x - sx * 0.5, y);
+          c.lineTo(x - sx * 0.5 + u * 1.4, y);
+          c.stroke();
+          if (m.label) {
+            c.font = `600 ${Math.round(Math.max(11, u * 1.1))}px system-ui,sans-serif`;
+            c.textAlign = 'left';
+            c.textBaseline = 'middle';
+            c.lineWidth = 3;
+            c.strokeStyle = 'rgba(255,255,255,.85)';
+            c.strokeText(String(m.label), x - sx * 0.5 + u * 1.8, y);
+            c.fillStyle = '#1d1f24';
+            c.fillText(String(m.label), x - sx * 0.5 + u * 1.8, y);
+            c.textBaseline = 'alphabetic';
+          }
+          continue;
+        }
         default:
           c.beginPath();
           c.arc(x, y, u * 0.4, 0, 7);

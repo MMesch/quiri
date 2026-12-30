@@ -43,7 +43,7 @@ Build the same site locally with `bash site/build.sh --apps` (into `site/_build/
 | `packages/jupyter` | `qurio-kernel` on PyPI (`qurio-jupyter` on npm): the kernel for Jupyter servers (Python with ipykernel, running qurio in Node.js) and the JupyterLab extension (the editor features and the renderers for apps and 3D views). |
 | `packages/jupyterlite` | `jupyterlite-qurio-kernel`: the kernel for JupyterLite, which runs qurio in the browser. |
 | `notebooks` | The notebook generators (`make-*.py`), the generated notebooks and their data (`content/`), and the scripts that made the data files (`data-sources/`). |
-| `examples` | Apps written in qurio: double slit, wind tunnel, apartment ventilation, viruses in 3D, wave games, echoes, penguins. |
+| `examples` | Apps written in qurio: double slit, wind tunnel, apartment ventilation, viruses in 3D, echoes (finding a cave by its seismic echoes), penguins. |
 | `site` | Everything that turns the notebooks into the static notebook site. |
 
 ## Getting started
@@ -94,7 +94,7 @@ Curry–Howard notebooks explain what that means next to a proof assistant such 
 qurio was built with the help of AI coding assistants (mostly Claude Opus), under the direction of
 its author. `AGENTS.md` holds the working notes for anyone, person or assistant, changing the code.
 
-The simulation apps (wind tunnel, apartment ventilation, waves) and the virus models are
+The simulation apps (wind tunnel, apartment ventilation, echoes) and the virus models are
 illustrations at low resolution, made to show the language. They are not validated engineering or
 scientific tools.
 

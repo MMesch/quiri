@@ -59,7 +59,6 @@ if [ "${1:-}" = "--apps" ]; then
       echoes) title="Echoes: find what is hidden from its echoes" ;;
       penguins-app) title="Palmer penguins" ;;
       viruses) title="Viruses in 3D" ;;
-      wave-games) title="Wave games" ;;
       wind-tunnel) title="Wind tunnel" ;;
       *) title="$name" ;;
     esac
