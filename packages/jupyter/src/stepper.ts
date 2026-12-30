@@ -14,7 +14,7 @@ import { INotebookTracker, type NotebookPanel } from '@jupyterlab/notebook';
 import { StateEffect, StateField, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view';
 import { KernelTransport } from './lsp-client.js';
-import type { LineValue, StepResult } from './lsp.js';
+import type { LineValue, StepResult } from 'qurio/lib/lsp.js';
 
 const STEP_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><path class="jp-icon3" d="M3 4.5l5 3.5-5 3.5z" fill="#616161"/><rect class="jp-icon3" x="10" y="4" width="7.5" height="2" rx="1" fill="#616161"/><rect class="jp-icon3" x="10" y="9" width="7.5" height="2" rx="1" fill="#616161"/><rect class="jp-icon3" x="3" y="14" width="14.5" height="2" rx="1" fill="#616161" opacity=".45"/></svg>';
 const stepIcon = new LabIcon({ name: 'qurio:step', svgstr: STEP_SVG });
@@ -91,7 +91,7 @@ const field = StateField.define<{ hints: LineValue[]; step: Step; deco: Decorati
 });
 
 export const stepperPlugin: JupyterFrontEndPlugin<void> = {
-  id: 'jupyterlite-qurio-kernel:stepper',
+  id: 'qurio-jupyter:stepper',
   autoStart: true,
   requires: [IEditorExtensionRegistry, INotebookTracker],
   activate: (app: JupyterFrontEnd, registry: IEditorExtensionRegistry, tracker: INotebookTracker) => {

@@ -4,13 +4,17 @@ __pycache__/
 *.pyc
 .DS_Store
 
-# build output of packages/qurio
-packages/qurio/lib/
+# build output of the packages
+packages/*/lib/
 packages/qurio/dist/
 packages/qurio/assets/
 packages/qurio/vendor/
-packages/qurio/jupyterlite_qurio_kernel/labextension/
-packages/qurio/jupyterlite_qurio_kernel/_version.py
+packages/jupyter/qurio_kernel/labextension/
+packages/jupyter/qurio_kernel/server/
+packages/jupyter/qurio_kernel/_version.py
+packages/jupyterlite/jupyterlite_qurio_kernel/labextension/
+packages/jupyterlite/jupyterlite_qurio_kernel/_version.py
+.pytest_cache/
 
 # site build and app builds
 site/_build/

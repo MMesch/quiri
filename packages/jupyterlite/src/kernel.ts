@@ -1,11 +1,12 @@
 // The qurio kernel: a JupyterLite kernel around a Session. The compiler runs in the kernel's
 // thread (it is small and fast); compiled code runs in a hidden page (realm.ts).
-import { LanguageService, offsetAt, positionAt, wordAt, type JsonRpc } from './lsp.js';
+import { LanguageService } from 'qurio/lib/lsp.js';
+import { KERNEL_INFO, VERSION, completeReply, inspectReply, planOf } from 'qurio-jupyter/lib/replies.js';
 import type { KernelMessage } from '@jupyterlab/services';
 import { BaseKernel, type IKernel } from '@jupyterlite/services';
 
 import { IframeRealm } from './realm.js';
-import { Session, type ExecuteResult, type Package } from './session.js';
+import { Session, type ExecuteResult, type Package } from 'qurio/lib/session.js';
 
 export interface IFiles {
   read(path: string): Promise<string | undefined>;
@@ -19,7 +20,7 @@ export interface IQurioKernelOptions extends IKernel.IOptions {
   files?: IFiles;
 }
 
-export const VERSION = '0.1.0';
+export { VERSION };
 
 export class QurioKernel extends BaseKernel {
   private realm = new IframeRealm();
@@ -82,15 +83,7 @@ export class QurioKernel extends BaseKernel {
   }
 
   async kernelInfoRequest(): Promise<KernelMessage.IInfoReplyMsg['content']> {
-    return {
-      implementation: 'jupyterlite-qurio',
-      implementation_version: VERSION,
-      language_info: { name: 'qurio', version: VERSION, mimetype: 'text/x-qurio', file_extension: '.qurio', codemirror_mode: 'qurio' },
-      protocol_version: '5.3',
-      status: 'ok',
-      banner: `qurio ${VERSION}: ML-style, row-typed records, effects; compiled to JavaScript in your browser. %help for help.`,
-      help_links: []
-    };
+    return { implementation: 'jupyterlite-qurio', implementation_version: VERSION, status: 'ok', ...KERNEL_INFO };
   }
 
   async executeRequest(content: KernelMessage.IExecuteRequestMsg['content']): Promise<KernelMessage.IExecuteReplyMsg['content']> {
@@ -107,8 +100,8 @@ export class QurioKernel extends BaseKernel {
       result = await this.session.execute(content.code, out, info);
       // the run-plan protocol (jupyterlab-mobile's RUN_PLAN.md): cells above to run first, or cells below to
       // run again (fast ones) or mark out of date (slow ones); then what Run on each cell would also run
-      if (result.plan) this.sendPlan({ type: 'plan', from: meta.cellId, kind: 'prerequisites', run: result.rerun ?? [], stale: [] });
-      else if (result.rerun?.length || result.stale?.length) this.sendPlan({ type: 'plan', from: meta.cellId, kind: 'dependents', run: result.rerun ?? [], stale: result.stale ?? [] });
+      const plan = planOf(result, meta.cellId);
+      if (plan) this.sendPlan(plan);
       this.sendPreview();
     } catch (e) {
       result = { status: 'error', ename: 'KernelError', evalue: String(e), traceback: [String((e as any)?.stack ?? e)] };
@@ -127,39 +120,14 @@ export class QurioKernel extends BaseKernel {
   }
 
   async completeRequest(content: KernelMessage.ICompleteRequestMsg['content']): Promise<KernelMessage.ICompleteReplyMsg['content']> {
-    const { code, cursor_pos: cursor } = content;
-    const empty = { matches: [], cursor_start: cursor, cursor_end: cursor, metadata: {}, status: 'ok' as const };
     await this.ready;
-    const list = this.lsp.completion(code, positionAt(code, cursor));
-    if (!list.items.length) return empty;
-    const start = offsetAt(code, list.items[0].textEdit!.range.start);
-    // the types (and a line about each), where the editor shows them: after |> they say what each function does with what flows in
-    // the type and a line about each name go in the documentation panel (inspect, below); here, its kind
-    const types = list.items.map(i => ({ start, end: cursor, text: i.label, type: i.detail && / -> /.test(i.detail) ? 'function' : 'value', signature: i.detail ?? '' }));
-    return { ...empty, matches: list.items.map(i => i.label), cursor_start: start, metadata: { _jupyter_types_experimental: types } };
+    return completeReply(this.lsp, content.code, content.cursor_pos) as KernelMessage.ICompleteReplyMsg['content'];
   }
 
   async inspectRequest(content: KernelMessage.IInspectRequestMsg['content']): Promise<KernelMessage.IInspectReplyMsg['content']> {
     await this.ready;
-    // cursor_pos -1: the code is a JSON-RPC message for the language service (lsp.ts), the editor's channel
-    if (content.cursor_pos < 0) {
-      let msg: JsonRpc | undefined;
-      try { msg = JSON.parse(content.code); } catch { /* not a message */ }
-      if (!msg?.method) return { status: 'ok', found: false, data: {}, metadata: {} };
-      let reply: Record<string, unknown>;
-      try { reply = { jsonrpc: '2.0', id: msg.id ?? null, result: (await this.lsp.handle(msg)) ?? null }; }
-      catch (e: any) { reply = { jsonrpc: '2.0', id: msg.id ?? null, error: { code: -32603, message: e?.message ?? String(e) } }; }
-      return { status: 'ok', found: true, data: { 'application/vnd.qurio.lsp+json': reply as any }, metadata: {} };
-    }
-    // Shift+Tab and the tap bubble: hover and go to definition from the same service
-    const pos = positionAt(content.code, content.cursor_pos);
-    const hover = this.lsp.hover(content.code, pos);
-    if (!hover) return { status: 'ok', found: false, data: {}, metadata: {} };
-    const def = this.lsp.definition(content.code, pos);
-    const name = wordAt(content.code, content.cursor_pos);
-    return { status: 'ok', found: true, data: { 'text/plain': hover.contents.value, ...(def ? { 'application/vnd.qurio.definition+json': { cellId: def.uri.slice(5), name, line: def.range.start.line } as any } : {}) }, metadata: {} };
+    return (await inspectReply(this.lsp, content.code, content.cursor_pos)) as KernelMessage.IInspectReplyMsg['content'];
   }
-
 
   async isCompleteRequest(): Promise<KernelMessage.IIsCompleteReplyMsg['content']> { return { status: 'complete' }; }
   // ---- run plans: the notebook opens a comm 'jupyter.run_plan' and sends its code cells; the kernel answers

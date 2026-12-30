@@ -9,10 +9,11 @@ All from the repository root unless noted.
 
 | What | Command |
 |---|---|
-| Install | `npm install` (workspace: `packages/qurio`) |
-| Full build (vendored packages, tsc, labextension, app bundle, assets) | `npm run build` (= `cd packages/qurio && bash build.sh`) |
+| Install | `npm install` (workspaces: `packages/qurio`, `packages/jupyter`, `packages/jupyterlite`) |
+| Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
 | TypeScript only (enough for tests and notebooks) | `cd packages/qurio && npx tsc` |
-| Unit tests (96, node:test) | `npm test` |
+| Unit tests (96, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
+| The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/qurio/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
 | Regenerate all notebooks from their generators | `bash notebooks/regenerate.sh` (needs tsc first) |
@@ -40,6 +41,22 @@ every example. Notebooks or apps that draw: build and look at them in a browser.
 - Writing in notebooks and docs: plain, short sentences for newcomers; explain before using a term.
 - Apps in `examples/` must give the same answers on the GPU and the CPU (see GPU below).
 
+## Packages
+
+- `packages/qurio` (npm `qurio`): everything about the language. **No Jupyter imports here**, ever;
+  CodeMirror (editor.ts) and React/three (renderers) are fine.
+- `packages/jupyter` (npm `qurio-jupyter`, PyPI `qurio-kernel`, module `qurio_kernel`): the JupyterLab
+  extension (language, diagnostics, stepper, literate markdown, app and scene renderers) and the kernel
+  for Jupyter servers: `qurio_kernel/kernel.py` (ipykernel) starts `server/server.mjs` (src/server.ts,
+  bundled by build-server.mjs) and talks JSON lines with it. `src/replies.ts` holds the reply logic
+  both kernels share.
+- `packages/jupyterlite` (npm and PyPI `jupyterlite-qurio-kernel`): the in-browser kernel (kernel.ts,
+  realm.ts). Separate because `@jupyterlite/services` does not exist in a regular JupyterLab.
+- Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
+  renderer come from different bundles. The server kernel cannot share them: it shows a note instead.
+- In a regular JupyterLab a chart that fills its container makes the output grow without end, so the
+  server kernel sets `chartFill: false` (fixed width, `QURIO_CHART_WIDTH`, default 640).
+
 ## Architecture (packages/qurio/src)
 
 - `syntax.ts` lexer and parser → AST; `types.ts` types, unification helpers.
@@ -56,13 +73,11 @@ every example. Notebooks or apps that draw: build and look at them in a browser.
 - `ui.ts` / `ui-render.ts` Elm-style apps drawn by React; `volume-render.ts` (`ui.volume`),
   `model-render.ts` (`ui.model`), space (3D views, three.js).
 - `gpu.ts` the WebGPU runtime (`rt.gpu`): device, buffer pool, resident results, error scope.
-- `kernel.ts`, the worker, the labextension entry: the JupyterLite kernel.
 - `bin/qurio.mjs` the command line: run, check, build.
 
-Planned split (not done yet): `packages/compiler` (syntax…inline, no DOM), `packages/runtime`,
-`packages/ui` (ui, gpu, volume, model, space renderers), `packages/kernel` (JupyterLite), `libs/*`.
-The seams are the imports named above: the prelude's UI_BUILTINS/GPU_BUILTINS and the session's
-UI_RUNTIME/GPU_RUNTIME. Keep the compiler free of DOM and Jupyter imports.
+Possible further split of `packages/qurio`: compiler (syntax…inline, no DOM), runtime, ui (ui, gpu,
+volume, model, space renderers), `libs/*`. The seams are the imports named above: the prelude's
+UI_BUILTINS/GPU_BUILTINS and the session's UI_RUNTIME/GPU_RUNTIME.
 
 ## Type system rules worth knowing
 
@@ -101,7 +116,7 @@ UI_RUNTIME/GPU_RUNTIME. Keep the compiler free of DOM and Jupyter imports.
 - `site/test/probe-*.mjs` are older, ad hoc probes: they assume paths and options from the old
   setup. Prefer `smoke.mjs`. Don't leave headless Chrome processes running.
 - `build-vendor.mjs` needs network access to npm (simple-statistics, apache-arrow).
-- The site is hosted as an artifact with a 512-file limit; the build removes unneeded files
-  (the count is printed, currently 507).
+- The preview host of the site allows 512 files; the build removes unneeded files (the count is
+  printed, currently 512: at the limit).
 - `jupyterlab-mobile` comes as a wheel in `site/third_party` (0.6.0, BSD-3). Its source is a
   separate project.

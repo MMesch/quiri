@@ -1,7 +1,7 @@
 // The realm where a kernel session's code runs: one hidden same-origin page. Compiled items are
 // functions created there; JS packages are imported there; console output of a running cell
 // (from JS libraries) goes to that cell.
-import type { Output, Realm } from './session.js';
+import type { Output, Realm } from 'qurio/lib/session.js';
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <script type="module">window.__import = url => import(url);</script></body></html>`;

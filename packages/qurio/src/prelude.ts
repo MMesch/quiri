@@ -462,7 +462,7 @@ const clip=m=>({...m,...(m.mark?{mark:typeof m.mark==="string"?{type:m.mark,clip
 const layer=ls.map(spec).map(m=>o.xRange||o.yRange?clip(m):m);
 // the whole chart (axes included) about o.width wide; long titles wrap instead of widening it
 // width: the notebook's output width (a phone screen, give or take), up to 760 px; o.width wins
-const fill=!o.width,avail=(rt.out&&rt.out.chartWidth&&rt.out.chartWidth())||330,W=o.width??Math.max(260,Math.min(760,avail));
+const fill=!o.width&&!(rt.out&&rt.out.chartFill&&!rt.out.chartFill()),avail=(rt.out&&rt.out.chartWidth&&rt.out.chartWidth())||330,W=o.width??Math.max(260,Math.min(760,avail));
 // a map (heat layer) keeps its proportions: one degree is as wide as it is tall, give or take
 const geo=l=>/^(lon|longitude)$/i.test(rt.fieldName(l.enc.x)||"")&&/^(lat|latitude)$/i.test(rt.fieldName(l.enc.y)||"");
 const hl=ls.find(l=>(l.$layer==="heat"||l.$layer==="diverging")&&geo(l));

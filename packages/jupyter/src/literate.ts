@@ -64,7 +64,7 @@ function show(span: HTMLElement, a: Answer): void {
 }
 
 export const literatePlugin: JupyterFrontEndPlugin<void> = {
-  id: 'jupyterlite-qurio-kernel:literate',
+  id: 'qurio-jupyter:literate',
   autoStart: true,
   requires: [INotebookTracker],
   activate: (_app: JupyterFrontEnd, tracker: INotebookTracker) => {

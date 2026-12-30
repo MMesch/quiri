@@ -2,7 +2,7 @@
 import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { IRenderMimeRegistry, type IRenderMime } from '@jupyterlab/rendermime';
 import { Widget } from '@lumino/widgets';
-import { SCENES } from './apps.js';
+import { SCENES } from 'qurio/lib/apps.js';
 
 export const SCENE_MIME = 'application/vnd.qurio.scene+json';
 
@@ -17,14 +17,14 @@ class SceneOutput extends Widget implements IRenderMime.IRenderer {
       data = SCENES.get(data.id);
       if (!data) { this.node.innerHTML = '<div style="padding:10px 12px;border:1px dashed var(--jp-border-color1);border-radius:8px;color:var(--jp-ui-font-color2);font-size:13px">A large 3D view. Run the cell to draw it.</div>'; return; }
     }
-    const { mountScene } = await import('./scene-render.js');
+    const { mountScene } = await import('qurio/lib/scene-render.js');
     this.stop = mountScene(this.node, data);
   }
   dispose(): void { this.stop?.(); super.dispose(); }
 }
 
 export const scenePlugin: JupyterFrontEndPlugin<void> = {
-  id: 'jupyterlite-qurio-kernel:scenes',
+  id: 'qurio-jupyter:scenes',
   autoStart: true,
   requires: [IRenderMimeRegistry],
   activate: (_app: JupyterFrontEnd, registry: IRenderMimeRegistry) => {

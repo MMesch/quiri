@@ -1,11 +1,13 @@
-// Write the licence notices of every npm package bundled into dist/qurio-app.js (the script of
-// built apps) to dist/qurio-app.LICENSES.txt, which `qurio build` copies next to each app.
-// Reads the esbuild metafile that `npm run build:app` writes (dist/qurio-app.meta.json).
+// Write the licence notices of every npm package in an esbuild bundle, from its metafile.
+//   node build-licenses.mjs [metafile out.txt "what the bundle is"]
+// Without arguments: dist/qurio-app.js, the script of built apps (`qurio build` copies the notices
+// next to each app as THIRD-PARTY-LICENSES.txt).
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 
 const here = new URL('.', import.meta.url).pathname;
-const meta = JSON.parse(readFileSync(join(here, 'dist/qurio-app.meta.json'), 'utf8'));
+const [metaPath = join(here, 'dist/qurio-app.meta.json'), outPath = join(here, 'dist/qurio-app.LICENSES.txt'), what = 'qurio-app.js, the script of apps built with qurio'] = process.argv.slice(2);
+const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
 
 // the package folder of each bundled input: the path up to and including node_modules/<name>
 const dirs = new Map();
@@ -34,6 +36,6 @@ for (const { dir, pj, file } of pkgs) {
   parts.push(`${pj.name} ${pj.version} (${pj.license ?? 'unknown'})\n${'-'.repeat(60)}\n${text}`);
 }
 if (missing.length) { console.error(`no licence text found for: ${missing.join(', ')}`); process.exit(1); }
-const head = `Third-party software bundled into qurio-app.js, the script of apps built with qurio.\nqurio itself is under the BSD 3-Clause License: https://github.com/mmesch/qurio\n\n`;
-writeFileSync(join(here, 'dist/qurio-app.LICENSES.txt'), head + parts.join('\n\n\n') + '\n');
-console.error(`licence notices of ${parts.length} bundled packages written to dist/qurio-app.LICENSES.txt`);
+const head = `Third-party software bundled into ${what}.\nqurio itself is under the BSD 3-Clause License: https://github.com/mmesch/qurio\n\n`;
+writeFileSync(outPath, head + parts.join('\n\n\n') + '\n');
+console.error(`licence notices of ${parts.length} bundled packages written to ${outPath}`);

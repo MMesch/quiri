@@ -4,7 +4,7 @@
 # Needs node 22, and python with jupyterlab 4.6 and jupyterlite-core (see CLAUDE.md).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
-(cd "$root/packages/qurio" && bash build.sh)
+bash "$root/build.sh"
 node "$root/notebooks/tools/add-imports.mjs" "$root"/notebooks/content/*.ipynb > /dev/null
 python3 "$root/notebooks/tools/tag-errors.py" "$root"/notebooks/content/*.ipynb > /dev/null
 python3 "$root/notebooks/tools/types-on.py" "$root"/notebooks/content/{intro,effects,units,proofs,laws,curry-howard}.ipynb > /dev/null
@@ -19,7 +19,8 @@ cat > "$work/jupyter_lite_config.json" <<EOF
     "output_dir": "$app",
     "no_sourcemaps": true,
     "federated_extensions": [
-      "$root/packages/qurio/jupyterlite_qurio_kernel/labextension",
+      "$root/packages/jupyter/qurio_kernel/labextension",
+      "$root/packages/jupyterlite/jupyterlite_qurio_kernel/labextension",
       "$here/third_party/jupyterlab_mobile-0.6.0-py3-none-any.whl"
     ]
   }

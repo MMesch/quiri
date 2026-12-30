@@ -19,7 +19,10 @@ What the language has:
   path: a step function written in plain qurio is turned into WebGPU compute passes, with a CPU
   fallback that gives the same answers.
 
-The notebooks run in [JupyterLite](https://jupyterlite.readthedocs.io) with jupyterlab-mobile, a
+qurio itself does not depend on Jupyter: the compiler, the runtime and the command line work alone.
+For notebooks there is a kernel for any Jupyter server (JupyterLab, Notebook, VS Code), which runs
+qurio in Node.js, and one for [JupyterLite](https://jupyterlite.readthedocs.io), which runs it in the
+browser. The notebook site uses JupyterLite with jupyterlab-mobile, a
 companion extension for a phone-friendly layout (its source will be published separately; the site
 uses a prebuilt wheel in `site/third_party` until then).
 
@@ -27,7 +30,9 @@ uses a prebuilt wheel in `site/third_party` until then).
 
 | Folder | What is in it |
 |---|---|
-| `packages/qurio` | The compiler, the language service, the runtime, the `ui`/`gpu`/`space` renderers, the JupyterLite kernel and the `qurio` command line. |
+| `packages/qurio` | `qurio` on npm: the compiler, the language service, the runtime, the `ui`/`gpu`/`space` renderers and the `qurio` command line. No Jupyter code. |
+| `packages/jupyter` | `qurio-kernel` on PyPI (`qurio-jupyter` on npm): the kernel for Jupyter servers (Python with ipykernel, running qurio in Node.js) and the JupyterLab extension (the editor features and the renderers for apps and 3D views). |
+| `packages/jupyterlite` | `jupyterlite-qurio-kernel`: the kernel for JupyterLite, which runs qurio in the browser. |
 | `notebooks` | The notebook generators (`make-*.py`), the generated notebooks and their data (`content/`), and the scripts that made the data files (`data-sources/`). |
 | `examples` | Apps written in qurio: double slit, wind tunnel, apartment ventilation, viruses in 3D, wave games, echoes, penguins. |
 | `site` | Everything that turns the notebooks into the static notebook site. |
@@ -38,8 +43,8 @@ Needs Node 22 and Python 3.11+ with JupyterLab 4.6 (`pip install "jupyterlab>=4.
 
 ```sh
 npm install
-npm run build          # compiler, kernel extension and vendored packages
-npm test               # unit tests
+npm run build          # vendored packages, compiler, both kernels and the JupyterLab extension
+npm test               # unit tests and the Jupyter kernel tests
 npm run check:notebooks  # run every notebook; only the cells meant to fail may fail
 ```
 
@@ -50,6 +55,17 @@ node packages/qurio/bin/qurio.mjs run file.qr
 node packages/qurio/bin/qurio.mjs check examples/wind-tunnel/main.qr
 node packages/qurio/bin/qurio.mjs build examples/double-slit/main.qr -o out/double-slit
 ```
+
+Use qurio in Jupyter (after the build; needs Node.js 18 or later where the kernel runs):
+
+```sh
+pip install ./packages/jupyter     # the kernel spec and the JupyterLab extension
+jupyter lab
+```
+
+In a Jupyter server, interactive apps and 3D views show a note instead: they run in the browser, in
+JupyterLite or as an app built with `qurio build`. Everything else (values, tables, charts, errors,
+completion, types on hover) works as in JupyterLite.
 
 Build the notebook site into `site/_build/app` and serve it locally:
 

@@ -47,6 +47,9 @@ export interface SessionIO {
   arrowUrl?: string;
   /** the width a chart has in the notebook, in pixels (charts fill it; heights follow) */
   chartWidth?(): number;
+  /** false where the front end cannot size a chart to its container (a plain JupyterLab output grows
+   * with a chart that fills it): charts then get the fixed width chartWidth gives */
+  chartFill?: boolean;
 }
 
 export interface Package { url: string; entry: string | (() => Promise<string | undefined>); files?: Record<string, string>; load?: Loader }
@@ -209,6 +212,7 @@ export class Session {
       readBytes: (path: string) => this.io.readBytes ? this.io.readBytes(path) : Promise.reject(new Error('no file access')),
       writeBytes: (path: string, b: Uint8Array) => this.io.writeBytes ? this.io.writeBytes(path, b) : Promise.reject(new Error('no file access')),
       chartWidth: () => { try { return this.io.chartWidth?.() || 0; } catch { return 0; } },
+      chartFill: () => this.io.chartFill !== false,
       arrow: () => this.io.arrowUrl ? (this.arrowLib ??= this.realm.import(this.io.arrowUrl)) : Promise.reject(new Error('Arrow is not available here'))
     };
     const [optLine, ...lines] = PRELUDE.trim().split('\n');

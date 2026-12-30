@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27", "hatch-nodejs-version>=0.3.2", "hatch-jupyter-bui
 build-backend = "hatchling.build"
 
 [project]
-name = "jupyterlite-qurio-kernel"
+name = "qurio-kernel"
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
@@ -18,8 +18,12 @@ classifiers = [
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
 ]
-dependencies = []
+# the kernel runs qurio in Node.js (18 or later), which must be installed; ipykernel does the protocol
+dependencies = ["ipykernel>=6.20"]
 dynamic = ["version", "description", "authors", "keywords"]
+
+[project.scripts]
+qurio-kernel = "qurio_kernel.__main__:main"
 
 [tool.hatch.version]
 source = "nodejs"
@@ -28,24 +32,27 @@ source = "nodejs"
 fields = ["description", "authors", "keywords"]
 
 [tool.hatch.build.targets.sdist]
-# the built extension (with the compiler and the vendored packages) is part of the sdist,
-# so installing from it needs neither node nor network access
-artifacts = ["jupyterlite_qurio_kernel/labextension"]
-exclude = [".github", "/site", "/vendor", "/assets", "node_modules", "lib"]
+# the built extension and the bundled Node server are part of the sdist,
+# so installing from it needs neither npm nor network access
+artifacts = ["qurio_kernel/labextension", "qurio_kernel/server"]
+exclude = ["node_modules", "lib", "src"]
+
+[tool.hatch.build.targets.wheel]
+artifacts = ["qurio_kernel/server"]
 
 [tool.hatch.build.targets.wheel.shared-data]
-"jupyterlite_qurio_kernel/labextension" = "share/jupyter/labextensions/jupyterlite-qurio-kernel"
+"qurio_kernel/labextension" = "share/jupyter/labextensions/qurio-jupyter"
+"qurio_kernel/kernelspec" = "share/jupyter/kernels/qurio"
 
 [tool.hatch.build.hooks.version]
-path = "jupyterlite_qurio_kernel/_version.py"
+path = "qurio_kernel/_version.py"
 
 [tool.hatch.build.hooks.jupyter-builder]
 dependencies = ["hatch-jupyter-builder>=0.5"]
 build-function = "hatch_jupyter_builder.npm_builder"
-# the extension is built beforehand (./build.sh: vendor, TypeScript, labextension, assets);
-# building the Python package only checks that it is there
+# built beforehand with npm run build (TypeScript, the labextension and the Node server bundle)
 ensured-targets = [
-    "jupyterlite_qurio_kernel/labextension/package.json",
-    "jupyterlite_qurio_kernel/labextension/static/qurio/npm/index.json",
+    "qurio_kernel/labextension/package.json",
+    "qurio_kernel/server/server.mjs",
 ]
-skip-if-exists = ["jupyterlite_qurio_kernel/labextension/package.json"]
+skip-if-exists = ["qurio_kernel/labextension/package.json"]

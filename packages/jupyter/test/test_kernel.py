@@ -1,0 +1,123 @@
+"""The qurio kernel for Jupyter servers, driven through jupyter_client like any front end would."""
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+from jupyter_client.manager import start_new_kernel
+
+HERE = Path(__file__).parent
+PKG = HERE.parent
+
+
+@pytest.fixture(scope="module")
+def kernel(tmp_path_factory):
+    # a kernel spec that runs this source checkout's kernel with this Python
+    base = tmp_path_factory.mktemp("jupyter")
+    (base / "kernels" / "qurio").mkdir(parents=True)
+    (base / "kernels" / "qurio" / "kernel.json").write_text(json.dumps({
+        "argv": [sys.executable, "-m", "qurio_kernel", "-f", "{connection_file}"],
+        "display_name": "qurio", "language": "qurio",
+        "env": {"PYTHONPATH": str(PKG)},
+    }))
+    work = tmp_path_factory.mktemp("work")
+    (work / "data.csv").write_text("x,y\n1,2\n3,4\n")
+    os.environ["JUPYTER_PATH"] = str(base)
+    km, kc = start_new_kernel(kernel_name="qurio", cwd=str(work), startup_timeout=60)
+    yield kc
+    kc.stop_channels()
+    km.shutdown_kernel(now=True)
+
+
+def run(kc, code):
+    """Execute code; return the reply content and the iopub messages it caused."""
+    msg_id = kc.execute(code)
+    reply = kc.get_shell_msg(timeout=60)
+    while reply["parent_header"].get("msg_id") != msg_id:
+        reply = kc.get_shell_msg(timeout=60)
+    outputs = []
+    while True:
+        m = kc.get_iopub_msg(timeout=30)
+        if m["parent_header"].get("msg_id") != msg_id:
+            continue
+        if m["msg_type"] == "status" and m["content"]["execution_state"] == "idle":
+            break
+        outputs.append(m)
+    return reply["content"], outputs
+
+
+def texts(outputs):
+    out = []
+    for m in outputs:
+        c = m["content"]
+        if m["msg_type"] == "stream":
+            out.append(c["text"])
+        elif m["msg_type"] in ("display_data", "execute_result"):
+            out.append(c["data"].get("text/plain", ""))
+        elif m["msg_type"] == "error":
+            out.append("ERROR " + c["evalue"])
+    return "".join(out)
+
+
+def test_kernel_info(kernel):
+    kernel.kernel_info()
+    info = kernel.get_shell_msg(timeout=30)["content"]
+    assert info["language_info"]["name"] == "qurio"
+    assert info["implementation"] == "qurio-kernel"
+
+
+def test_values_and_types(kernel):
+    reply, out = run(kernel, "x := 6 * 7\nx")
+    assert reply["status"] == "ok"
+    assert "42" in texts(out)
+
+
+def test_print_goes_to_the_cell(kernel):
+    reply, out = run(kernel, 'print "hello"')
+    assert reply["status"] == "ok"
+    assert "hello" in texts(out)
+
+
+def test_type_error_is_an_error_reply(kernel):
+    reply, out = run(kernel, 'y := 1 + "a"')
+    assert reply["status"] == "error"
+    assert any(m["msg_type"] == "error" for m in out)
+
+
+def test_definitions_persist(kernel):
+    run(kernel, "double n := n * 2")
+    reply, out = run(kernel, "double 21")
+    assert reply["status"] == "ok" and "42" in texts(out)
+
+
+def test_reads_files_from_its_folder(kernel):
+    reply, out = run(kernel, 'import frames (readCsv)\nt <- readCsv "data.csv"\nt')
+    assert reply["status"] == "ok", texts(out)
+    assert any("text/html" in m["content"].get("data", {}) for m in out if m["msg_type"] == "display_data")
+
+
+def test_complete_and_inspect(kernel):
+    kernel.complete("doub", 4)
+    c = kernel.get_shell_msg(timeout=30)["content"]
+    assert "double" in c["matches"]
+    kernel.inspect("double", 3)
+    i = kernel.get_shell_msg(timeout=30)["content"]
+    assert i["found"] and "Num" in i["data"]["text/plain"]
+
+
+def test_language_service_channel(kernel):
+    # the editor features send JSON-RPC through inspect with cursor -1
+    msg = {"jsonrpc": "2.0", "id": 1, "method": "textDocument/hover",
+           "params": {"textDocument": {"uri": "cell:a"}, "position": {"line": 0, "character": 1}}}
+    kernel.inspect(json.dumps(msg), -1)
+    i = kernel.get_shell_msg(timeout=30)["content"]
+    assert i["found"] and "application/vnd.qurio.lsp+json" in i["data"]
+
+
+def test_apps_show_a_note(kernel):
+    reply, out = run(kernel, 'import ui\nui.text "an app"')
+    assert reply["status"] == "ok", texts(out)
+    shown = [m["content"]["data"] for m in out if m["msg_type"] == "display_data"]
+    assert shown and all("application/vnd.qurio.app+json" not in d for d in shown)
+    assert any("interactive qurio app" in d.get("text/html", "").lower() for d in shown)

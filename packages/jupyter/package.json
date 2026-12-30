@@ -1,0 +1,78 @@
+{
+  "name": "qurio-jupyter",
+  "version": "0.1.0",
+  "description": "Jupyter support for qurio: a kernel for Jupyter servers and JupyterLite, and JupyterLab renderers and editor features",
+  "keywords": [
+    "jupyterlab-extension",
+    "jupyterlite",
+    "jupyter",
+    "kernel",
+    "qurio"
+  ],
+  "author": "the qurio contributors",
+  "license": "BSD-3-Clause",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mmesch/qurio.git",
+    "directory": "packages/jupyter"
+  },
+  "private": true,
+  "type": "module",
+  "files": [
+    "lib/**/*.js",
+    "lib/**/*.d.ts",
+    "style/*.css",
+    "schema/*.json"
+  ],
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "style": "style/index.css",
+  "scripts": {
+    "build": "tsc && npm run build:labextension && node build-server.mjs",
+    "build:labextension": "node \"$(node -p \"require.resolve('@jupyter/builder/lib/build-labextension.js')\")\" --core-package-file $JUPYTERLAB_CORE_PACKAGE .",
+    "test": "python3 -m pytest -q test"
+  },
+  "dependencies": {
+    "@jupyterlab/application": "~4.6.0",
+    "@jupyterlab/codemirror": "~4.6.0",
+    "@jupyterlab/coreutils": "~6.6.0",
+    "@jupyterlab/notebook": "~4.6.0",
+    "@jupyterlab/rendermime": "~4.6.0",
+    "@jupyterlab/services": "~7.6.0",
+    "@jupyterlab/ui-components": "~4.6.0",
+    "@lumino/widgets": "^2.0.0",
+    "qurio": "0.1.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "@codemirror/language": "^6.13.1"
+  },
+  "devDependencies": {
+    "@jupyter/builder": "^1.4.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.0"
+  },
+  "jupyterlab": {
+    "extension": true,
+    "outputDir": "qurio_kernel/labextension",
+    "sharedPackages": {
+      "qurio": {
+        "bundled": true,
+        "singleton": true
+      },
+      "qurio-jupyter": {
+        "bundled": true,
+        "singleton": true
+      }
+    },
+    "schemaDir": "schema"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./lib/*": {
+      "types": "./lib/*.d.ts",
+      "default": "./lib/*"
+    },
+    "./package.json": "./package.json",
+    "./style/*": "./style/*"
+  }
+}

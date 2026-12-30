@@ -4,18 +4,21 @@
   "description": "qurio: a typed functional language for notebooks and the browser",
   "license": "BSD-3-Clause",
   "workspaces": [
-    "packages/*"
+    "packages/qurio",
+    "packages/jupyter",
+    "packages/jupyterlite"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "build": "cd packages/qurio && bash build.sh",
-    "tsc": "npm --workspace packages/qurio exec tsc",
-    "test": "npm --workspace packages/qurio test",
+    "build": "bash build.sh",
+    "test": "npm test --workspace qurio && npm run test:kernel",
+    "test:kernel": "python3 -m pytest -q packages/jupyter/test",
     "check:notebooks": "node notebooks/check.mjs",
     "check:examples": "for f in examples/*/main.qr; do node packages/qurio/bin/qurio.mjs check \"$f\" || exit 1; done",
     "notebooks": "bash notebooks/regenerate.sh",
-    "site": "bash site/build.sh"
+    "site": "bash site/build.sh",
+    "check:core": "! grep -rnE \"from '@(jupyter|jupyterlab|jupyterlite|lumino)/\" packages/qurio/src packages/qurio/bin && echo 'qurio core: no Jupyter imports'"
   }
 }

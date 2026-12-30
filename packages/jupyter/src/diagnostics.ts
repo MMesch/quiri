@@ -27,7 +27,7 @@ const CSS = `.qurio-error{text-decoration:underline wavy #ec4647;text-decoration
 .qurio-warning{text-decoration:underline wavy #d99a00;text-decoration-skip-ink:none;text-underline-offset:3px}`;
 
 export const diagnosticsPlugin: JupyterFrontEndPlugin<void> = {
-  id: 'jupyterlite-qurio-kernel:diagnostics',
+  id: 'qurio-jupyter:diagnostics',
   autoStart: true,
   requires: [IEditorExtensionRegistry, INotebookTracker],
   activate: (_app: JupyterFrontEnd, registry: IEditorExtensionRegistry, tracker: INotebookTracker) => {

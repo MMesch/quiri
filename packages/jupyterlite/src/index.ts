@@ -1,14 +1,8 @@
+// The qurio kernel for JupyterLite: it runs in the browser, beside JupyterLab. The renderers and editor
+// features come from qurio-jupyter, which works with this kernel and with the one for Jupyter servers.
 import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { PageConfig, URLExt } from '@jupyterlab/coreutils';
 import { IKernelSpecs } from '@jupyterlite/services';
-import { IEditorLanguageRegistry } from '@jupyterlab/codemirror';
-import { qurioLanguage } from './editor.js';
-import { stepperPlugin } from './stepper.js';
-import { literatePlugin } from './literate.js';
-import { diagnosticsPlugin } from './diagnostics.js';
-import { appPlugin } from './app-plugin.js';
-import { scenePlugin } from './scene-plugin.js';
-
 import { QurioKernel } from './kernel.js';
 
 const PACKAGE = 'jupyterlite-qurio-kernel';
@@ -61,14 +55,4 @@ const plugin: JupyterFrontEndPlugin<void> = {
   }
 };
 
-/** qurio in the editor: colours from the kernel's own lexer (not another language's mode). */
-const language: JupyterFrontEndPlugin<void> = {
-  id: `${PACKAGE}:language`,
-  autoStart: true,
-  requires: [IEditorLanguageRegistry],
-  activate: (_app: JupyterFrontEnd, languages: IEditorLanguageRegistry) => {
-    languages.addLanguage({ name: 'qurio', displayName: 'qurio', mime: 'text/x-qurio', extensions: ['qurio'], support: qurioLanguage });
-  }
-};
-
-export default [plugin, language, diagnosticsPlugin, literatePlugin, stepperPlugin, appPlugin, scenePlugin];
+export default [plugin];
