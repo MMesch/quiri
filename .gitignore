@@ -21,4 +21,4 @@ packages/jupyterlite/jupyterlite_qurio_kernel/_version.py
 site/_build/
 out/
 .jupyterlite.doit.db
-packages/qurio/src/libs/compiled.ts
+packages/qurio/src/libs/*.ts

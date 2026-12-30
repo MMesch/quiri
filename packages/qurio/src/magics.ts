@@ -4,9 +4,10 @@ import { genItem } from './codegen.js';
 import { showType } from './verify.js';
 import { rowExpressions } from './rows.js';
 import { BUILTINS } from './prelude.js';
-import { resolveExpr } from './modules.js';
+import { MODULES, resolveExpr } from './modules.js';
 import { QurioError, parseItem, splitItems } from './syntax.js';
 import { loadHelpTexts } from './helptexts.js';
+import { LIBRARY_INDEX } from './libs/index.js';
 import { PRELUDE_NAMES, type ExecuteResult, type Output, type Session } from './session.js';
 
 // ---------------------------------------------------------------- magics
@@ -16,10 +17,15 @@ export async function magic(ses: Session, magicLine: string, rest: string, out: 
   switch (name) {
     case '%help': {
       const { help } = await loadHelpTexts();
-      out.log(arg.trim() ? ses.helpFor(arg.trim()) : help.HELP, 'stdout');
+      // %help stats: the module's library, if it has one, so its types can be shown before an import
+      const what = arg.trim();
+      if (MODULES[what]) await ses.loadLibraries(what);
+      out.log(what ? ses.helpFor(what) : help.HELP, 'stdout');
       break;
     }
     case '%find':
+      // %find finds functions not imported yet too: every library's types first (they load on import otherwise)
+      for (const l of LIBRARY_INDEX) await ses.loadLibraries(l.module);
       out.log(ses.findByType(arg || rest), 'stdout');
       break;
     case '%proofs': {

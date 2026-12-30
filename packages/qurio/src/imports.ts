@@ -39,7 +39,10 @@ export async function importModule(
   if (!MODULES[it.module] || (FILE_MODULES.has(it.module) && !ses.moduleFiles.has(it.module)))
     await loadModuleFile(ses, it);
   const mod = MODULES[it.module];
-  if (mod && !FILE_MODULES.has(it.module)) await ses.loadRuntimes(it.module);
+  if (mod && !FILE_MODULES.has(it.module)) {
+    await ses.loadRuntimes(it.module);
+    await ses.loadLibraries(it.module);
+  }
   if (!mod)
     throw new QurioError(
       `there is no module '${it.module}'; the modules are ${Object.keys(MODULES).join(', ')} (everything else is always there)`,
@@ -200,6 +203,36 @@ export function loadLibrary(ses: Session, lib: CompiledLibrary): void {
     const ast = parseType(it.sig);
     ses.checker.define(it.name, ses.checker.schemeOf(ast));
     ses.verifier.addSig(it.name, ast);
+  }
+}
+
+/** A compiled library's definitions, evaluated into scope (the session's libScope): its helpers stay there,
+ *  apart from the notebook's names. Types and inlining are set up per exported name by exposeLibrary. */
+export function loadLibraryInto(ses: Session, lib: CompiledLibrary, scope: Record<string, unknown>): void {
+  for (const [name, js] of Object.entries(lib.primitives ?? {})) scope[name] = ses.realm.fn(['$rt'], `return ${js}`)(ses.rt);
+  for (const it of lib.items) {
+    scope[it.name] = ses.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + it.body)(scope, ses.rt);
+    if (it.sig) ses.librarySigs.set(qualified(lib.module, it.name), it);
+  }
+}
+
+/** Put a loaded library's exported names under module.name (value, type, arity; its tree for inlining when
+ *  that mentions only core names: a helper of the library is not among the notebook's names) */
+export function exposeLibrary(ses: Session, module: string, names: string[]): void {
+  for (const n of names) {
+    const q = qualified(module, n);
+    if (q in ses.env && ses.checker.values.has(q)) continue;
+    const it = ses.librarySigs.get(q)!;
+    ses.env[q] = ses.libScope[n];
+    const ast = parseType(it.sig!);
+    ses.checker.define(q, ses.checker.schemeOf(ast));
+    ses.verifier.addSig(q, ast);
+    if (it.arity !== undefined) ses.arities.set(q, it.arity);
+    if (it.ast) {
+      const params = it.ast.params.map(p => (p as { name: string }).name);
+      const fv = freeVars(it.ast.body, new Set(params));
+      if (fv && [...fv].every(v => v in ses.env && ses.env[v] === ses.libScope[v])) ses.inlineAsts.set(q, it.ast);
+    }
   }
 }
 

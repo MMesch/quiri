@@ -27,6 +27,19 @@ export interface CompiledLibrary {
   primitives?: Record<string, string>;
 }
 
+/** What a session knows of a library before it is imported (libs/index.ts): its module's names and help.
+ *  The library itself (libs/<module>.ts) is loaded on the module's first import. */
+export interface LibraryIndexEntry {
+  module: string;
+  about: string;
+  /** the exported names, in order */
+  names: string[];
+  /** help line per exported name */
+  docs: Record<string, string>;
+  /** libraries to load first (lib.json "after") */
+  after?: string[];
+}
+
 /** A primitive as lib.json declares it. */
 export interface Primitive {
   type: string;

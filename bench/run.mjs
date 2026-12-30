@@ -121,7 +121,15 @@ function sizes() {
     'session, loaded later': sized(bundle(lib('session.js'), 'session')[1]),
     'session, all files': sized(Buffer.concat(bundle(lib('session.js'), 'session'))),
     'runtime text': sized(bundle(lib('runtime/text.js'), 'runtime')[0]),
-    'compiled libraries': sized(bundle(lib('libs/compiled.js'), 'libs')[0])
+    // every library file and the index (each library loads on its module's first import)
+    'compiled libraries': sized(
+      Buffer.concat(
+        readdirSync(join(Q, 'lib/libs'))
+          .filter(f => /^(lib-.*|index)\.js$/.test(f))
+          .sort()
+          .map(f => bundle(lib('libs/' + f), f.replace('.js', ''))[0])
+      )
+    )
   };
   const lite = join(root, 'packages/jupyterlite/jupyterlite_qurio_kernel/labextension/static');
   if (existsSync(lite)) {
@@ -288,11 +296,14 @@ async function startup(newSession, cal) {
 }
 
 async function memory(newSession) {
+  // five sessions kept alive, the heap they add divided by five: one alone is near the noise of the collector
+  await newSession(); // the modules themselves loaded and warm
   gc();
   const h0 = process.memoryUsage().heapUsed;
-  const keep = await newSession();
+  const keep = [];
+  for (let i = 0; i < 5; i++) keep.push(await newSession());
   gc();
-  const mb = (process.memoryUsage().heapUsed - h0) / 2 ** 20;
+  const mb = (process.memoryUsage().heapUsed - h0) / 5 / 2 ** 20;
   void keep;
   return +mb.toFixed(2);
 }

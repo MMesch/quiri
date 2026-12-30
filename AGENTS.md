@@ -122,9 +122,13 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   are usable only after `import`, so nothing reaches a runtime before it is loaded.
 - `libs/<name>/` the libraries written in qurio: `*.qr` source and `lib.json` (`module`, `about`,
   optional `after: [...]`). `compile-libs.mjs` (part of `npm run tsc`) compiles them after tsc into
-  `libs/compiled.ts` / `lib/libs/compiled.js` (generated): each definition's JavaScript, plus the
-  exported names' signatures as written and the comment above each as its help. A session loads them
-  like built-ins (`loadLibrary`), so nothing is compiled when a notebook starts. Exported = has a
+  generated files (`src/libs/*.ts` and `lib/libs/*.js`, not committed): `index` (module, about, exported
+  names, their help: what a session knows before an import), `files` (module -> dynamic import) and
+  `lib-<module>` (each definition's JavaScript, signatures as written, tree, arity). A library loads on its
+  module's first import (`Session.loadLibraries`): its definitions, helpers included, go into `libScope`
+  (the core's names as at the end of init), apart from the notebook's names; each import puts the exported
+  ones under `module.name` (`exposeLibrary`). `%find` and `%help MODULE` load libraries first, so they find
+  functions not imported yet. Nothing is compiled when a notebook starts. Exported = has a
   written signature; definitions without one are helpers. A compiled definition keeps its syntax tree
   only when the session could inline it (plain parameters, not recursive, at most 30 nodes); the rest
   carry just their JavaScript and arity (this took compiled.js from 301 to 100 KB). So far: stats, lazy, bayes (its inference;

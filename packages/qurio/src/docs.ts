@@ -1,4 +1,4 @@
-import { COMPILED_LIBS } from './libs/compiled.js';
+import { LIBRARY_INDEX } from './libs/index.js';
 // One line about each library function, for %help MODULE, %find TYPE and completion. A key "module.name"
 // is that module's name; a plain key is a core name. The type comes from the checker, so a line here says
 // only what the function does, not what it takes.
@@ -274,7 +274,7 @@ export const DOCS: Record<string, string> = {
 };
 
 // the help lines of the libraries written in qurio: the comment above each signature
-for (const lib of COMPILED_LIBS) for (const it of lib.items) if (it.doc) DOCS[`${lib.module}.${it.name}`] = it.doc;
+for (const lib of LIBRARY_INDEX) for (const [n, doc] of Object.entries(lib.docs)) DOCS[`${lib.module}.${n}`] = doc;
 
 /** The line for a name as written (stats.mean, or mean). */
 export function docOf(name: string): string | undefined {

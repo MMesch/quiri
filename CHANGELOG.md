@@ -10,9 +10,10 @@ before 1.0, a minor version may change the language.
 - Faster arithmetic in loops: a tail loop over plain numbers runs as fast as hand-written JavaScript (was 10x
   slower), fused loops 10% faster, and compiled libraries 23% smaller (small runtime helpers instead of a
   function written out at each use).
-- The runtimes of grids, bayes, gpu, space, ui and tables load when their module is first imported (a separate
-  file each in the browser). With the help texts loaded later too, the browser kernel's download at start is
-  134.5 KB gzipped (was 156).
+- Modules load on their first import: the runtimes of grids, bayes, gpu, space, ui and tables, and the
+  libraries written in qurio (stats, lazy, bayes), a separate file each in the browser. With the help texts
+  loaded later too, the browser kernel's download at start is 120 KB gzipped (was 156), a new session starts
+  13% faster and takes 0.7 MB (was 2.0).
 - The help texts load after the kernel has started, as a separate file: the browser kernel's download at start
   is 147 KB gzipped (was 156).
 - `foldl` with a lambda runs as a loop, and functions whose body is a match or a let are written as plain

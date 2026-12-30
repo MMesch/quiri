@@ -10,7 +10,7 @@ import { Verifier, showExpr, showType, substitute, type Obligation } from './ver
 import { rowExpressions } from './rows.js';
 import { cellItems, cellLabel, freeNames, namesUsed, questionMarks, withoutQuestion } from './names.js';
 import { BUILTINS, PRELUDE, RUNTIME } from './prelude.js';
-import { MODULES, qualified, resolveModules } from './modules.js';
+import { LIBRARY_NAMES, MODULES, qualified, resolveModules } from './modules.js';
 import { CF_UNITS } from './grids.js';
 import { LAZY_RUNTIME } from './lazy.js';
 import { registerApp, registerScene, APP_MIME } from './apps.js';
@@ -18,7 +18,8 @@ import { AD_RUNTIME } from './ad.js';
 import { Memo } from './memo.js';
 import { Provenance } from './why.js';
 import { QurioError, parseItem, parseType, splitItems, type Expr, type Item } from './syntax.js';
-import { COMPILED_LIBS } from './libs/compiled.js';
+import { LIBRARY_INDEX } from './libs/index.js';
+import { LIBRARY_FILES } from './libs/files.js';
 import { type CompiledLibrary, type Primitive } from './library.js';
 import { loadHelpTexts } from './helptexts.js';
 import {
@@ -276,9 +277,7 @@ export class Session {
     const coreNorm = this.env.norm; // the built-in members of Normed share one norm (numbers, vectors, matrices, records)
     const r = await this.run(rest.join('\n'), SILENT);
     if (r.status === 'error') throw new Error(`prelude: ${r.traceback.join('\n')}`);
-    // the libraries written in qurio, compiled ahead of time: loaded like built-ins, under plain names
-    // (moved into their modules below with the rest)
-    if (this.io.libraries !== false) for (const lib of COMPILED_LIBS) this.loadLibrary(lib);
+    // the libraries written in qurio, compiled ahead of time, load on their module's first import (loadLibraries)
     // the built-in members of Additive (classes.ts): add and negate are + and unary -
     for (const h of ['Num', 'Complex', 'Vec', 'Matrix', 'record']) {
       this.env[`add@${h}`] = (a: unknown) => (b: unknown) => this.rt.ar.add(a, b);
@@ -290,6 +289,7 @@ export class Session {
       if (!FILE_MODULES.has(m))
         for (const n of names) {
           if (this.checker.values.has(qualified(m, n))) continue; // a builtin already named with its module (ui.row: the core has row)
+          if (LIBRARY_NAMES.has(qualified(m, n))) continue; // from a library: on the module's first import
           const b = this.checker.values.get(n),
             q = qualified(m, n);
           if (!b) throw new Error(`module ${m}: no '${n}' in the library`);
@@ -299,6 +299,9 @@ export class Session {
           delete this.env[n];
           this.verifier.rename(n, q);
         }
+    // what libraries see: the core as it is now (their helpers live apart from the notebook's names)
+    this.libScope = Object.assign(Object.create(null), this.env);
+    this.loadedLibraries.clear();
     this.checker.markLayout();
     this.checker.markCore();
     void loadHelpTexts(); // in the background: a separate file in the browser build (helptexts.ts)
@@ -878,6 +881,28 @@ export class Session {
 
   /** names given by 'import m (...)': library functions, not the notebook's own */
   importedNames = new Set<string>();
+  /** where loaded libraries keep their definitions, helpers included: the core's names, then theirs */
+  libScope: Record<string, unknown> = {};
+  /** each loaded library's exported definitions, by module.name (signature, arity, tree) */
+  librarySigs = new Map<string, import('./library.js').LibraryItem>();
+  /** the libraries loaded into libScope so far */
+  loadedLibraries = new Set<string>();
+
+  /** The module's library, if it has one: loaded into libScope once (after the ones it needs), and its exported
+   *  names put under module.name with their types. Every import does the second part: an earlier state that a
+   *  cell starts from may not have them. */
+  async loadLibraries(module: string): Promise<void> {
+    const entry = LIBRARY_INDEX.find(l => l.module === module);
+    if (!entry) return;
+    for (const d of entry.after ?? []) await this.loadLibraries(d);
+    if (!this.loadedLibraries.has(module)) {
+      const { LIBRARY } = await LIBRARY_FILES[module]();
+      imports.loadLibraryInto(this, LIBRARY, this.libScope);
+      this.loadedLibraries.add(module);
+    }
+    imports.exposeLibrary(this, module, entry.names);
+  }
+
   /** the module runtimes loaded so far (RUNTIME_FILES) */
   loadedRuntimes = new Set<string>();
   /** built-ins defined only once their runtime is in: name -> JavaScript (READS_LATER_RUNTIME) */
