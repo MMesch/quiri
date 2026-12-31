@@ -19,6 +19,9 @@ export interface IQuiriKernelOptions extends IKernel.IOptions {
 
 export { VERSION };
 
+/** how long after its start the kernel waits for the page's reactive comm before opening it itself */
+const OFFER_MS = 1500;
+
 /** a core message's fields, without its id and type */
 function body(m: CoreMessage): Record<string, unknown> {
   const { id: _i, type: _t, ...rest } = m;
@@ -44,6 +47,24 @@ export class QuiriKernel extends BaseKernel {
       write: f?.write ? (path, bytes) => f.write!(where(path), bytes) : undefined
     };
     this.host = await startHost(options.host ?? 'worker', options.assetsUrl, files);
+    // no reactive comm soon after the start (a restarted or changed kernel: the page opened its comm with the one
+    // before): open it from here, as jupyterlab-reactive's PROTOCOL.md allows; the page then sends the cells
+    setTimeout(() => void this.offerReactive(), OFFER_MS);
+  }
+
+  /** Open jupyterlab-reactive's comm from the kernel, with its hello, when the page has not opened one. A page
+   *  without jupyterlab-reactive answers with a close; one with it takes the comm and sends the notebook's cells. */
+  private async offerReactive(): Promise<void> {
+    if (this.isDisposed || this.reactiveComm) return;
+    const r = await this.ask({ type: 'reactive-open', data: { cells: [] } });
+    const [hello] = (r.messages as Record<string, unknown>[] | undefined) ?? [];
+    if (!hello || this.reactiveComm) return; // the page opened one meanwhile
+    const parent = this.parent?.header;
+    if (!parent) return; // nothing from the page yet: a message needs a session the page listens on
+    const id = crypto.randomUUID();
+    this.reactiveComm = id;
+    // through handleComm with the last request's header, as sendReactive: JupyterLite routes by the parent's session
+    this.handleComm('comm_open', { comm_id: id, target_name: REACTIVE_TARGET, data: hello } as any, {}, [], parent);
   }
 
   get ready(): Promise<void> {
@@ -74,11 +95,14 @@ export class QuiriKernel extends BaseKernel {
   // ---- the debugger (quiri-jupyter's debug.ts, in the core): JupyterLite's BaseKernel drops debug_request, so it
   // is caught here, answered, and the reply sent on the control channel; events go out as debug_event
   async handleMessage(msg: KernelMessage.IMessage): Promise<void> {
+    // JupyterLite's BaseKernel never answers comm_info_request (it has commInfoRequest, but no case for it), so a
+    // client asking which comms are open (jupyterlab-reactive on a kernel change) waits forever: answer it here
+    if (msg.header.msg_type === 'comm_info_request') return this.replyCommInfo(msg);
     if (msg.header.msg_type !== 'debug_request') return super.handleMessage(msg);
     await this.ready;
     // busy and idle around it, as the base kernel does for its own requests: a client's request is done
     // only with its reply and the idle status
-    const status = (state: 'busy' | 'idle') =>
+    const status = (state: 'idle') =>
       this.send(
         KernelMessage.createMessage({
           channel: 'iopub',
@@ -88,7 +112,8 @@ export class QuiriKernel extends BaseKernel {
           content: { execution_state: state }
         })
       );
-    status('busy');
+    // no busy: the reply is at once, and a busy/idle pair per request makes the kernel indicator flash when the page
+    // asks often (values beside lines, a stepping debugger); the idle is what ends the request for the page
     const r = await this.ask({ type: 'debug', data: msg.content });
     for (const e of (r.events as Record<string, unknown>[] | undefined) ?? []) this.debugEvent(e, msg.header);
     this.send(
@@ -98,6 +123,31 @@ export class QuiriKernel extends BaseKernel {
         session: msg.header.session,
         parentHeader: msg.header as never,
         content: (r.reply ?? { type: 'response', success: false, message: String(r.evalue ?? 'failed') }) as never
+      })
+    );
+    status('idle');
+  }
+  private async replyCommInfo(msg: KernelMessage.IMessage): Promise<void> {
+    const status = (state: 'idle') =>
+      this.send(
+        KernelMessage.createMessage({
+          channel: 'iopub',
+          msgType: 'status',
+          session: msg.header.session,
+          parentHeader: msg.header as never,
+          content: { execution_state: state }
+        })
+      );
+    // no busy: the reply is at once, and a busy/idle pair per request makes the kernel indicator flash when the page
+    // asks often (values beside lines, a stepping debugger); the idle is what ends the request for the page
+    const content = await this.commInfoRequest(msg.content as KernelMessage.ICommInfoRequestMsg['content']);
+    this.send(
+      KernelMessage.createMessage({
+        channel: 'shell',
+        msgType: 'comm_info_reply',
+        session: msg.header.session,
+        parentHeader: msg.header as never,
+        content
       })
     );
     status('idle');

@@ -52,6 +52,11 @@ r = await run('a + 1');
 check('a later cell sees the earlier definition', r.out.includes('6'), r);
 r = await run('import geo\ngeo.area 2');
 check('a module file beside the notebook is read (through the page)', r.status === 'ok' && r.out.includes('12'), r);
+// JupyterLite's BaseKernel never answers comm_info_request; quiri's kernel does
+const commInfo = await b.eval(
+  `Promise.race([${K}.requestCommInfo({}).then(m => m.content.status), new Promise(r => setTimeout(() => r('no answer'), 5000))])`
+);
+check('comm info is answered', commInfo === 'ok', commInfo);
 const comp = await b.eval(`${K}.requestComplete({ code: 'pri', cursor_pos: 3 }).then(m => m.content.matches)`);
 check('completion', Array.isArray(comp) && comp.includes('print'), comp);
 r = await run('nope + 1');

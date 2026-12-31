@@ -156,6 +156,7 @@ export async function magic(ses: Session, magicLine: string, rest: string, out: 
       break;
     case '%order':
       ses.order = args;
+      ses.pageKnown = true;
       break; // the cells' order on the page (sent by the notebook page)
     case '%cells': {
       // the code cells, in page order, with their sources: [[id, code], ...]

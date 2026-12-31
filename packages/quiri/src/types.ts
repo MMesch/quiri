@@ -575,6 +575,8 @@ const TYPE_LETTERS = 'abcdfghilopqstxyz'.split('');
 export class Printer {
   private names = new Map<TVar, string>();
   private counts = new Map<TVar, number>();
+  /** variables that occur inside a parameter's type (an effect variable is shown only then) */
+  private inParams = new Set<TVar>();
   private n = { t: 0, r: 0, e: 0, u: 0, n: 0 };
   private skolems = new Map<string, string>();
   /** allUnits: show unit variables even before a program uses units (for messages about units) */
@@ -582,17 +584,21 @@ export class Printer {
 
   /** Count variable occurrences first, so a lone effect variable can be left out. */
   scan(...ts: Type[]): this {
+    let inParam = 0;
     const go = (t: Type): void => {
       t = prune(t);
       switch (t.t) {
         case 'var':
           this.counts.set(t.v, (this.counts.get(t.v) ?? 0) + 1);
+          if (inParam) this.inParams.add(t.v);
           return;
         case 'con':
           t.args.forEach(go);
           return;
         case 'fun':
+          inParam++;
           go(t.from);
+          inParam--;
           go(t.eff);
           go(t.to);
           return;
@@ -789,7 +795,9 @@ export class Printer {
     const labels = fields.map(([l]) => l);
     let tl = '';
     if (tail.t === 'var' && (this.counts.get(tail.v) ?? 0) > 1) tl = this.name(tail.v, 'e');
-    if (!labels.length) return tl ? `<${tl}>` : '';
+    // an effect variable never inside a parameter's type can be any effect, the same as none: count n acc, whose
+    // recursion ties its two arrows together, is Num -> Num -> Num, not Num -> <e> Num -> <e> Num
+    if (!labels.length) return tl && tail.t === 'var' && this.inParams.has(tail.v) ? `<${tl}>` : '';
     return `<${labels.join(', ')}${tl ? ` | ${tl}` : ''}>`;
   }
 }

@@ -62,7 +62,8 @@ export class Reactive {
       reports: true,
       mode: 'run'
     };
-    return [hello, ...this.cells(d.cells)];
+    // no cells (the kernel opening the comm itself, before the page has sent any): the page's order stays as it is
+    return [hello, ...(Array.isArray(d.cells) && d.cells.length ? this.cells(d.cells) : [])];
   }
 
   /** the notebook's cells (after an edit): the facts of those whose source is new */

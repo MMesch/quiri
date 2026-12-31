@@ -455,7 +455,11 @@ export class Session {
   selfPlanning = true;
 
   /** The notebook's code cells, in page order, with their sources (from the run-plan comm, or %cells). */
+  /** whether the notebook told the session its cells' order (setCells); until then, order is the order they ran in, and
+   *  a cell sees every other cell's definitions (a kernel that was restarted, or a page without the cell protocol) */
+  pageKnown = false;
   setCells(cells: [string, string][]): void {
+    this.pageKnown = true;
     this.order = cells.map(([id]) => id);
     this.sources = new Map(cells);
   }

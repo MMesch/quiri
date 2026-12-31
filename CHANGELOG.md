@@ -63,6 +63,9 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- A restarted kernel no longer loses the notebook's order: it reopens jupyterlab-reactive's connection itself, so
+  the cell graph and the reruns come back, and until the order is known a cell sees every definition that has run
+  (no false "defined further down").
 - Stop works in JupyterLite: a run stops before its next definition or expression. A single long computation
   stops too: after a second and a half the worker is started again, and the cells that had run are run again,
   so their names are back.

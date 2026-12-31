@@ -16,7 +16,7 @@ All from the repository root unless noted.
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
 | TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
-| Unit tests (133, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
+| Unit tests (134, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
@@ -111,6 +111,16 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   and a run report after each run (names whose value or printed type changed, from the cell records'
   `vals` and `types`). While that comm is open the session does not plan (`selfPlanning` false) and the
   old run-plan messages (`jupyter.run_plan`, jupyterlab-mobile) are not sent.
+  The page order comes only from the notebook's cell list (`setCells`, through that comm, or `%order`/`%cells`):
+  until then `session.pageKnown` is false and the order is the order cells ran in, so a cell sees every other cell's
+  definitions and nothing is said to be "further down" (cells.ts `above`, `below`, `laterHint`). jupyterlab-reactive
+  opens its comm when the notebook connects, not after a kernel restart or change, so the JupyterLite kernel opens it
+  itself 1.5 s after starting if the page has not (`offerReactive`, as its PROTOCOL.md allows; through `handleComm`
+  with the last request's header, since JupyterLite routes kernel messages by the parent's session); the page adopts
+  it and sends the cells. An open with no cells leaves the page order alone. After a restart this works; after a
+  kernel change the page has no target on the new connection (jupyterlab-reactive#4). JupyterLite's BaseKernel never
+  answers `comm_info_request`, so the kernel does (`replyCommInfo`). Instant replies (debug, comm info) are followed
+  by an idle only, no busy, so frequent requests don't make the kernel indicator flash.
 - Both kernels speak the Jupyter Debug Protocol (`src/debug.ts`, shared): breakpoints, `inlineValues`
   (jupyterlab-mobile's custom request: values beside lines, from the session's line values; also without a
   debug session, announced as `inline_values` in the kernel info), and stops as a replay of a recording.
@@ -134,8 +144,9 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   `site/test/build-test-site.sh OUT [EXTENSION...]`, with `site/test/cdp.mjs` as their Chrome client),
   `site/test/jupyterlab-debugger.mjs` (JupyterLab's
   debugger UI on a 0.10 site; headless Chrome needs focus emulation, or JupyterLab never has a current
-  notebook), `site/test/mobile-debugger.mjs PORT [quiri|xpython]` (jupyterlab-mobile's debugger in a phone
-  viewport with touch events, and its values beside lines at desktop size) and `test_debugger` (server).
+  notebook), `site/test/mobile-debugger.mjs PORT [quiri|quiri-page|xpython]` (jupyterlab-mobile's debugger in a phone
+  viewport with touch events: Step through beside a cell, breakpoints, Next, Into, Out, Variables; and its values
+  beside lines at desktop size) and `test_debugger` (server).
   `inlineValues` text is the value alone, as is fullText, with the defined name in `name`: the line itself starts with
   the name (`a := x`), so `a = 1` beside it said the name twice. jupyterlab-mobile's spec leaves the text to the kernel.
   Where jupyterlab-mobile shows values in a cell (`.jpm-dbg-value`), quiri's own hints hide (CSS `:has`).

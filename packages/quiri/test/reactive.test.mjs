@@ -193,3 +193,20 @@ test('a long cell gives the page a turn between its items', async () => {
   await done;
   assert.ok(firedBeforeEnd);
 });
+
+test('without the page order (a restarted kernel), a cell sees what ran, and nothing is said to be further down', async () => {
+  const s = await newSession();
+  const o = [];
+  const exec = async (code, cellId) => {
+    o.length = 0;
+    const r = await s.execute(code, { log: t => o.push(t), display: b => o.push(String(b['text/plain'])) }, { cellId });
+    return r.status === 'ok' ? o.join('') : r.evalue;
+  };
+  // the page has the square cell above; it is run second
+  const first = await exec('xs := [1, 2, 3] |> map square', 'use');
+  assert.match(first, /unknown name 'square'/);
+  assert.doesNotMatch(first, /further down/);
+  await exec('square x := x * x', 'def');
+  assert.equal(await exec('xs := [1, 2, 3] |> map square', 'use'), '');
+  assert.equal(await exec('xs', 'show'), '[1, 4, 9]');
+});

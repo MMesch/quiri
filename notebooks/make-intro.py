@@ -13,7 +13,7 @@ quiri is a small ML-style language: strongly typed, purely functional, with **ro
 
 Tap **Run** on each cell, from top to bottom (with a keyboard, Shift+Enter). Tap the code to change it, then Run again.
 
-After a cell runs, each definition's value is shown faintly at the end of its line (tap it to see all of it), and the **step** button on the selected cell runs it one definition at a time, showing each value as it goes.
+After a cell runs, each definition's value is shown faintly at the end of its line (tap it to see all of it). To follow a cell line by line, use the debugger: on a phone, **Step through** beside a cell's run button; on a computer, JupyterLab's debugger (the bug in the toolbar). It goes into functions too, also into one defined in another cell.
 
 quiri works out the type of everything you define, so you rarely write one. In this tour each definition shows its type underneath: the first line of the first cell, `%types on`, asks for that. Other notebooks hide types to keep the page quiet. There, end a definition with `?` to see its type (`xs := [1, 2, 3] ?`), or tap a name. With `??` it shows the value too.
 """)

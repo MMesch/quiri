@@ -70,11 +70,14 @@ export function diff(ses: Session, before: Snapshot): Delta {
 
 /** Cells on the page above this one, in order (cells not yet placed count as below everything). */
 export function above(ses: Session, id: string): string[] {
+  // the page's order unknown (the order is just the order cells ran in): every other cell is 'above'
+  if (!ses.pageKnown) return ses.order.filter(c => c !== id && ses.cells.has(c));
   const i = ses.order.indexOf(id);
   return (i < 0 ? ses.order : ses.order.slice(0, i)).filter(c => ses.cells.has(c));
 }
 
 export function below(ses: Session, id: string): string[] {
+  if (!ses.pageKnown) return ses.order.filter(c => c !== id && ses.cells.has(c)); // the page's order unknown
   const i = ses.order.indexOf(id);
   return i < 0 ? [] : ses.order.slice(i + 1).filter(c => ses.cells.has(c));
 }
@@ -98,7 +101,7 @@ export function label(ses: Session, id: string): string {
 }
 
 export function laterHint(ses: Session, name: string): string | undefined {
-  if (!ses.current) return undefined;
+  if (!ses.current || !ses.pageKnown) return undefined; // without the page's order, no cell is known to be lower
   const i = ses.order.indexOf(ses.current);
   for (const c of [...ses.order.slice(0, Math.max(i, 0))].reverse()) {
     // the nearest cell above that defines it
