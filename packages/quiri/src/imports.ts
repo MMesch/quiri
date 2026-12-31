@@ -36,8 +36,9 @@ export async function importModule(
   out: Output,
   asked = false
 ): Promise<void> {
-  if (!MODULES[it.module] || (FILE_MODULES.has(it.module) && !ses.moduleFiles.has(it.module)))
-    await loadModuleFile(ses, it);
+  // a file module is read again on every import: a cell that runs again starts from the state before it
+  // (without the module's names), and the file may have changed
+  if (!MODULES[it.module] || FILE_MODULES.has(it.module)) await loadModuleFile(ses, it);
   const mod = MODULES[it.module];
   if (mod && !FILE_MODULES.has(it.module)) {
     await ses.loadRuntimes(it.module);
@@ -146,9 +147,9 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
         .join(', ')}`,
       it.at
     );
-  if (ses.moduleFiles.has(it.module)) return;
+  if (ses.moduleFiles.has(it.module)) return; // a file that imports itself, while it loads
   ses.moduleFiles.add(it.module);
-  FILE_MODULES.add(it.module); // also stops a file that imports itself
+  FILE_MODULES.add(it.module);
   const names: string[] = [];
   // the module's definitions are visible outside only under its name (geo.make): what the notebook had under
   // the same bare names is put back afterwards, and the module's own bare names go
@@ -201,6 +202,7 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
   } finally {
     [ses.runCode, ses.sourceName, ses.checker.modulePrefix] = was;
     ses.checker.moduleSpec = undefined;
+    ses.moduleFiles.delete(it.module);
   }
   // the module line: what it lists is defined here, and a listed value has a written signature
   if (spec) {

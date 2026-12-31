@@ -133,3 +133,49 @@ test('cells ending in ? (show my type) still count as defining their names, for 
   const again = await run('a'); // a changed: b and c use it
   assert.deepEqual(again.rerun, ['b', 'c']);
 });
+
+test('cell facts: a class defines its methods; an instance uses its class, its type and what its methods call', async () => {
+  const { cellFacts } = await import('../lib/names.js');
+  const cls = cellFacts('class Shaped a =\n  area2 : a -> Num\n  label : a -> Str');
+  assert.deepEqual(cls.defines, ['Shaped', 'area2', 'label']);
+  const inst = cellFacts(
+    'instance Shaped Shape =\n  area2 s := area s\n  label s := match s with | Circle r -> "c" | Rect w h -> "r"'
+  );
+  for (const n of ['Shaped', 'Shape', 'area', 'Circle', 'Rect']) assert.ok(inst.uses.includes(n), n);
+  assert.ok(cellFacts('f : geo.Box -> Num\nf b := 1').uses.includes('geo')); // a module's type in a signature
+  assert.ok(cellFacts('z := stats.( mean xs )').uses.includes('stats')); // a local open
+  assert.ok(cellFacts('g s := match s with | Circle r -> r').uses.includes('Circle')); // a constructor in a pattern
+});
+
+test('editing a class reruns the cell with its instance (the planner sees the class)', async () => {
+  const { run, order } = await nb();
+  await order(['t', 'c', 'i']);
+  await run('t', 'type Shape = Circle Num | Square Num');
+  await run('c', 'class Shaped a =\n  size : a -> Num');
+  await run('i', 'instance Shaped Shape =\n  size s := match s with | Circle r -> r | Square a -> a');
+  const r = await run('c', 'class Shaped a =\n  size : a -> Num\n  sides : a -> Num');
+  assert.deepEqual(r.rerun, ['i']);
+});
+
+test('running the import of a file module again keeps its names, and reads the file anew', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'quiri-mod-'));
+  writeFileSync(join(dir, 'geo.qi'), 'twice : Num -> Num\ntwice x := 2 * x\n');
+  const s = await newSession(dir);
+  const go = async (id, code) => {
+    const out = [];
+    const r = await s.execute(
+      code,
+      { log: t => out.push(String(t)), display: d => out.push(d['text/plain']) },
+      { cellId: id }
+    );
+    return r.status === 'ok' ? out.join('') : r.traceback.join(' ');
+  };
+  await go('a', 'import geo');
+  assert.match(await go('b', 'geo.twice 5'), /^10/);
+  writeFileSync(join(dir, 'geo.qi'), 'twice : Num -> Num\ntwice x := 3 * x\n');
+  await go('a', 'import geo');
+  assert.match(await go('b', 'geo.twice 5'), /^15/);
+});

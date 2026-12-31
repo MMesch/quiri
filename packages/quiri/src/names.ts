@@ -3,7 +3,7 @@
 // (which library names a notebook uses) and, later, an in-browser language server.
 import { MODULES } from './modules.js';
 import { BUILTINS } from './prelude.js';
-import { lex, parseItem, splitItems, type Expr, type Item, type Pat } from './syntax.js';
+import { lex, parseItem, splitItems, type Expr, type Item, type Pat, type TypeAst } from './syntax.js';
 
 /** The items of a cell, parsed; a magic first line (%types on) is skipped, a trailing ? removed.
  *  Items that do not parse are left out (a cell being typed still yields the rest). */
@@ -57,6 +57,9 @@ export function itemDefines(it: Item): string[] {
       return [it.name, ...it.ctors.map(c => c.name)];
     case 'effect':
       return [it.name, ...it.ops.map(o => o.name)];
+    case 'class':
+      // the class and its methods: a cell with an instance of it, or one calling a method, needs this cell
+      return [it.name, ...it.methods.map(m => m.name)];
     case 'import':
       return [it.alias];
     case 'use':
@@ -137,7 +140,11 @@ function namesUsedNow(code: string): Set<string> {
       x.forEach(walk);
       return;
     }
-    if ((x.k === 'var' || x.k === 'con' || x.k === 'tcon') && typeof x.name === 'string') out.add(x.name);
+    if ((x.k === 'var' || x.k === 'con' || x.k === 'tcon' || x.k === 'pcon') && typeof x.name === 'string')
+      out.add(x.name);
+    if (x.k === 'instance') out.add(x.cls); // the class it is an instance of
+    if (x.k === 'tcls') for (const [cls] of x.cls) out.add(cls);
+    if (x.k === 'open') out.add(x.module);
     if (x.k === 'handle') for (const o of x.ops ?? []) out.add(o.op);
     if (x.k === 'sig' || x.k === 'def') out.add(x.name); // a signature and its definition go together
     for (const [k, v] of Object.entries(x)) if (k !== 'at') walk(v);
@@ -162,6 +169,8 @@ export function freeNames(items: Item[]): Set<string> {
         into.add(p.name);
         return;
       case 'pcon':
+        // a constructor matched in a pattern is used (its type's cell comes first)
+        if (!top.has(p.name) && !into.has(p.name.split('.')[0])) free.add(p.name);
         p.args.forEach(a => patNames(a, into));
         return;
       case 'plist':
@@ -182,11 +191,25 @@ export function freeNames(items: Item[]): Set<string> {
     const head = name.split('.')[0];
     if (!bound.has(head) && !top.has(name)) free.add(name);
   };
+  /** the type names and classes a type mentions (Shape, geo.Box, Additive a => ...) are used too */
+  const typeUses = (t: TypeAst | undefined): void => {
+    if (!t || typeof t !== 'object') return;
+    if (t.k === 'tcon' && !top.has(t.name)) free.add(t.name);
+    if (t.k === 'tcls') for (const [cls] of t.cls) if (!top.has(cls)) free.add(cls);
+    for (const v of Object.values(t))
+      if (Array.isArray(v)) v.forEach(x => (Array.isArray(x) ? x.forEach(y => typeUses(y)) : typeUses(x)));
+      else if (v && typeof v === 'object' && 'k' in v) typeUses(v as TypeAst);
+  };
   const expr = (e: Expr, bound: Set<string>): void => {
     switch (e.k) {
       case 'var':
       case 'con':
         use(e.name, bound);
+        return;
+      case 'open':
+        // stats.( ... ): the module is used; inside, free names may be the module's (counted as used too)
+        use(e.module, bound);
+        expr(e.body, bound);
         return;
       case 'lam':
         expr(e.body, bind(bound, e.params));
@@ -253,6 +276,26 @@ export function freeNames(items: Item[]): Set<string> {
         break;
       case 'law':
         expr(it.body, new Set(it.params.map(p => p.name)));
+        it.params.forEach(p => typeUses(p.ty));
+        break;
+      case 'sig':
+        typeUses(it.ty);
+        break;
+      case 'type':
+        it.ctors.forEach(c => c.args.forEach(typeUses));
+        break;
+      case 'effect':
+        it.ops.forEach(o => typeUses(o.ty));
+        break;
+      case 'class':
+        it.methods.forEach(m => typeUses(m.ty));
+        for (const l of it.laws) expr(l.body, new Set(l.params.map(p => p.name)));
+        break;
+      case 'instance':
+        // the class, the type, and what the method bodies call
+        if (!top.has(it.cls)) free.add(it.cls);
+        typeUses(it.ty);
+        for (const d of it.defs) expr(d.body, bind(new Set(), d.params));
         break;
       case 'proof': {
         const ps = new Set(it.params.map(p => p.name));

@@ -965,6 +965,7 @@ export class Session {
 
   /** import physics: no library module has that name, so it is the file physics.qi next to the program.
    *  Its definitions run once, here, and are kept under physics.name like a library module's. */
+  /** file modules being loaded right now (a file that imports itself stops there) */
   moduleFiles = new Set<string>();
   /** definitions (for proofs to unfold) and proved equations, by name */
   defAsts = new Map<string, Extract<Item, { k: 'def' }>>();
