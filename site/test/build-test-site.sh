@@ -6,6 +6,9 @@
 #   python3 -m http.server 8811 -d OUT &   node site/test/jupyterlab-debugger.mjs 8811
 # Needs python with jupyterlab 4.6 and jupyterlite-core 0.10 (the debuggers need 0.10).
 set -euo pipefail
+# the site needs JupyterLite 0.10 (JupyterLab's debugger, debug requests); an older one builds a site without them
+lite=$(jupyter lite --version 2>/dev/null || echo none)
+case "$lite" in 0.10.*) ;; *) echo "jupyterlite-core 0.10 is needed (found $lite): pip install 'jupyterlite-core==0.10.0a1'" >&2; exit 1 ;; esac
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 out="$(realpath -m "$1")"; shift
 work="$(mktemp -d)"

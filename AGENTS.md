@@ -309,12 +309,13 @@ What made compiled quiri fast (all outside built apps too):
 - `build-vendor.mjs` needs network access to npm (simple-statistics, apache-arrow).
 - The preview host of the site allows 512 files; the build removes unneeded files (among them the 90
   per-plugin settings schemas: JupyterLite reads only `all.json` and `all_federated.json`) and fails above
-  512 (currently 428; 443 with both extensions). Module runtimes, libraries and help texts are files of their own in the kernel.
+  512 (436 with both extensions). Module runtimes, libraries and help texts are files of their own in the kernel.
 - The companion extensions jupyterlab-mobile and jupyterlab-reactive are not in this repository, built or
   otherwise: `site/fetch-extensions.sh` downloads their wheels from PyPI into `site/_build/ext` (skipped while
   they are not published) and `site/build.sh` includes them; `SITE_EXTENSIONS="path ..."` adds local
   labextension folders or wheels. The site works without them.
-- The site is built with JupyterLite 0.10 (alpha, pinned exactly: `jupyterlite-core==0.10.0a1`), which routes
+- The site is built with JupyterLite 0.10 (alpha, pinned exactly: `jupyterlite-core==0.10.0a1`; `site/build.sh` and
+  `build-test-site.sh` stop with any other version, since a 0.8 build silently lacks JupyterLab's debugger), which routes
   debug requests, ships JupyterLab's debugger and gives xeus-python real pauses. Its JupyterLab renders only
   the cells on screen, so `site/test/smoke.mjs` counts cells, runs and errors from the notebook model, not
   the page; and like every headless test here it needs focus emulation, or `notebook:run-all-cells` may find

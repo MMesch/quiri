@@ -8,6 +8,9 @@
 # site/fetch-extensions.sh put in site/_build/ext, and any labextension folders or wheels listed in
 # SITE_EXTENSIONS (space-separated paths), are included.
 set -euo pipefail
+# the site needs JupyterLite 0.10 (JupyterLab's debugger, debug requests); an older one builds a site without them
+lite=$(jupyter lite --version 2>/dev/null || echo none)
+case "$lite" in 0.10.*) ;; *) echo "jupyterlite-core 0.10 is needed (found $lite): pip install 'jupyterlite-core==0.10.0a1'" >&2; exit 1 ;; esac
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 bash "$root/build.sh"
 node "$root/notebooks/tools/add-imports.mjs" "$root"/notebooks/content/*.ipynb > /dev/null
