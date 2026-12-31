@@ -438,7 +438,7 @@ So each law ends in one of three results:
 | result | means |
 |---|---|
 | `proved` | true for every value (that meets the law's conditions) |
-| `not proved; held for 300 random values` | evidence, not certainty |
+| `not proved; held for 300 random values` | probably true, but not certain |
 | `fails for x = …` | false, and here is a value that shows it |
 """)
 l.md("""
@@ -560,7 +560,7 @@ law energyNonNegative2 (m : Num where it > 0) v :
 l.md("""
 ## Step 7: tested, not proved
 
-The solver knows nothing about the sum of a list, or how a mean compares with its elements. These laws can only be tested. Three hundred passing cases are good evidence, but they are not a proof: a proof covers every case. The [induction](induction.ipynb) notebook proves the first one, with a proof you write step by step.
+The solver knows nothing about the sum of a list, or how a mean compares with its elements. These laws can only be tested. Three hundred passing cases make a law believable, but they are not a proof: a proof covers every case. The [induction](induction.ipynb) notebook proves the first one, with a proof you write step by step.
 """)
 l.code("""
 law sumOfAppend (xs ys : List Num) :

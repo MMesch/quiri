@@ -13,9 +13,26 @@ The [proofs](proofs.ipynb) notebook let the compiler prove facts about values, a
 This notebook shows the correspondence with ordinary quiri types, before any facts about numbers: the plain logic of *and*, *or*, *if … then*, *true*, *false* and *not*. Nothing new is added to the language. Every proof below is a function, and the type checker is the proof checker.
 """)
 n.md(r"""
+## What "evidence" means here
+
+In school logic a statement is simply true or false. Here a statement counts as true when you can **show** it, by handing over something that demonstrates it. That something is called the **evidence**.
+
+A train ticket is a good picture. "I have a seat on the 9:00 train to Paris" is shown by the ticket: give it to the conductor and the claim is settled. Without a ticket, nothing shows it.
+
+For types, the evidence is simply **a value of the type**. The type `Num` says "there is a number", and `3` shows it. A record type says "there is something with these fields", and a record that has them shows it. Here is the ticket as a type and a value; the compiler checks that the value really fits the type, as a conductor checks the ticket:
+""")
+n.code(r"""
+seat : { train : Str, car : Num, place : Num }
+seat := { train = "9:00 to Paris", car = 7, place = 42 }
+""")
+n.md(r"""
+So **proving a statement means writing a value of its type**, and the type checker confirms the proof. A type that has no values at all is a statement that can never be shown; Step 5 makes one.
+
+Statements like `Num` are easy: you just write a value. Logic starts with type variables. A letter such as `a` stands for a statement we know nothing about, so its evidence can't be made from nothing. A program can only pass on, combine or take apart evidence it is given. That is why every proof below is a function: it says what you can show *if* you are handed evidence for something else.
+
 ## Step 1: implication is a function
 
-Read a type variable such as `a` as a statement that may be true or false: "it rains", "the street is wet". A value of type `a` is evidence that `a` holds.
+Read a type variable such as `a` as a statement that may be true or false: "it rains", "the street is wet". A value of type `a` is the evidence that `a` holds, as above.
 
 A function of type `a -> b` turns any evidence for `a` into evidence for `b`. That is exactly what **"if a, then b"** means. So the arrow is implication, and a function is a proof of one.
 

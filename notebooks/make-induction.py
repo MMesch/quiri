@@ -12,11 +12,11 @@ n.code("""
 law sumOfAppend (xs ys : List Num) : sum (append xs ys) == sum xs + sum ys
 """)
 n.md("""
-A test is good evidence, not a proof. Here you write the proof, and the compiler checks it: every step, one at a time.
+A test makes a law believable; it doesn't prove it. Here you write the proof, and the compiler checks it: every step, one at a time.
 
 ## Statements as types, proofs as programs
 
-In languages with **dependent types** (Agda, Lean, Idris, Coq) a type can speak of values. A statement such as "for every list `xs` and `ys`, `sum (append xs ys)` equals `sum xs + sum ys`" is then a type, and a proof of it is a program of that type: give it any `xs` and `ys`, and it produces evidence that the equation holds. Checking the proof is type checking the program.
+In languages with **dependent types** (Agda, Lean, Idris, Coq) a type can speak of values. A statement such as "for every list `xs` and `ys`, `sum (append xs ys)` equals `sum xs + sum ys`" is then a type, and a proof of it is a program of that type: give it any `xs` and `ys`, and it produces a value that shows the equation holds (the [Curry–Howard](curry-howard.ipynb) notebook explains how a value can show a fact). Checking the proof is type checking the program.
 
 quiri already has types that speak of values: `(xs : List a) -> List a where length it == length xs` says something about every list. A `proof` goes further: its statement is an equation for every value of its parameters, and its body is a program by cases, whose recursion is a proof by induction. It reads as a chain of equal terms, the way you would write it on paper.
 
