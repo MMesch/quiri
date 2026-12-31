@@ -38,6 +38,8 @@ export const DOCS: Record<string, string> = {
   // core: numbers
   sqrt: 'square root (units halve)',
   abs: 'size without sign; |z| of a complex number',
+  slider:
+    'slider lo hi v is v; as a whole definition (t := slider 0 9 3, plain numbers) its cell shows a slider: moving it writes the number into the cell and runs it again, and the cells that use t follow',
   round: 'nearest whole number',
   floor: 'whole number at or below',
   ceil: 'whole number at or above',

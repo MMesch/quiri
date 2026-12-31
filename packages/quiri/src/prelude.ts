@@ -92,6 +92,9 @@ export const BUILTINS: [string, string, string][] = [
   // numbers
   ['sqrt', '(x : Num<u^2> where x >= 0) -> Num<u> where it >= 0 && (x > 0 implies it > 0)', 'Math.sqrt'],
   ['abs', '(x : Num<u>) -> Num<u> where it >= 0 && (it == x || it == 0 - x)', 'Math.abs'],
+  // a number set by a slider: `t := slider 0 9 3` is 3, and its cell shows a slider that writes the number back into
+  // the cell and runs it again (the session shows it: sliderOf)
+  ['slider', 'Num<u> -> Num<u> -> Num<u> -> Num<u>', 'lo=>hi=>v=>v'],
   ['round', 'Num -> Num', 'Math.round'],
   ['floor', 'Num -> Num', 'Math.floor'],
   ['ceil', 'Num -> Num', 'Math.ceil'],

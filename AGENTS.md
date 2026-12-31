@@ -133,6 +133,12 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   `inlineValues` text is the value alone, as is fullText, with the defined name in `name`: the line itself starts with
   the name (`a := x`), so `a = 1` beside it said the name twice. jupyterlab-mobile's spec leaves the text to the kernel.
   Where jupyterlab-mobile shows values in a cell (`.jpm-dbg-value`), quiri's own hints hide (CSS `:has`).
+- Sliders bound to names: a whole definition `t := slider 0 9 3` with plain numbers (session `sliderOf`) also displays
+  `BIND_MIME` (apps.ts) with name, min, max and value; `slider lo hi v` itself is just v. The extension's
+  `bind-plugin.ts` draws it; on release it writes the number into the cell's own text (`withValue`, so the saved
+  notebook keeps it) and runs that cell with `NotebookActions.runCells` (the selection stays); the cells that use the
+  name follow through jupyterlab-reactive. Test: `site/test/bind.mjs PORT [KERNEL]` on a test site with
+  jupyterlab-reactive.
 - Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
   renderer come from different bundles. The server kernel cannot share them: it shows a note instead.
 - In a regular JupyterLab a chart that fills its container makes the output grow without end, so the

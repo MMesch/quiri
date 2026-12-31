@@ -1,6 +1,8 @@
 // Apps made by a notebook, kept on the page until the notebook's renderer draws them (a function cannot
 // travel in an output; the output carries the app's id).
 export const APP_MIME = 'application/vnd.quiri.app+json';
+/** a slider bound to a notebook name (`t := slider 0 9 3`; jupyter's bind-plugin.ts draws it) */
+export const BIND_MIME = 'application/vnd.quiri.bind+json';
 // The maps live on globalThis: the kernel that registers an app and the renderer that draws it can come
 // from different bundles (two JupyterLab extensions), each with its own copy of this module.
 const shared = globalThis as unknown as {

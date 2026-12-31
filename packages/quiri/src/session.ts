@@ -13,7 +13,7 @@ import { BUILTINS, PRELUDE, RUNTIME } from './prelude.js';
 import { LIBRARY_NAMES, MODULES, qualified, resolveModules } from './modules.js';
 import { CF_UNITS } from './grids.js';
 import { LAZY_RUNTIME } from './lazy.js';
-import { registerApp, registerScene, APP_MIME } from './apps.js';
+import { registerApp, registerScene, APP_MIME, BIND_MIME } from './apps.js';
 import { AD_RUNTIME } from './ad.js';
 import { Memo } from './memo.js';
 import { Provenance } from './why.js';
@@ -212,6 +212,20 @@ import * as magics from './magics.js';
 import * as assist from './assist.js';
 /** modules that are the user's own .qi files (MODULES is shared by every session) */
 export const FILE_MODULES = new Set<string>();
+
+/** A definition `name := slider lo hi v` with plain numbers: shown as a slider bound to the name (BIND_MIME) */
+function sliderOf(it: Extract<Item, { k: 'def' }>): { min: number; max: number; value: number } | undefined {
+  if (it.params.length) return undefined;
+  const num = (e: Expr): number | undefined =>
+    e.k === 'num' && !e.imag ? e.v : e.k === 'neg' ? (n => (n === undefined ? n : -n))(num(e.e)) : undefined;
+  const e = it.body;
+  if (e.k !== 'app' || e.fn.k !== 'app' || e.fn.fn.k !== 'app' || e.fn.fn.fn.k !== 'var') return undefined;
+  if (e.fn.fn.fn.name !== 'slider') return undefined;
+  const [min, max, value] = [num(e.fn.fn.arg), num(e.fn.arg), num(e.arg)];
+  return min === undefined || max === undefined || value === undefined || !(max > min)
+    ? undefined
+    : { min, max, value };
+}
 
 export class Session {
   checker!: Checker;
@@ -878,6 +892,11 @@ export class Session {
       if (it.k === 'bind') this.memo.forget(it.name);
     }
     if (src && out !== SILENT) this.why.record(it, src); // the notebook's own names, not the prelude's
+    // t := slider 0 9 3: a slider bound to the name (jupyter's bind renderer writes its number back into the cell)
+    if (it.k === 'def' && out !== SILENT && this.current && !this.definedAt.has('slider')) {
+      const b = sliderOf(it);
+      if (b) out.display({ [BIND_MIME]: { name: it.name, ...b }, 'text/plain': `${it.name} = ${b.value}` });
+    }
     if (it.k === 'bind') value = await value;
     for (const sp of spies.values())
       if (sp.hits > 3) out.log(`${sp.label}: ${sp.hits} values passed; the first 3 are shown\n`, 'stdout');
