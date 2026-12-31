@@ -63,6 +63,8 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- In a cell paused in the debugger, quiri's own values beside lines stay hidden: at the first stop they showed the values
+  of the last full run (lines below the pause included) until jupyterlab-mobile's first value came, then vanished.
 - Stepping through a cell whose names other cells use works again: those cells (re-run by the notebook as soon as the
   paused cell has run) no longer take over the debugger. Before, a pause on `square` in intro jumped to `square`'s
   calls from other cells (x = 5, 6, 7 …) and the highlight stopped following Next.
