@@ -183,7 +183,7 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   only when the session could inline it (plain parameters, not recursive, at most 30 nodes); the rest
   carry just their JavaScript and arity (this took compiled.js from 301 to 100 KB). So far: stats, lazy, bayes (its inference;
   the distributions stay built in, and a library may add to a module that has built-in members).
-- What the code rests on (verify.ts, session.ts, magics.ts): an unproved obligation carries `known` (the reasons of
+- What the code rests on (verify.ts, session.ts, trust.ts): an unproved obligation carries `known` (the reasons of
   the facts the solver had, from `prove`, only when it fails; conditions and guards say their text, `said`).
   `session.trust` keeps per definition and law what is proved, checked at run time, only tested, and whether a
   self-recursive function ends; `%trust` reports it (`trust.ts` `trustReport`, a file loaded only when asked for). `contractChange` (trust.ts, loaded
