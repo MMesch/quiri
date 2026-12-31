@@ -12,6 +12,18 @@ export function cellItems(code: string): Item[] {
   for (const [line0, raw] of splitItems(code)) {
     let text = raw;
     if (/^\s*%/.test(text)) {
+      // the code after %type, %js or %why: what it uses must run first, like any other cell's (an expression only,
+      // so these never define anything)
+      const m = /^(\s*%(?:type|js|why)\b)(.*\S[\s\S]*)$/.exec(text);
+      if (m) {
+        try {
+          const it = parseItem(' '.repeat(m[1].length) + m[2], line0);
+          if (it.k === 'expr') out.push(it);
+        } catch {
+          /* not (yet) valid */
+        }
+        continue;
+      }
       if (!/^\s*%(types|units|proofs|notes|values)\b/.test(text)) continue;
       text = text.replace(/^\s*%[^\n]*/, m => ' '.repeat(m.length));
     }

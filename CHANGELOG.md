@@ -63,6 +63,8 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- `%type`, `%js` and `%why` cells take part in reactivity: running `%type stats.mean` first runs the cell that
+  imports `stats` (it said the name was not defined before), and they run again when what they show changes.
 - Scrolling no longer lights the kernel indicator: markdown drawn again as it scrolls into view takes its `{{ }}`
   values from those already known (until code runs), and the editor's own requests to the in-browser kernel (values
   beside lines, problems as you type) are answered without a busy state.

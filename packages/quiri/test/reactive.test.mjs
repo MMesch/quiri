@@ -210,3 +210,26 @@ test('without the page order (a restarted kernel), a cell sees what ran, and not
   assert.equal(await exec('xs := [1, 2, 3] |> map square', 'use'), '');
   assert.equal(await exec('xs', 'show'), '[1, 4, 9]');
 });
+
+test('%type, %why and %js run the cells their code needs first, and follow them', async () => {
+  const s = await newSession();
+  const o = { log() {}, display() {} };
+  const cells = [
+    ['i', 'import stats'],
+    ['a', 'sq x := x * x'],
+    ['t', '%type stats.mean'],
+    ['u', '%type sq 3'],
+    ['w', 'total := sq 4'],
+    ['y', '%why total']
+  ];
+  const run = id => s.execute(cells.find(c => c[0] === id)[1], o, { cellId: id });
+  await s.execute('%cells\n' + JSON.stringify(cells), o);
+  assert.deepEqual((await run('t')).rerun, ['i', 't']); // only the import
+  assert.deepEqual((await run('u')).rerun, ['a', 'u']);
+  assert.deepEqual((await run('y')).rerun, ['a', 'w', 'y']);
+  for (const id of ['i', 'a', 't', 'u', 'w', 'y']) assert.equal((await run(id)).status, 'ok', id);
+  cells[1][1] = 'sq x := x * x * 1';
+  await s.execute('%cells\n' + JSON.stringify(cells), o);
+  const again = await run('a'); // sq changed: the %type cell and what uses total follow
+  assert.deepEqual(again.rerun, ['u', 'w', 'y']);
+});
