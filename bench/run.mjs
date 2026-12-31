@@ -153,6 +153,13 @@ function sizes() {
     out['jupyterlite kernel, loaded later'] = sized(
       Buffer.concat(files.filter(f => !atStart(f)).map(f => readFileSync(join(lite, f))))
     );
+    // the kernel's Web Worker (static/quiri/worker): worker.js at start, its chunks when a module or help needs them
+    const wdir = join(lite, 'quiri/worker');
+    if (existsSync(wdir)) {
+      const wf = readdirSync(wdir).filter(f => f.endsWith('.js'));
+      out['jupyterlite worker at start'] = sized(readFileSync(join(wdir, 'worker.js')));
+      out['jupyterlite worker, all files'] = sized(Buffer.concat(wf.map(f => readFileSync(join(wdir, f)))));
+    }
   }
   return out;
 }

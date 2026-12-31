@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# A JupyterLite test site for the browser tests in site/test (debug-lite, jupyterlab-debugger, mobile-debugger):
+# A JupyterLite test site for the browser tests in site/test (debug-lite, jupyterlab-debugger, mobile-debugger, worker-host):
 # quiri's two extensions from this checkout, any further extensions given (labextension folders or wheels, such
-# as jupyterlab-mobile's), and a test notebook quiri.ipynb. Build quiri first (npm run build).
+# as jupyterlab-mobile's), a test notebook quiri.ipynb and a module file geo.qi. Build quiri first (npm run build).
 #   bash site/test/build-test-site.sh OUT [EXTENSION...]
 #   python3 -m http.server 8811 -d OUT &   node site/test/jupyterlab-debugger.mjs 8811
 # Needs python with jupyterlab 4.6 and jupyterlite-core 0.10 (the debuggers need 0.10).
@@ -23,6 +23,8 @@ json.dump({"nbformat": 4, "nbformat_minor": 5,
            "cells": [{"cell_type": "code", "id": f"c{i + 1}", "metadata": {}, "execution_count": None,
                       "outputs": [], "source": s} for i, s in enumerate(cells)]}, open(sys.argv[1], "w"), indent=1)
 PY
+# a module file beside the notebook (worker-host.mjs imports it)
+printf 'module geo (area)\narea : Num -> Num\narea r := r * r * 3\n' > "$work/content/geo.qi"
 cat > "$work/jupyter-lite.json" <<JSON
 { "jupyter-lite-schema-version": 0, "jupyter-config-data": { "exposeAppInBrowser": true } }
 JSON

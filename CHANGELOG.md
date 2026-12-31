@@ -47,13 +47,19 @@ The first public version.
   debugger was turned on are compiled again so that Into reaches them too. A recording stops at 20,000
   steps (the run goes on). The kernel announces `supportedSteps: ["next", "stepIn", "stepOut"]`.
 
+- In JupyterLite, quiri can run in a Web Worker: the kernel "quiri (worker)" keeps the page free while a cell
+  runs, so it scrolls and draws during a long computation. Files beside the notebook, the debugger,
+  jupyterlab-reactive and 3D views work there; apps are drawn by the kernel "quiri" (in the page) for now.
+  Where a worker can't start, it runs in the page.
+
 ### Speed and size
 
 - Compiled code runs within about 1.0 to 1.8 times hand-written JavaScript on the benchmark in `bench/`: a
   tail-recursive loop over numbers 1.0x, recursion (fib) 1.2x, record updates 1.0x, a fused `sum (map f xs)`
   1.8x, a match inside a fold faster than the JavaScript `reduce`. Functions that call themselves in tail
   position run as loops, with no stack overflow.
-- The browser kernel downloads about 120 KB (gzipped) at start; module runtimes, libraries and help texts
+- The browser kernel downloads about 120 KB (gzipped) when it starts, in the page or in its worker; JupyterLab
+  itself loads only 44 KB of it, the compiler comes with the kernel. Module runtimes, libraries and help texts
   load when first needed. A new session takes 0.7 MB of memory.
 - `npm run bench` checks size, speed, compile time and memory against a baseline on every change.
 

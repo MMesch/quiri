@@ -70,10 +70,20 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 - `packages/jupyter` (npm `quiri-jupyter`, PyPI `quiri-kernel`, module `quiri_kernel`): the JupyterLab
   extension (language, diagnostics, values beside lines, literate markdown, app and scene renderers) and the kernel
   for Jupyter servers: `quiri_kernel/kernel.py` (ipykernel) starts `server/server.mjs` (src/server.ts,
-  bundled by build-server.mjs) and talks JSON lines with it. `src/replies.ts` holds the reply logic
-  both kernels share.
-- `packages/jupyterlite` (npm and PyPI `jupyterlite-quiri-kernel`): the in-browser kernel (kernel.ts,
-  realm.ts). Separate because `@jupyterlite/services` does not exist in a regular JupyterLab.
+  bundled by build-server.mjs) and talks JSON lines with it. `src/core.ts` is the kernel's core that every
+  host shares (requests in: execute, complete, inspect, cells, debug, reactive-*; messages out: stream, display,
+  plan, reactive, debug, then a reply), with `src/replies.ts` and `src/debug.ts` under it; no Node, no DOM.
+- `packages/jupyterlite` (npm and PyPI `jupyterlite-quiri-kernel`): the in-browser kernel. Separate because
+  `@jupyterlite/services` does not exist in a regular JupyterLab. `kernel.ts` turns Jupyter messages into core
+  requests for a host (`host.ts`): `PageHost` (the session in the page, compiled code in a hidden same-origin
+  page, `realm.ts`; it loads `setup.ts`, and with it the compiler, by dynamic import when it starts) or
+  `WorkerHost` (the session in a Web Worker, `worker.ts`, bundled by `build-assets.mjs` with esbuild into
+  `static/quiri/worker/`; files go to the page by message, since only it reaches JupyterLab's contents; each
+  request carries the notebook's chart width; a large 3D view's data travels with its display and the page
+  keeps it under its id). `startHost` falls back to the page when a worker doesn't say hello within 8 s. Two
+  kernelspecs: `quiri` (in the page; apps draw only here for now) and `quiri-worker` ("quiri (worker)": the page
+  stays free during runs; it shows a note in place of apps). Kernel info says which: `quiri_host`. Test:
+  `site/test/worker-host.mjs PORT [quiri-worker|quiri]`; `mobile-debugger.mjs` takes `quiri-worker` too.
 - Both kernels speak jupyterlab-reactive's cell graph protocol (comm `jupyterlab_reactive`; `Reactive` in
   `src/replies.ts`): facts per cell from `cellFacts` (names.ts: defines, free names used, effectful when it
   binds with <- or calls a built-in with IO, global for % settings and instances), naming rule `page`,
@@ -317,7 +327,7 @@ What made compiled quiri fast (all outside built apps too):
 - `build-vendor.mjs` needs network access to npm (simple-statistics, apache-arrow).
 - The preview host of the site allows 512 files; the build removes unneeded files (among them the 90
   per-plugin settings schemas: JupyterLite reads only `all.json` and `all_federated.json`) and fails above
-  512 (437 with both extensions). Module runtimes, libraries and help texts are files of their own in the kernel.
+  512 (452 with both extensions). Module runtimes, libraries and help texts are files of their own in the kernel.
 - The companion extensions jupyterlab-mobile and jupyterlab-reactive are not in this repository, built or
   otherwise: `site/fetch-extensions.sh` downloads their wheels from PyPI into `site/_build/ext` (skipped while
   they are not published) and `site/build.sh` includes them; `SITE_EXTENSIONS="path ..."` adds local

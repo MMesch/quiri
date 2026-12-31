@@ -1,11 +1,12 @@
 // jupyterlab-mobile's debugger with a kernel, in a phone viewport with touch events: Step, a breakpoint by
 // tapping a line number, run, stop, values beside lines, step over, the Variables drawer, continue; stepping
 // through a cell (with the debugger on, a cell's run button starts it paused on its first line); then at desktop size, values beside lines without a debug session (if the kernel offers them).
-// Usage: node site/test/mobile-debugger.mjs PORT [quiri|xpython] [NOTEBOOK]
+// Usage: node site/test/mobile-debugger.mjs PORT [quiri|quiri-worker|xpython] [NOTEBOOK]
 // (a JupyterLite >= 0.10 site with jupyterlab-mobile; site/test/build-test-site.sh builds one, given jupyterlab-mobile's labextension)
 import { browser, sleep } from './cdp.mjs';
 
-const [port, kernel = 'quiri', path = kernel === 'quiri' ? 'quiri.ipynb' : 'debug.ipynb'] = process.argv.slice(2);
+const [port, kernel = 'quiri', path = kernel.startsWith('quiri') ? 'quiri.ipynb' : 'debug.ipynb'] =
+  process.argv.slice(2);
 const K = {
   quiri: {
     setup: 'x := 1\ntwice v :=\n  let w = v * 2 in\n  w',
@@ -23,7 +24,7 @@ const K = {
     stop: 'b = a + 41',
     next: 'c = b * 2'
   }
-}[kernel];
+}[kernel === 'quiri-worker' ? 'quiri' : kernel];
 const fails = [];
 const check = (name, ok, detail) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === undefined ? '' : `  [${JSON.stringify(detail)}]`}`);
@@ -78,7 +79,17 @@ await wait("window.jupyterapp?.commands.hasCommand('docmanager:open')", 90000);
 await b.eval(
   `window.jupyterapp.commands.execute('docmanager:open', {path: '${path}', factory: 'Notebook', kernel: {name: '${kernel}'}}).then(() => 1)`
 );
-check('kernel starts', await wait(`${P}?.sessionContext.session?.kernel?.status === 'idle'`, 120000));
+await wait(`${P}?.sessionContext.session?.kernel`, 120000);
+// the notebook names its own kernel: change to the one under test
+if ((await b.eval(`${P}.sessionContext.session.kernel.name`)) !== kernel)
+  await b.eval(`${P}.sessionContext.changeKernel({ name: '${kernel}' }).then(() => 1)`);
+check(
+  'kernel starts',
+  await wait(
+    `${P}?.sessionContext.session?.kernel?.status === 'idle' && ${P}.sessionContext.session.kernel.name === '${kernel}'`,
+    120000
+  )
+);
 await sleep(1500);
 check('mobile layout', await b.eval(`document.body.classList.contains('jp-mod-mobile')`));
 await b.eval(

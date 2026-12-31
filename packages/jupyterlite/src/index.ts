@@ -59,18 +59,25 @@ const plugin: JupyterFrontEndPlugin<void> = {
       URLExt.join(PageConfig.getOption('fullLabextensionsUrl'), PACKAGE, 'static', 'quiri') + '/',
       location.href
     ).href;
-    kernelspecs.register({
-      spec: {
-        name: 'quiri',
-        display_name: 'quiri',
-        language: 'quiri',
-        argv: [],
-        // JupyterLab's debugger looks here, not at kernel_info
-        metadata: { debugger: true },
-        resources: { 'logo-32x32': LOGO, 'logo-64x64': LOGO }
-      },
-      create: async options => new QuiriKernel({ ...options, assetsUrl, files })
-    });
+    // two ways to run: in this page (apps and 3D views draw here), or in a Web Worker, which keeps the page
+    // free while a cell runs (it runs in the page where a worker can't start)
+    const kernels: [name: string, display: string, host: 'page' | 'worker'][] = [
+      ['quiri', 'quiri', 'page'],
+      ['quiri-worker', 'quiri (worker)', 'worker']
+    ];
+    for (const [name, display_name, host] of kernels)
+      kernelspecs.register({
+        spec: {
+          name,
+          display_name,
+          language: 'quiri',
+          argv: [],
+          // JupyterLab's debugger looks here, not at kernel_info
+          metadata: { debugger: true },
+          resources: { 'logo-32x32': LOGO, 'logo-64x64': LOGO }
+        },
+        create: async options => new QuiriKernel({ ...options, assetsUrl, files, host })
+      });
   }
 };
 

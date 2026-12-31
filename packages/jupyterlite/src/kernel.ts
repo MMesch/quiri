@@ -1,40 +1,32 @@
-// The quiri kernel: a JupyterLite kernel around a Session. The compiler runs in the kernel's
-// thread (it is small and fast); compiled code runs in a hidden page (realm.ts).
-import { LanguageService } from 'quiri/lib/lsp.js';
-import {
-  KERNEL_INFO,
-  VERSION,
-  completeReply,
-  inspectReply,
-  planOf,
-  Reactive,
-  REACTIVE_TARGET
-} from 'quiri-jupyter/lib/replies.js';
+// The quiri kernel for JupyterLite: Jupyter messages in, requests to the kernel's core (quiri-jupyter's core.ts)
+// out, wherever the session runs: a Web Worker (the page stays free while a cell runs) or this page (host.ts).
+import { KERNEL_INFO, VERSION, REACTIVE_TARGET } from 'quiri-jupyter/lib/replies.js';
+import type { CoreMessage } from 'quiri-jupyter/lib/core.js';
 import { KernelMessage } from '@jupyterlab/services';
-import { Debugger, type DapRequest } from 'quiri-jupyter/lib/debug.js';
 import { BaseKernel, type IKernel } from '@jupyterlite/services';
+import { startHost, type Host, type HostKind, type Request } from './host.js';
+import type { IFiles } from './setup.js';
 
-import { IframeRealm } from './realm.js';
-import { Session, type ExecuteResult, type Package } from 'quiri/lib/session.js';
-
-export interface IFiles {
-  read(path: string): Promise<string | undefined>;
-  readBytes?(path: string): Promise<Uint8Array | undefined>;
-  write?(path: string, bytes: Uint8Array): Promise<void>;
-}
+export type { IFiles };
 
 export interface IQuiriKernelOptions extends IKernel.IOptions {
-  /** the extension's static/quiri/ folder (with npm/) */
+  /** the extension's static/quiri/ folder (with npm/ and worker/) */
   assetsUrl: string;
   files?: IFiles;
+  /** where the session runs: a worker (falls back to the page where none can start) or the page */
+  host?: HostKind;
 }
 
 export { VERSION };
 
+/** a core message's fields, without its id and type */
+function body(m: CoreMessage): Record<string, unknown> {
+  const { id: _i, type: _t, ...rest } = m;
+  return rest;
+}
+
 export class QuiriKernel extends BaseKernel {
-  private realm = new IframeRealm();
-  private session!: Session;
-  private lsp!: LanguageService;
+  private host!: Host;
   private _ready: Promise<void>;
 
   constructor(options: IQuiriKernelOptions) {
@@ -43,73 +35,39 @@ export class QuiriKernel extends BaseKernel {
   }
 
   private async start(options: IQuiriKernelOptions): Promise<void> {
-    await this.realm.ready;
-    const npm = new URL('npm/', options.assetsUrl).href;
-    const index: Record<string, { js: string; types: string }> = await fetch(npm + 'index.json').then(
-      r => (r.ok ? r.json() : {}),
-      () => ({})
-    );
-    const packages: Record<string, Package> = {};
-    for (const [name, p] of Object.entries(index)) {
-      let files: Promise<{ entry: string; files: Record<string, string> }> | undefined;
-      const get = () => (files ??= fetch(npm + p.types).then(r => r.json()));
-      packages[name] = {
-        url: npm + p.js,
-        entry: async () => (await get()).entry,
-        load: async path => (await get()).files[path]
-      };
-    }
-    const read = async (path: string) => {
-      const dir = this.location ? this.location.replace(/\/?$/, '/') : '';
-      const text = (await options.files?.read(dir + path)) ?? (await options.files?.read(path));
-      if (text === undefined) throw new Error(`file not found: ${path}`);
-      return text;
-    };
+    // files relative to the notebook's folder, or else to the top
     const where = (path: string) => (this.location ? this.location.replace(/\/?$/, '/') : '') + path;
-    const io = {
-      readBytes: async (path: string) => {
-        const b = (await options.files?.readBytes?.(where(path))) ?? (await options.files?.readBytes?.(path));
-        if (!b) throw new Error(`file not found: ${path}`);
-        return b;
-      },
-      writeBytes: async (path: string, bytes: Uint8Array) => {
-        if (!options.files?.write) throw new Error('this page cannot save files');
-        await options.files.write(where(path), bytes);
-      },
-      arrowUrl: new URL('arrow.js', options.assetsUrl).href,
-      // the output width of the notebook on screen (this page: the kernel runs beside JupyterLab)
-      chartWidth: () => {
-        const panel = [...document.querySelectorAll<HTMLElement>('.jp-NotebookPanel')].find(
-          p => p.offsetParent !== null && !p.classList.contains('lm-mod-hidden')
-        );
-        const area =
-          panel?.querySelector<HTMLElement>('.jp-Cell-outputArea') ??
-          panel?.querySelector<HTMLElement>('.jp-Cell-inputArea');
-        const w = area?.clientWidth || panel?.clientWidth || window.innerWidth;
-        return Math.round(w - 16); // the output's own padding
-      }
+    const f = options.files;
+    const files: IFiles = {
+      read: async path => (await f?.read(where(path))) ?? (await f?.read(path)),
+      readBytes: async path => (await f?.readBytes?.(where(path))) ?? (await f?.readBytes?.(path)),
+      write: f?.write ? (path, bytes) => f.write!(where(path), bytes) : undefined
     };
-    this.session = new Session(this.realm, packages, read, io);
-    this.lsp = new LanguageService(this.session);
-    await this.session.init();
+    this.host = await startHost(options.host ?? 'page', options.assetsUrl, files);
   }
 
   get ready(): Promise<void> {
     return this._ready;
   }
 
+  /** where the session runs now: 'worker' or 'page' */
+  get hostKind(): HostKind | undefined {
+    return this.host?.kind;
+  }
+
   dispose(): void {
     if (this.isDisposed) return;
-    this.realm.dispose();
+    this.host?.dispose();
     super.dispose();
   }
 
-  // ---- the debugger (quiri-jupyter's debug.ts): JupyterLite's BaseKernel drops debug_request, so it is
-  // caught here, answered, and the reply sent on the control channel; events go out as debug_event
-  private debugger: Debugger | null = null;
-  private get dbg(): Debugger {
-    return (this.debugger ??= new Debugger(this.session));
+  private async ask(msg: Request, on?: (m: CoreMessage) => void): Promise<CoreMessage> {
+    await this.ready;
+    return this.host.request(msg, on);
   }
+
+  // ---- the debugger (quiri-jupyter's debug.ts, in the core): JupyterLite's BaseKernel drops debug_request, so it
+  // is caught here, answered, and the reply sent on the control channel; events go out as debug_event
   async handleMessage(msg: KernelMessage.IMessage): Promise<void> {
     if (msg.header.msg_type !== 'debug_request') return super.handleMessage(msg);
     await this.ready;
@@ -126,15 +84,15 @@ export class QuiriKernel extends BaseKernel {
         })
       );
     status('busy');
-    const { reply, events } = await this.dbg.request(msg.content as unknown as DapRequest);
-    for (const e of events) this.debugEvent(e, msg.header);
+    const r = await this.ask({ type: 'debug', data: msg.content });
+    for (const e of (r.events as Record<string, unknown>[] | undefined) ?? []) this.debugEvent(e, msg.header);
     this.send(
       KernelMessage.createMessage({
         channel: 'control',
         msgType: 'debug_reply',
         session: msg.header.session,
         parentHeader: msg.header as never,
-        content: reply as never
+        content: (r.reply ?? { type: 'response', success: false, message: String(r.evalue ?? 'failed') }) as never
       })
     );
     status('idle');
@@ -156,59 +114,53 @@ export class QuiriKernel extends BaseKernel {
   }
 
   async kernelInfoRequest(): Promise<KernelMessage.IInfoReplyMsg['content']> {
-    return { implementation: 'jupyterlite-quiri', implementation_version: VERSION, status: 'ok', ...KERNEL_INFO };
+    await this.ready.catch(() => undefined);
+    return {
+      implementation: 'jupyterlite-quiri',
+      implementation_version: VERSION,
+      status: 'ok',
+      ...KERNEL_INFO,
+      // where the session runs: a worker keeps the page free during runs
+      quiri_host: this.host?.kind
+    } as KernelMessage.IInfoReplyMsg['content'];
   }
 
   async executeRequest(
     content: KernelMessage.IExecuteRequestMsg['content']
   ): Promise<KernelMessage.IExecuteReplyMsg['content']> {
-    let result: ExecuteResult;
+    const parent = this.parent?.header;
+    const meta = ((this.parent as any)?.metadata ?? {}) as { cellId?: string; deletedCells?: string[] };
+    let r: CoreMessage;
     try {
-      await this.ready;
-      const out = {
-        log: (text: string, name: 'stdout' | 'stderr') => this.stream({ name, text }),
-        display: (data: Record<string, unknown>) => this.displayData({ data: data as any, metadata: {}, transient: {} })
-      };
-      this.realm.active = out;
-      const meta = ((this.parent as any)?.metadata ?? {}) as { cellId?: string; deletedCells?: string[] };
-      const info =
-        content.store_history !== false && meta.cellId
-          ? { cellId: meta.cellId, deleted: meta.deletedCells, count: this.executionCount }
-          : {};
-      if (info.cellId) this.dbg.beforeRun(meta.cellId); // record the run while the debugger has breakpoints
-      result = await this.session.execute(content.code, out, info);
-      // the debugger: a run with breakpoints stops at the first one (a replay; debug.ts)
-      if (info.cellId)
-        for (const e of this.dbg.afterRun(meta.cellId, content.code, this.executionCount, result.status === 'ok'))
-          this.debugEvent(e, this.parent?.header);
-      // the run-plan protocol (jupyterlab-mobile's RUN_PLAN.md): cells above to run first, or cells below to
-      // run again (fast ones) or mark out of date (slow ones); then what Run on each cell would also run
-      if (this.reactiveComm) {
-        // jupyterlab-reactive plans the runs: only the report of what changed
-        const report = this.reactive?.report(result, meta.cellId);
-        if (report) this.sendReactive(report);
-      } else {
-        const plan = planOf(result, meta.cellId);
-        if (plan) this.sendPlan(plan);
-        this.sendPreview();
-      }
+      r = await this.ask(
+        {
+          type: 'execute',
+          code: content.code,
+          storeHistory: content.store_history !== false,
+          cellId: meta.cellId,
+          deleted: meta.deletedCells,
+          count: this.executionCount
+        },
+        m => {
+          if (m.type === 'stream') this.stream({ name: m.name as 'stdout' | 'stderr', text: String(m.text) });
+          else if (m.type === 'display') this.displayData({ data: m.data as any, metadata: {}, transient: {} });
+          else if (m.type === 'debug') this.debugEvent(m.data as Record<string, unknown>, parent);
+          else if (m.type === 'plan' && !this.reactiveComm) this.sendPlan(m.data as Record<string, unknown>);
+          else if (m.type === 'reactive') this.sendReactive(m.data as Record<string, unknown>);
+        }
+      );
     } catch (e) {
-      result = {
-        status: 'error',
-        ename: 'KernelError',
-        evalue: String(e),
-        traceback: [String((e as any)?.stack ?? e)]
-      };
-    } finally {
-      this.realm.active = null;
+      r = { id: 0, type: 'reply', status: 'error', ename: 'KernelError', evalue: String(e), traceback: [String(e)] };
     }
-    if (result.status === 'ok') return { status: 'ok', execution_count: this.executionCount, user_expressions: {} };
-    const { ename, evalue, traceback } = result;
+    if (r.status === 'ok') return { status: 'ok', execution_count: this.executionCount, user_expressions: {} };
+    const ename = String(r.ename ?? 'Error'),
+      evalue = String(r.evalue ?? ''),
+      traceback = (r.traceback as string[]) ?? [];
     this.publishExecuteError({ ename, evalue, traceback });
     // a cell tagged raises-exception fails on purpose (JupyterLab sends it with stop_on_error off):
     // its error is shown, but the reply is ok, because JupyterLite cancels every cell queued behind
     // an error reply, whatever stop_on_error says, and Run all should carry on past it
-    if (content.stop_on_error === false && (this.parent as any)?.metadata?.cellId)
+    if (content.stop_on_error === false && meta.cellId)
       return { status: 'ok', execution_count: this.executionCount, user_expressions: {} };
     return { status: 'error', execution_count: this.executionCount, ename, evalue, traceback };
   }
@@ -216,19 +168,15 @@ export class QuiriKernel extends BaseKernel {
   async completeRequest(
     content: KernelMessage.ICompleteRequestMsg['content']
   ): Promise<KernelMessage.ICompleteReplyMsg['content']> {
-    await this.ready;
-    return completeReply(this.lsp, content.code, content.cursor_pos) as KernelMessage.ICompleteReplyMsg['content'];
+    const r = await this.ask({ type: 'complete', code: content.code, cursor: content.cursor_pos });
+    return body(r) as unknown as KernelMessage.ICompleteReplyMsg['content'];
   }
 
   async inspectRequest(
     content: KernelMessage.IInspectRequestMsg['content']
   ): Promise<KernelMessage.IInspectReplyMsg['content']> {
-    await this.ready;
-    return (await inspectReply(
-      this.lsp,
-      content.code,
-      content.cursor_pos
-    )) as KernelMessage.IInspectReplyMsg['content'];
+    const r = await this.ask({ type: 'inspect', code: content.code, cursor: content.cursor_pos });
+    return body(r) as unknown as KernelMessage.IInspectReplyMsg['content'];
   }
 
   async isCompleteRequest(): Promise<KernelMessage.IIsCompleteReplyMsg['content']> {
@@ -247,13 +195,8 @@ export class QuiriKernel extends BaseKernel {
         transient: { display_id: 'quiri-run-plan-' + data.type }
       });
   }
-  private sendPreview(): void {
-    const cells = this.session.preview();
-    if (cells) this.sendPlan({ type: 'preview', cells, labels: this.session.labels() }); // labels: what to show for each cell instead of [n]
-  }
   // ---- jupyterlab-reactive (its PROTOCOL.md): the notebook sends its cells, the kernel reports facts
   private reactiveComm: string | null = null;
-  private reactive: Reactive | null = null;
   private sendReactive(data: Record<string, unknown>): void {
     if (this.reactiveComm)
       this.handleComm('comm_msg', { comm_id: this.reactiveComm, data } as any, {}, [], this.parent?.header);
@@ -271,10 +214,9 @@ export class QuiriKernel extends BaseKernel {
   inputReply(): void {}
   async commOpen(msg: KernelMessage.ICommOpenMsg): Promise<void> {
     if (msg.content.target_name === REACTIVE_TARGET) {
-      await this.ready;
       this.reactiveComm = msg.content.comm_id;
-      this.reactive = new Reactive(this.session);
-      for (const m of this.reactive.open(msg.content.data)) this.sendReactive(m);
+      const r = await this.ask({ type: 'reactive-open', data: msg.content.data });
+      for (const m of (r.messages as Record<string, unknown>[] | undefined) ?? []) this.sendReactive(m);
       return;
     }
     if (msg.content.target_name !== 'jupyter.run_plan') return;
@@ -283,23 +225,24 @@ export class QuiriKernel extends BaseKernel {
   }
   async commMsg(msg: KernelMessage.ICommMsgMsg): Promise<void> {
     if (msg.content.comm_id === this.planComm) await this.onPlanData(msg.content.data);
-    if (msg.content.comm_id === this.reactiveComm && this.reactive) {
-      const data = msg.content.data as { type?: string; cells?: unknown };
-      if (data?.type === 'cells') for (const m of this.reactive.cells(data.cells)) this.sendReactive(m);
+    if (msg.content.comm_id === this.reactiveComm) {
+      const data = msg.content.data as { type?: string; cells?: { id: unknown; source?: unknown }[] };
+      if (data?.type === 'cells') {
+        const r = await this.ask({ type: 'reactive-cells', cells: data.cells });
+        for (const m of (r.messages as Record<string, unknown>[] | undefined) ?? []) this.sendReactive(m);
+      }
     }
   }
   async commClose(msg: KernelMessage.ICommCloseMsg): Promise<void> {
     if (msg.content.comm_id === this.planComm) this.planComm = null;
     if (msg.content.comm_id === this.reactiveComm) {
       this.reactiveComm = null;
-      this.reactive = null;
-      this.session.selfPlanning = true;
+      await this.ask({ type: 'reactive-close' });
     }
   }
   private async onPlanData(data: any): Promise<void> {
     if (data?.type !== 'cells' || !Array.isArray(data.cells)) return;
-    await this.ready;
-    this.session.setCells(data.cells.map((c: any) => [String(c.id), String(c.source ?? '')]));
-    this.sendPreview();
+    const r = await this.ask({ type: 'cells', cells: data.cells });
+    if (r.preview) this.sendPlan(r.preview as Record<string, unknown>);
   }
 }

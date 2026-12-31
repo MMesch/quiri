@@ -12,28 +12,32 @@
   "runtime text (gzip)": 13839,
   "compiled libraries (min)": 73188,
   "compiled libraries (gzip)": 16592,
-  "jupyterlite kernel at start (min)": 388427,
-  "jupyterlite kernel at start (gzip)": 127663,
-  "jupyterlite kernel, all files (min)": 524911,
-  "jupyterlite kernel, all files (gzip)": 169473,
-  "jupyterlite kernel, loaded later (min)": 136484,
-  "jupyterlite kernel, loaded later (gzip)": 41454
+  "jupyterlite kernel at start (min)": 132012,
+  "jupyterlite kernel at start (gzip)": 44718,
+  "jupyterlite kernel, all files (min)": 531147,
+  "jupyterlite kernel, all files (gzip)": 171409,
+  "jupyterlite kernel, loaded later (min)": 399135,
+  "jupyterlite kernel, loaded later (gzip)": 127242,
+  "jupyterlite worker at start (min)": 347058,
+  "jupyterlite worker at start (gzip)": 117799,
+  "jupyterlite worker, all files (min)": 507892,
+  "jupyterlite worker, all files (gzip)": 165427
  },
  "speed": {
-  "recursion (fib 27)": 1.233,
-  "fused loop (sum of squares, 1e6)": 1.824,
-  "tail loop (1e7 steps)": 0.999,
-  "match in foldl (1e6 shapes)": 0.639,
-  "record updates (1e6)": 1.01
+  "recursion (fib 27)": 1.227,
+  "fused loop (sum of squares, 1e6)": 1.812,
+  "tail loop (1e7 steps)": 1.002,
+  "match in foldl (1e6 shapes)": 0.652,
+  "record updates (1e6)": 1.001
  },
  "compile": {
-  "compile per item": 0.0365,
+  "compile per item": 0.0335,
   "parse per item": 0.0018,
-  "check per item": 0.0321,
-  "codegen per item": 0.0026,
-  "new session": 0.182
+  "check per item": 0.0298,
+  "codegen per item": 0.0018,
+  "new session": 0.195
  },
  "memory": {
-  "new session heap (MB)": 0.66
+  "new session heap (MB)": 0.67
  }
 }

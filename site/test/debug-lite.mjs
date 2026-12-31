@@ -57,7 +57,7 @@ assert.deepEqual(result.afterRun, ['initialized', 'stopped:breakpoint']);
 assert.equal(result.line, 2);
 assert.deepEqual(result.vars, ['da=2']);
 assert.deepEqual(result.vars2, ['da=2', 'db=20']);
-assert.deepEqual(result.inline, ['1:da = 2', '2:db = 20', '3:dc = 21']);
+assert.deepEqual(result.inline, ['1:2', '2:20', '3:21']); // the value alone: the line itself starts with the name
 assert.deepEqual(result.events, ['initialized', 'stopped:breakpoint', 'continued', 'stopped:step', 'continued']);
 console.log('ok debugger in JupyterLite');
 b.close();
