@@ -23,6 +23,13 @@ The first public version.
   fallback that gives the same answers.
 - Libraries can be written in quiri itself (stats, lazy and Bayesian inference are), compiled ahead of time
   and loaded on their module's first import.
+- Modules: a file `geo.qi` beside a notebook or program is the module `geo`. Its definitions are seen
+  outside only as `geo.name`, its types and constructors as `geo.Box`, also in type annotations and
+  patterns, so two modules may each have a `Box`. A first line `module geo (Box(..), Shape, make)` lists
+  what it offers (values need written signatures); a type listed without `(..)` is abstract, so only the
+  module can make or take apart its values. Import lists take types and constructors
+  (`import geo (Shape, make)`), and `stats.( sd xs / mean xs )` opens a module for one expression.
+  Libraries take the same module line. See the modules notebook.
 
 ### Speed and size
 

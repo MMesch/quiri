@@ -19,6 +19,9 @@ Syntax (part of the language, not library functions)
   penguins <- readCsv "penguins.csv"    wait for a Promise; data gets its type from its value
   import stats   import stats (mean, sd)   import stats as s   import units (*)     a library module
   import js "simple-statistics" as ss pure     a JS/TS package, typed from its .d.ts
+  import geo   geo.make 1   geo.Box 2     your file geo.qi as a module: its names, types and constructors as geo.x
+  module geo (Box(..), Shape, make)     (first line of geo.qi) what the file offers; Shape alone is abstract: no constructors outside
+  stats.( sd xs / mean xs )             a local open: the module's names, unqualified, inside the parentheses
   law name (x : Num) : x * x >= 0       a law: proved, or tested on random values
   proof name (xs : List Num) : a == b   an equation you prove step by step, by cases (induction): see induction.ipynb
   class Shape a =                       a class: methods (one per line) and laws that every instance must pass
@@ -109,7 +112,10 @@ export const KEYWORD_HELP: Record<string, string> = {
     'class C a = methods (one per line, like area : a -> Num) and laws: a family of types that share these methods',
   instance: 'instance C T = the methods for the type T, one per line; the laws of C are proved or tested for T',
   effect: 'effect E = Op : T | Other : T2 declares an effect and its operations, like a type and its constructors',
-  import: 'import m, import m as a, import m (x, y), import m (*): use a library module',
+  import:
+    'import m, import m as a, import m (x, y), import m (*): use a library module, or your file m.qi beside the notebook',
+  module:
+    'module m (x, T, U(..)) (first line of m.qi): what the file offers; values need signatures; T without (..) is abstract',
   as: 'import m as a: refer to the module m as a',
   where: 'where …: a fact about a value (a refinement), checked by the compiler or when the code runs',
   law: 'law name (x : T) : fact: a property the compiler proves or tests',

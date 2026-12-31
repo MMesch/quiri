@@ -32,6 +32,9 @@ What the language has:
 - **Refinement types, laws and proofs**: facts proved by a small solver, checked at run time when
   it can't prove them, or tested on random values.
 - **Light type classes**, lazy sequences, automatic differentiation (forward and reverse, unit-aware).
+- **Modules**: a file beside the notebook is a module; its first line, `module geo (Box, make)`, says
+  what it offers, and a type listed without its constructors is abstract. `stats.( sd xs / mean xs )`
+  opens a module for one expression.
 - **Libraries** for tables and plots, Arrow and Zarr data, gridded data, Bayesian inference,
   sparse matrices and FEM, optics, 3D views.
 - **Apps** in the Elm style (`ui` module), built to a single page with `quiri build`, with a GPU

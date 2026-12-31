@@ -16,7 +16,7 @@ All from the repository root unless noted.
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
 | TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
-| Unit tests (107, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
+| Unit tests (115, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
@@ -58,7 +58,7 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 - **Cells that fail on purpose** are marked by the words "on purpose" in the markdown cell before
   them; `tag-errors.py` gives them the `raises-exception` tag. Current counts: intro 4, effects 2,
   units 5, proofs 3, laws 3, curry-howard 3, induction 1, grids 2, cosmology 2, quantum 2,
-  optics 1, penguins 1, all others 0. `check.mjs` fails if any other cell fails.
+  optics 1, penguins 1, modules 1, all others 0. `check.mjs` fails if any other cell fails.
 - Inside generator strings, backslashes are doubled (`\\->`, `\\|\\|` in markdown tables).
 - Writing in notebooks and docs: plain, short sentences for newcomers; explain before using a term.
 - Apps in `examples/` must give the same answers on the GPU and the CPU (see GPU below).
@@ -131,14 +131,17 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   module's first import (`Session.loadLibraries`): its definitions, helpers included, go into `libScope`
   (the core's names as at the end of init), apart from the notebook's names; each import puts the exported
   ones under `module.name` (`exposeLibrary`). `%find` and `%help MODULE` load libraries first, so they find
-  functions not imported yet. Nothing is compiled when a notebook starts. Exported = has a
-  written signature; definitions without one are helpers. A compiled definition keeps its syntax tree
+  functions not imported yet. Nothing is compiled when a notebook starts. A library whose first item is a
+  module line (`module stats (mean, sd, ...)`) exports exactly what it lists (each needs a signature;
+  libraries can't export types yet); without one, exported = has a written signature, and definitions
+  without one are helpers. stats, lazy and bayes have module lines. A compiled definition keeps its syntax tree
   only when the session could inline it (plain parameters, not recursive, at most 30 nodes); the rest
   carry just their JavaScript and arity (this took compiled.js from 301 to 100 KB). So far: stats, lazy, bayes (its inference;
   the distributions stay built in, and a library may add to a module that has built-in members).
 - `generators.ts` random values for testing laws; `help.ts` the help texts; `errors.ts` reading
   thrown values (`messageOf`, `stackOf`, `atOf`): use these instead of `catch (e: any)`.
-- `modules.ts` library modules (what `import` brings in); `names.ts` free names per cell;
+- `modules.ts` library modules (what `import` brings in), `resolveModules` (`geo.make` -> the module's
+  name, `geo.Box` in types and patterns, local open `geo.( ... )`); `names.ts` free names per cell;
   `docs.ts` the help texts (`%help`). `docs.ts` and `help.ts` are loaded only through `helptexts.ts` (a dynamic
   import the session starts after init: a separate file in the browser build, 9 KB gzipped off the start).
   Never import them statically; read them with `helpTexts()` (undefined until they arrive) or await
@@ -166,6 +169,22 @@ A possible further split
 of `packages/quiri`: compiler (syntax…inline, no DOM), runtime, ui (ui, gpu,
 volume, model, space renderers), `libs/*`. The seams are the imports named above: the prelude's
 UI_BUILTINS/GPU_BUILTINS and the session's module runtimes (RUNTIME_FILES).
+
+## File modules
+
+A file `geo.qi` beside the notebook (read with the session's `readFile`) is the module `geo`
+(`imports.ts` `loadModuleFile`). Its items run in the session while `checker.modulePrefix` is `geo`, then
+everything they added under bare names is put back as it was (`capture`/`restore`), keeping only the
+qualified copies: `geo.make` (values; generated code captured its helpers when it was defined) and, for
+types and constructors, `geo.Box`, registered qualified from the start (`types`, `ctors` with `tag`, and
+`typeNames` mapping the bare name to the qualified one while the file loads). The checker rewrites every
+constructor in a pattern or expression to its tag, so values carry `{ $: "geo.Box" }` and missing-case
+notes and codegen see one name. A first item `module geo (...)` (`moduleLine`) lists what is exported:
+listed values (with a signature in the file), types (abstract: their constructors get `hidden: 'geo'`, and
+the checker refuses them outside the module; `MODULES.geo.hidden` gives `resolveModules` the error that
+names the module's functions) and `Type(..)`. Types a module line doesn't list are `privateTypes`. Import
+lists take a module's types (into `typeNames`) and constructors. Definitions in a file come in order, as
+in a notebook: a helper is defined before its use. The modules notebook shows it with `sorted.qi`.
 
 ## Type system rules worth knowing
 
