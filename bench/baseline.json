@@ -1,39 +1,39 @@
 {
  "size": {
-  "compiler core (min)": 152440,
-  "compiler core (gzip)": 50491,
-  "session at start (min)": 343357,
-  "session at start (gzip)": 115935,
-  "session, loaded later (min)": 131927,
-  "session, loaded later (gzip)": 39386,
-  "session, all files (min)": 475284,
-  "session, all files (gzip)": 154773,
+  "compiler core (min)": 153981,
+  "compiler core (gzip)": 50979,
+  "session at start (min)": 348623,
+  "session at start (gzip)": 117627,
+  "session, loaded later (min)": 131956,
+  "session, loaded later (gzip)": 39392,
+  "session, all files (min)": 480579,
+  "session, all files (gzip)": 156441,
   "runtime text (min)": 38213,
   "runtime text (gzip)": 13839,
   "compiled libraries (min)": 73188,
   "compiled libraries (gzip)": 16589,
-  "jupyterlite kernel at start (min)": 375127,
-  "jupyterlite kernel at start (gzip)": 123443,
-  "jupyterlite kernel, all files (min)": 507973,
-  "jupyterlite kernel, all files (gzip)": 163357,
-  "jupyterlite kernel, loaded later (min)": 132846,
-  "jupyterlite kernel, loaded later (gzip)": 40035
+  "jupyterlite kernel at start (min)": 380306,
+  "jupyterlite kernel at start (gzip)": 125160,
+  "jupyterlite kernel, all files (min)": 513181,
+  "jupyterlite kernel, all files (gzip)": 165095,
+  "jupyterlite kernel, loaded later (min)": 132875,
+  "jupyterlite kernel, loaded later (gzip)": 40041
  },
  "speed": {
-  "recursion (fib 27)": 1.236,
-  "fused loop (sum of squares, 1e6)": 1.839,
-  "tail loop (1e7 steps)": 0.996,
-  "match in foldl (1e6 shapes)": 0.678,
-  "record updates (1e6)": 1.024
+  "recursion (fib 27)": 1.235,
+  "fused loop (sum of squares, 1e6)": 1.845,
+  "tail loop (1e7 steps)": 1.003,
+  "match in foldl (1e6 shapes)": 0.667,
+  "record updates (1e6)": 1.022
  },
  "compile": {
-  "compile per item": 0.0434,
-  "parse per item": 0.0019,
-  "check per item": 0.0391,
-  "codegen per item": 0.0025,
-  "new session": 0.189
+  "compile per item": 0.0379,
+  "parse per item": 0.002,
+  "check per item": 0.0339,
+  "codegen per item": 0.002,
+  "new session": 0.174
  },
  "memory": {
-  "new session heap (MB)": 0.68
+  "new session heap (MB)": 0.65
  }
 }

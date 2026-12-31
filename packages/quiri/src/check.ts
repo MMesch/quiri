@@ -151,11 +151,26 @@ export class Checker {
   moduleAliases = new Map<string, string>();
   types = new Map<string, number>(Object.entries(BUILTIN_TYPES));
   /** constructors by the name written; tag: the name values carry at run time (geo.Box for a file module's) */
-  ctors = new Map<string, { type: string; scheme: Scheme; arity: number; tag?: string }>();
+  ctors = new Map<string, { type: string; scheme: Scheme; arity: number; tag?: string; hidden?: string }>();
   /** a type's written name -> its name in types (a file module's Box is geo.Box) */
   typeNames = new Map<string, string>();
   /** while a file module loads: its name; its types and constructors are qualified with it */
   modulePrefix: string | undefined;
+  /** while a file module with a module line loads: the types it exports, and those with their constructors */
+  moduleSpec: { types: Set<string>; open: Set<string> } | undefined;
+  /** a file module's types it doesn't export (geo.Hidden -> geo) */
+  privateTypes = new Map<string, string>();
+  /** each file module's exported values, named when one of its private constructors is used outside */
+  moduleValues = new Map<string, string[]>();
+  /** a constructor used outside the module that keeps it private: the error */
+  private hiddenCtor(c: { type: string; hidden?: string }, at?: Pos): void {
+    if (!c.hidden || c.hidden === this.modulePrefix) return;
+    const fs = this.moduleValues.get(c.hidden) ?? [];
+    this.err(
+      `the constructors of ${c.type} are private to the module ${c.hidden}${fs.length ? `; use its functions: ${fs.join(', ')}` : ''}`,
+      at
+    );
+  }
   /** things worth knowing that are not errors (a match missing a case); the session prints and clears them */
   warnings: { at: Pos; text: string }[] = [];
   effects = new Map<string, Map<string, Scheme>>();
@@ -309,6 +324,9 @@ export class Checker {
           if (a.name === 'Complex') return a.args.length === 1 && a.args[0].k === 'tunit' ? cxIn(go(a.args[0])) : CX;
           const canon = this.typeNames.get(a.name);
           if (canon) return go({ ...a, name: canon });
+          const owner = this.privateTypes.get(a.name);
+          if (owner && owner !== this.modulePrefix)
+            this.err(`the type ${a.name} is private to the module ${owner} (its module line doesn't export it)`);
           const arity = this.types.get(a.name);
           if (arity === undefined) this.err(`unknown type '${a.name}'${hintFor(a.name, [...this.types.keys()])}`);
           if (arity !== a.args.length) this.err(`type '${a.name}' takes ${arity} argument(s), got ${a.args.length}`);
@@ -448,6 +466,7 @@ export class Checker {
       case 'pcon': {
         const c = this.ctors.get(p.name);
         if (!c) this.err(`unknown constructor '${p.name}'${hintFor(p.name, [...this.ctors.keys()])}`, p.at);
+        this.hiddenCtor(c, p.at);
         if (c.tag) p.name = c.tag; // one name for a constructor from here on (codegen, missing cases)
         if (c.arity !== p.args.length)
           this.err(`constructor '${p.name}' takes ${c.arity} argument(s), got ${p.args.length}`, p.at);
@@ -534,6 +553,7 @@ export class Checker {
         }
         const c = this.ctors.get(e.name);
         if (!c) this.err(`unknown constructor '${e.name}'${hintFor(e.name, [...this.ctors.keys()])}`, e.at);
+        this.hiddenCtor(c, e.at);
         if (c.tag) e.name = c.tag;
         return instantiate(c.scheme);
       }
@@ -1565,6 +1585,12 @@ export class Checker {
         this.types.set(tname, it.params.length);
         if (pre) this.typeNames.set(it.name, tname);
         else this.typeNames.delete(it.name);
+        // a module line decides what is seen outside: the type (listed), its constructors (listed with (..))
+        const spec = pre ? this.moduleSpec : undefined;
+        const hidden = spec && !spec.open.has(it.name) ? this.modulePrefix : undefined;
+        if (spec && !spec.types.has(it.name) && !spec.open.has(it.name))
+          this.privateTypes.set(tname, this.modulePrefix!);
+        else this.privateTypes.delete(tname);
         const defines: string[] = [];
         for (const c of it.ctors) {
           enter();
@@ -1576,7 +1602,13 @@ export class Checker {
           for (const a of [...args].reverse()) t = fun(a, t);
           leave();
           const scheme = generalize(t);
-          const entry = { type: tname, scheme, arity: args.length, ...(pre ? { tag: pre + c.name } : {}) };
+          const entry = {
+            type: tname,
+            scheme,
+            arity: args.length,
+            ...(pre ? { tag: pre + c.name } : {}),
+            ...(hidden ? { hidden } : {})
+          };
           this.ctors.set(c.name, entry);
           this.values.delete(c.name);
           defines.push(c.name);

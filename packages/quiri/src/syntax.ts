@@ -496,10 +496,12 @@ export class Parser {
           this.next();
           names = '*';
         } else {
-          names = [this.ident()];
+          // values, and a module's types or constructors (import geo (Box, make))
+          const one = () => (this.p.k === 'up' ? this.next().v : this.ident());
+          names = [one()];
           while (this.is(',')) {
             this.next();
-            names.push(this.ident());
+            names.push(one());
           }
         }
         this.expect(')');

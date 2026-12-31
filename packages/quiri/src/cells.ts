@@ -20,6 +20,7 @@ export function stores(ses: Session): Snapshot {
     types: c.types,
     ctors: c.ctors,
     typeNames: c.typeNames,
+    privateTypes: c.privateTypes,
     effects: c.effects,
     opEffect: c.opEffect,
     valueOps: c.valueOps,

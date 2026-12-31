@@ -942,6 +942,90 @@ test("a file module's types and constructors are qualified: geo.Box in code, pat
   assert.match(await go('geo.area Dot'), /TypeError/);
 });
 
+/** a session over a folder holding the given module files; go(code) runs a cell and gives its output or error */
+async function withFiles(files) {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'quiri-mod-'));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  const s = await newSession(dir);
+  const out = [];
+  const o = { log: t => out.push(String(t)), display: d => out.push(d['text/plain']) };
+  return async code => {
+    out.length = 0;
+    const r = await s.execute(code, o);
+    return r.status === 'ok' ? out.join('') : r.traceback.join(' ');
+  };
+}
+
+const SORTED = `module sorted (Sorted, fromList, merge, toList)
+
+type Sorted a = Sorted (List a)
+
+fromList : List Num -> Sorted Num
+fromList xs := Sorted (sortBy (\\x -> x) xs)
+
+merge : Sorted Num -> Sorted Num -> Sorted Num
+merge (Sorted xs) (Sorted ys) := Sorted (sortBy (\\x -> x) (append xs ys))
+
+toList : Sorted a -> List a
+toList (Sorted xs) := xs
+
+helper x := x
+`;
+
+test('a module line: only what it lists is seen outside; an abstract type is made and taken apart by its functions', async () => {
+  const go = await withFiles({ 'sorted.qi': SORTED });
+  assert.match(
+    await go('import sorted ?'),
+    /module sorted \(Sorted, fromList, merge, toList\)\n {2}sorted\.fromList : List Num -> sorted.Sorted Num/
+  );
+  assert.match(await go('sorted.toList (sorted.merge (sorted.fromList [3, 1]) (sorted.fromList [2]))'), /\[1, 2, 3\]/);
+  const priv =
+    /the constructors of sorted\.Sorted are private to the module sorted; use its functions: fromList, merge, toList/;
+  assert.match(await go('sorted.Sorted [3, 1]'), priv);
+  assert.match(await go('f s := match s with | sorted.Sorted xs -> xs'), priv);
+  assert.match(await go('sorted.helper 1'), /has no 'helper'/);
+  assert.match(
+    await go('g : sorted.Sorted Num -> Num\ng s := length (sorted.toList s)\ng (sorted.fromList [4, 5])'),
+    /2/
+  );
+  assert.match(
+    await go('import sorted (Sorted, fromList)\nh : Sorted Num -> Sorted Num\nh s := s\nh (fromList [1])'),
+    /sorted\.Sorted \[1\]/
+  );
+  const help = await go('%help sorted');
+  assert.match(help, /fromList/);
+  assert.doesNotMatch(help, /helper/);
+});
+
+test('a module line: its errors (wrong name, unknown name, unsigned value, bad entry)', async () => {
+  const go = await withFiles({
+    'a.qi': 'module b (x)\nx : Num\nx := 1\n',
+    'c.qi': 'module c (y)\nx : Num\nx := 1\n',
+    'd.qi': 'module d (x)\nx := 1\n',
+    'e.qi': 'module e (x, 3)\nx : Num\nx := 1\n',
+    'f.qi': 'module f (Box(..))\ntype Box = Box Num\n'
+  });
+  assert.match(await go('import a'), /this file is a\.qi, so its module line names a, not b/);
+  assert.match(await go('import c'), /'y' isn't defined in the file/);
+  assert.match(await go('import d'), /'x' needs a written signature/);
+  assert.match(await go('import e'), /'3' in the module line/);
+  assert.match(await go('import f\nf.Box 2'), /f\.Box 2/); // (..) exports the constructors
+});
+
+test('two modules may both define a constructor of the same name', async () => {
+  const go = await withFiles({
+    'p.qi': 'type Box = Box Num\nopen : Box -> Num\nopen (Box x) := x\n',
+    'q.qi': 'type Box = Box Str\nopen : Box -> Str\nopen (Box s) := s\n'
+  });
+  await go('import p\nimport q');
+  assert.match(await go('p.open (p.Box 2)'), /^2/);
+  assert.match(await go('q.open (q.Box "two")'), /two/);
+  assert.match(await go('p.open (q.Box "two")'), /TypeError/);
+});
+
 test('a % line at the top of a cell keeps the lines below it where they are', async () => {
   const { LanguageService } = await import('../lib/lsp.js');
   const s = await newSession();

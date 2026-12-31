@@ -10,7 +10,7 @@ import { SPACE_NAMES } from './space.js';
 // (a dot is field access), so a user's own `mean` never hides the library's. This pass, run before
 // type checking, rewrites `alias.member` into that name.
 
-import type { Expr, Item, Pat } from './syntax.js';
+import type { Expr, Item, Pat, Pos } from './syntax.js';
 import { QuiriError } from './syntax.js';
 import { BAYES_NAMES } from './bayes.js';
 import { AD_NAMES } from './ad.js';
@@ -19,7 +19,10 @@ import { UI_NAMES } from './ui.js';
 import { GPU_NAMES } from './gpu.js';
 import { LIBRARY_INDEX } from './libs/index.js';
 
-export const MODULES: Record<string, { about: string; names: string[] }> = {
+export const MODULES: Record<
+  string,
+  { about: string; names: string[]; types?: string[]; hidden?: Record<string, string> }
+> = {
   frames: {
     about: 'tables from files: CSV, columns, Apache Arrow',
     names: ['readCsv', 'parseCsv', 'readColumns', 'rows', 'columns', 'readArrow', 'writeArrow', 'toArrow', 'fromArrow']
@@ -259,6 +262,7 @@ export function resolveModules(it: Item, aliases: Map<string, string>): void {
     if (e.k === 'field' && e.obj?.k === 'var' && aliases.has(e.obj.name) && !bound.has(e.obj.name)) {
       const m = aliases.get(e.obj.name)!;
       if (!MODULES[m].names.includes(e.label)) {
+        privateCtor(m, e.label, e.at);
         const near = MODULES[m].names.filter(n => n.toLowerCase().startsWith(e.label.slice(0, 3).toLowerCase()));
         throw new QuiriError(
           `the module ${m} has no '${e.label}'${near.length ? ` (did you mean ${near.join(', ')}?)` : ''}; it has ${MODULES[m].names.join(', ')}`,
@@ -334,6 +338,18 @@ export function resolveModules(it: Item, aliases: Map<string, string>): void {
   }
 }
 
+/** A constructor that its module keeps private (its type is abstract): the error, naming the module's functions. */
+function privateCtor(m: string, label: string, at: unknown): void {
+  const type = MODULES[m].hidden?.[label];
+  if (!type) return;
+  const fs = MODULES[m].names.filter(n => /^[a-z]/.test(n));
+  throw new QuiriError(
+    `the constructors of ${type} are private to the module ${m}${fs.length ? `; use its functions: ${fs.join(', ')}` : ''}`,
+    at as Pos,
+    'TypeError'
+  );
+}
+
 /** g.Box in a type or a pattern, with g a module's alias: the module's name for it (geo.Box). */
 function qualifiedNames(node: any, aliases: Map<string, string>): void {
   if (!node || typeof node !== 'object') return;
@@ -344,6 +360,7 @@ function qualifiedNames(node: any, aliases: Map<string, string>): void {
     const m = aliases.get(alias);
     if (m === undefined)
       throw new QuiriError(`there is no module '${alias}' here (import it first)`, node.at, 'TypeError');
+    if (node.k === 'pcon' && !MODULES[m].names.includes(label)) privateCtor(m, label, node.at);
     if (node.k === 'pcon' && !MODULES[m].names.includes(label))
       throw new QuiriError(`the module ${m} has no constructor '${label}'`, node.at, 'TypeError');
     node.name = qualified(m, label);

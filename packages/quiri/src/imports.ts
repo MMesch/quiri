@@ -3,7 +3,7 @@
 import { freeVars } from './inline.js';
 import { readDts, type Loader } from './dts.js';
 import { MODULES, qualified } from './modules.js';
-import { QuiriError, parseItem, parseType, splitItems, type Item } from './syntax.js';
+import { QuiriError, parseItem, parseType, splitItems, type Item, type Pos } from './syntax.js';
 import { signaturesOf, type CompiledLibrary, type Primitive } from './library.js';
 import { type Scheme } from './types.js';
 import { FILE_MODULES, SILENT, type Output, type Package, type Session } from './session.js';
@@ -55,6 +55,16 @@ export async function importModule(
   const names = it.names === '*' ? mod.names : (it.names ?? []);
   for (const n of names) {
     if (!mod.names.includes(n) && MOVED_TO_CORE[n] === it.module) continue; // vec, norm, dot: in the core now, so importing them changes nothing
+    if (mod.types?.includes(n)) {
+      // a file module's type, unqualified from here on (import geo (Box))
+      ses.checker.typeNames.set(n, qualified(it.module, n));
+      continue;
+    }
+    if (/^[A-Z]/.test(n) && mod.names.includes(n)) {
+      // one of its exported constructors
+      ses.checker.ctors.set(n, ses.checker.ctors.get(qualified(it.module, n))!);
+      continue;
+    }
     if (!mod.names.includes(n))
       throw new QuiriError(`the module ${it.module} has no '${n}'; it has ${mod.names.join(', ')}`, it.at);
     const q = qualified(it.module, n);
@@ -80,6 +90,31 @@ export async function importModule(
       '\n'
     )[0];
   out.log(`${it.module}: ${mod.about}\n${shown.map(n => `  ${typeOf(n)}`).join('\n')}\n`, 'stdout');
+}
+
+/** A file's module line, module geo (Shape(..), Box, make): what it exports. Undefined if text isn't one. */
+export function moduleLine(
+  text: string,
+  at: Pos
+): { name: string; values: string[]; types: string[]; open: string[]; text: string } | undefined {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (!/^module\b/.test(flat)) return undefined;
+  const m = /^module ([a-z][\w]*) ?\((.*)\)$/.exec(flat);
+  if (!m)
+    throw new QuiriError(`a module line reads: module <name> (<what it offers>), as module geo (Box(..), make)`, at);
+  const out = { name: m[1], values: [] as string[], types: [] as string[], open: [] as string[], text: flat };
+  for (const raw of m[2].split(',')) {
+    const e = raw.trim();
+    if (/^[a-z][\w]*'*$/.test(e)) out.values.push(e);
+    else if (/^[A-Z]\w*$/.test(e)) out.types.push(e);
+    else if (/^[A-Z]\w* ?\(\.\.\)$/.test(e)) out.open.push(e.replace(/ ?\(\.\.\)$/, ''));
+    else
+      throw new QuiriError(
+        `'${e}' in the module line: list values (make), types (Box: its constructors stay private) or types with their constructors (Box(..))`,
+        at
+      );
+  }
+  return out;
 }
 
 export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' }>): Promise<void> {
@@ -113,6 +148,9 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
   ses.runCode = code;
   ses.sourceName = file;
   ses.checker.modulePrefix = it.module;
+  let spec: ReturnType<typeof moduleLine>;
+  const signed = new Set<string>();
+  let first = true;
   /** the module's types and constructors, by their bare names (geo.Box is kept, Box goes) */
   const typeNames: string[] = [];
   const ctorNames: string[] = [];
@@ -120,15 +158,28 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
     for (const [line0, text] of splitItems(code)) {
       if (/^\s*%/.test(text)) continue;
       try {
+        const line = moduleLine(text, { line: line0 + 1, col: 1 });
+        if (line) {
+          if (!first) throw new QuiriError('the module line comes first in the file', { line: line0 + 1, col: 1 });
+          if (line.name !== it.module)
+            throw new QuiriError(`this file is ${file}, so its module line names ${it.module}, not ${line.name}`, {
+              line: line0 + 1,
+              col: 1
+            });
+          spec = line;
+          ses.checker.moduleSpec = { types: new Set(line.types), open: new Set(line.open) };
+          ses.checker.moduleValues.set(it.module, line.values);
+          first = false;
+          continue;
+        }
+        first = false;
         const sub = parseItem(text, line0);
         await ses.item(sub, SILENT);
         if (sub.k === 'def' || sub.k === 'bind') names.push(sub.name);
         else if (sub.k === 'type') {
           typeNames.push(sub.name);
           ctorNames.push(...sub.ctors.map(c => c.name));
-        } else if (sub.k === 'sig') {
-          /* its def follows */
-        }
+        } else if (sub.k === 'sig') signed.add(sub.name); // its def follows
       } catch (e) {
         if (e instanceof QuiriError)
           throw new QuiriError(`in ${file}, line ${e.at?.line ?? 1}: ${e.message}`, it.at, e.kind);
@@ -137,8 +188,27 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
     }
   } finally {
     [ses.runCode, ses.sourceName, ses.checker.modulePrefix] = was;
+    ses.checker.moduleSpec = undefined;
   }
-  for (const n of new Set(names)) {
+  // the module line: what it lists is defined here, and a listed value has a written signature
+  if (spec) {
+    const bad = (why: string) => new QuiriError(`in ${file}, the module line: ${why}`, it.at, 'TypeError');
+    for (const v of spec.values) {
+      if (!names.includes(v)) throw bad(`'${v}' isn't defined in the file`);
+      if (!signed.has(v))
+        throw bad(`'${v}' needs a written signature (${v} : ...): the module line is the module's contract`);
+    }
+    for (const t of [...spec.types, ...spec.open])
+      if (!typeNames.includes(t)) throw bad(`there is no type '${t}' in the file`);
+  }
+  const exported = spec ? spec.values : names;
+  const exportedCtors = spec
+    ? ctorNames.filter(c => {
+        const owner = [...ses.checker.ctors.values()].find(e => e.tag === qualified(it.module, c));
+        return owner && !owner.hidden;
+      })
+    : ctorNames;
+  for (const n of new Set(exported)) {
     const q = qualified(it.module, n);
     const b = ses.checker.values.get(n);
     if (!b) continue;
@@ -167,7 +237,17 @@ export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' 
     sessionMaps.forEach((m, i) => (sessionBefore[i].has(n) ? m.set(n, sessionBefore[i].get(n)) : m.delete(n)));
   }
   ses.restore(after);
-  MODULES[it.module] = { about: `your file ${file}`, names: [...new Set([...names, ...ctorNames])] };
+  MODULES[it.module] = {
+    about: spec ? `your file ${file}: ${spec.text}` : `your file ${file}`,
+    names: [...new Set([...exported, ...exportedCtors])],
+    types: spec ? [...spec.types, ...spec.open] : typeNames,
+    hidden: Object.fromEntries(
+      ctorNames.flatMap(c => {
+        const e = ses.checker.ctors.get(qualified(it.module, c));
+        return e?.hidden ? [[c, e.type]] : [];
+      })
+    )
+  };
 }
 
 /** Compile a library's quiri source (compile-libs.mjs): check and compile it in this session, and keep
