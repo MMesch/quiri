@@ -15,6 +15,13 @@ The first public version.
   time.
 - Refinement types (`Num where it > 0`) checked by a small solver, with a run-time check where it cannot
   prove them; laws, proved, tested on random values, or refuted with a counterexample.
+- What a notebook rests on, made visible (ideas taken from Anthropic's Rattle, at quiri's size): a fact the
+  solver could not prove says what it knew (conditions by their text: `it knew: y > 1 (the condition on line
+  3)`); `%trust` lists the facts checked when the code runs, the laws only tested, the functions that may not
+  finish and what is proved; a signature changed to ask more or promise less is pointed out, with the cells
+  that relied on it; `have x > 0 in ...` gives the solver a fact, proved or checked once; a function that calls
+  itself is checked for a smaller value at each call (a part of a list or constructor, or a number at least 1
+  less while not negative); `close tol a b` compares two ways of computing the same thing in laws.
 - Automatic differentiation, forward and reverse and aware of units: `derivative`, `gradient`, and
   `minimize` (BFGS).
 - Libraries: tables and charts, Arrow and Zarr data, gridded data, Bayesian inference, linear algebra with

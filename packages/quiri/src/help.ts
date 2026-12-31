@@ -72,7 +72,7 @@ Facts in types: d : Num where it != 0     stats.mean : (xs : List Num where leng
 Finding things: %help MODULE lists a module, each function with its type and what it does (%help chart); %help NAME one function;
   %find TYPE the functions of every module that fit a type (%find View -> View: the options of charts and scenes);
   in the editor, after |> the suggestions are the functions that take what flows in
-Magics: %types off|on   %units on|off   %notes on|off   %type EXPR   %why NAME (how a value was computed)   %js ITEM   %proofs CODE   %env   %stats   %reset   %help`;
+Magics: %types off|on   %units on|off   %notes on|off   %type EXPR   %why NAME (how a value was computed)   %js ITEM   %proofs CODE   %trust (what is proved, checked when it runs, only tested)   %env   %stats   %reset   %help`;
 
 export const OPERATOR_HELP: Record<string, string> = {
   '+': 'Additive a => a -> a -> a  (numbers with the same units, vectors, matrices, records of numbers, types with an instance)',
@@ -106,7 +106,8 @@ export const KEYWORD_HELP: Record<string, string> = {
   match: 'match e with | pattern -> result | …: the first pattern that fits',
   with: 'part of match e with …, { r with x = 1 } (a record with x changed), or resume v with s = e',
   let: 'let x = e in body: a local name',
-  in: 'part of let x = e in body',
+  have: 'have x > 0 in body: a fact the solver proves (or checks once when the code runs) and then knows in body',
+  in: 'part of let x = e in body (and have fact in body)',
   handler: 'handler | return x -> … | op x -> … resume v: a function that handles an effect',
   resume: 'resume v: continue the handled computation, with v as the answer of the operation',
   class:

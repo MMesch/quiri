@@ -31,6 +31,7 @@ export interface Tok {
 
 const KEYWORDS = new Set([
   'let',
+  'have',
   'in',
   'if',
   'then',
@@ -1249,6 +1250,20 @@ export class Parser {
       return rest ? { k: 'list', items, rest, at } : { k: 'list', items, at };
     }
     if (this.is('{')) return this.record();
+    if (this.is('have', 'kw')) {
+      // have x + y < 256 in body: a fact proved (or checked when the code runs) and known in body; it is the stated
+      // fact (true : Bool where x + y < 256), so the verifier proves and remembers it as any stated fact
+      this.next();
+      const cond = this.expr();
+      this.expect('in');
+      const fact: Expr = {
+        k: 'ann',
+        e: { k: 'bool', v: true, at },
+        ty: { k: 'tref', base: { k: 'tcon', name: 'Bool', args: [] }, pred: cond },
+        at
+      };
+      return { k: 'let', pat: { k: 'pwild', at }, value: fact, body: this.expr(), at };
+    }
     if (this.is('let', 'kw')) {
       this.next();
       let pat: Pat;

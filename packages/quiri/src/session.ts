@@ -17,7 +17,7 @@ import { registerApp, registerScene, APP_MIME, BIND_MIME } from './apps.js';
 import { AD_RUNTIME } from './ad.js';
 import { Memo } from './memo.js';
 import { Provenance } from './why.js';
-import { QuiriError, parseItem, parseType, splitItems, type Expr, type Item } from './syntax.js';
+import { QuiriError, parseItem, parseType, splitItems, type Expr, type Item, type TypeAst } from './syntax.js';
 import { LIBRARY_INDEX } from './libs/index.js';
 import { LIBRARY_FILES } from './libs/files.js';
 import { type CompiledLibrary, type Primitive } from './library.js';
@@ -212,6 +212,22 @@ import * as magics from './magics.js';
 import * as assist from './assist.js';
 /** modules that are the user's own .qi files (MODULES is shared by every session) */
 export const FILE_MODULES = new Set<string>();
+
+/** What one definition or law rests on: facts proved, facts checked when the code runs, how a law was settled, and
+ *  (a function that calls itself) whether it is known to end. */
+export interface Trust {
+  kind: 'def' | 'law';
+  cell: string;
+  proved: number;
+  checks: { pred: string; line: number }[];
+  law?: 'proved' | 'tested' | 'few';
+  total?: boolean;
+}
+
+/** what the solver knew for a goal it could not prove: one line (none when it knew nothing that bears on it) */
+export function knownLine(known: string[] | undefined, indent: string): string {
+  return known?.length ? `\n${indent}it knew: ${known.join('; ')}` : '';
+}
 
 /** A definition `name := slider lo hi v` with plain numbers: shown as a slider bound to the name (BIND_MIME) */
 function sliderOf(it: Extract<Item, { k: 'def' }>): { min: number; max: number; value: number } | undefined {
@@ -479,10 +495,15 @@ export class Session {
     this.lineHints.set(id, new Map());
     const t0 = performance.now();
     let result: ExecuteResult;
+    // the signatures this cell wrote last time: a new one is compared with them (the state above the cell has none)
+    this.verifier.previous = new Map(
+      (old?.delta ?? []).filter(([k, , , del]) => k === 'vshown' && !del).map(([, n, t]) => [n as string, t as TypeAst])
+    );
     try {
       result = await this.run(code, out);
     } finally {
       this.current = undefined;
+      this.verifier.previous = new Map();
     }
     const delta = this.diff(before);
     const defines = new Set<string>();
@@ -693,6 +714,25 @@ export class Session {
     }
   }
 
+  /** What the notebook's definitions and laws rest on (%trust): kept as they are checked, by name. */
+  trust = new Map<string, Trust>();
+  noteTrust(name: string, obligations: Obligation[], total: boolean | undefined): void {
+    const cell = this.current ?? ''; // '' outside the cell graph (a script, a test)
+    const checks = obligations.filter(o => !o.proved && !o.lifted);
+    const proved = obligations.filter(o => o.proved).length;
+    if (!checks.length && !proved && total === undefined) {
+      this.trust.delete(name);
+      return;
+    }
+    this.trust.set(name, {
+      kind: 'def',
+      cell,
+      proved,
+      checks: checks.map(o => ({ pred: o.pred, line: o.at.line })),
+      ...(total !== undefined ? { total } : {})
+    });
+  }
+
   /** Stop (the kernel's interrupt): the run stops before its next item. Seen only when the run gives the thread a
    *  turn (breathe), so a long item holds it: the worker host then restarts its worker instead. */
   stopAsked = false;
@@ -852,6 +892,23 @@ export class Session {
     }
     const obligations = this.verifier.item(it); // may rewrite it to check unproved facts at run time
     this.proofs?.push(...obligations);
+    if (src && (it.k === 'def' || it.k === 'bind'))
+      this.noteTrust(it.name, obligations, it.k === 'def' ? this.verifier.total : undefined);
+    // a contract made weaker (it asks more, or promises less): say so, with the cells that relied on the old one
+    const changed = it.k === 'def' && out !== SILENT && this.current ? this.verifier.changed : undefined;
+    const changes = changed
+      ? (await import('./trust.js')).contractChange(this.verifier, changed.before, changed.now)
+      : [];
+    if (it.k === 'def' && changes.length) {
+      const users = [...this.cells]
+        .filter(([id, r]) => id !== this.current && r.uses.has(it.name))
+        .map(([id]) => this.label(id));
+      out.log(
+        `note: the contract of '${it.name}' got weaker\n${changes.map(c => `  ${c}\n`).join('')}` +
+          (users.length ? `  cells that use '${it.name}': ${users.join(', ')}\n` : ''),
+        'stdout'
+      );
+    }
     st.checkMs += performance.now() - t1;
     // a definition that only computes, run again with the same code and inputs, keeps its value (memo.ts)
     const memoKey =
@@ -915,7 +972,7 @@ export class Session {
       notes
         .map(
           o =>
-            `note: could not prove ${o.pred} (${o.what}, line ${o.at.line}); it is checked when the code runs${o.hint ? `\n  the signature could ask for it: ${o.hint}` : ''}\n`
+            `note: could not prove ${o.pred} (${o.what}, line ${o.at.line}); it is checked when the code runs${o.hint ? `\n  the signature could ask for it: ${o.hint}` : ''}${knownLine(o.known, '  ')}\n`
         )
         .join('');
     if (it.k === 'def' || it.k === 'bind') stageSizes(it.k === 'def' ? res.scheme!.type : res.type!, value);

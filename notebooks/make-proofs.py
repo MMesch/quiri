@@ -101,7 +101,7 @@ p.code("""
 safeRatio a b := if b == 0 then 0 else a / b
 """)
 p.md("""
-Now the mark is `✓`, and the reason is `using the 'else' branch on line 2`. The fact was shown once, for every call there will ever be, so `safeRatio`'s type asks for nothing: any two numbers will do.
+Now the mark is `✓`, and the reason is `using not (b == 0) (the 'else' branch on line 2)`. The fact was shown once, for every call there will ever be, so `safeRatio`'s type asks for nothing: any two numbers will do.
 
 This is the whole idea. The compiler collects what it **knows** at each point (from conditions, patterns, types and signatures) and uses it to show what each point **needs**.
 """)
@@ -297,7 +297,7 @@ To keep the promise, the compiler looks at each case of the `match`:
 
 The second step uses the promise being proved. That is allowed because `rest` is shorter than `xs`: the promise holds for the empty list, so it holds for lists of one element, so for lists of two, and so on, like a row of dominoes. This is called a **proof by induction**, and the reason says so: `using the signature of 'total' for the recursive call`.
 
-One thing is assumed rather than shown: that the function finishes. A function that never returns never returns a wrong value, so the proof says nothing about it.
+One thing is assumed here rather than shown: that the function finishes. A function that never returns never returns a wrong value, so the proof says nothing about it. Step 13 shows how quiri checks that separately.
 
 Patterns give facts as well. In the last arm below, the earlier arms did not match, so the list has at least two elements, and `rest` at least one, which `maximum` needs:
 """)
@@ -323,6 +323,46 @@ earth := handler
 earth (fallTime 20)
 """)
 p.md("""
+## Step 12: giving the solver a fact
+
+Sometimes the same fact is needed in several places. `have` states it once: it is proved if it can be, or else checked when the code runs, once. After `in`, the solver knows it. Here `half` needs a positive number twice. Without `have`, each call would be checked on its own; with it, both calls are proved from the one fact (`using the fact stated on line 4`):
+""")
+p.code("""
+%proofs
+half : (n : Num where it > 0) -> Num where it > 0
+half n := n / 2
+both : Num -> Num
+both x :=
+  have x > 0 in
+  half x + half (x * 3)
+""")
+p.md("""
+## Step 13: does it finish?
+
+A function that calls itself finishes if each call gets a **smaller** value, so that the calls cannot go on forever. quiri checks two kinds of smaller:
+
+* **a part of the value**: `rest` in `[x, ..rest]`, or the parts of a constructor such as `Node l v r`. A list or tree has only so many parts.
+* **a number at least 1 less, while it is 0 or more**: `fib (n - 1)` in the `else` of `if n < 2`, where `n` is at least 2.
+
+`%trust` (next step) lists the functions where it could not see a smaller value. `count` below is one of them, and rightly so: `count (-1) 0` would count down forever, because `n == 0` never comes. `down` stops at `n <= 0`, so it always finishes:
+""")
+p.code("""
+fib n := if n < 2 then n else fib (n - 1) + fib (n - 2)
+count n acc := if n == 0 then acc else count (n - 1) (acc + n)
+down n acc := if n <= 0 then acc else down (n - 1) (acc + n)
+len xs := match xs with
+  | [] -> 0
+  | [x, ..rest] -> 1 + len rest
+""")
+p.md("""
+## Step 14: what this notebook rests on
+
+`%trust` sums up the notebook so far: the facts that are not proved and are checked each time the code runs, the laws that were only tested, the functions that may not finish, and what is proved. The parts worth a second look come first. When you change a signature so that it asks for more, or promises less, than before, the cell says so too, and names the cells that relied on the old one.
+""")
+p.code("""
+%trust
+""")
+p.md("""
 ## What the solver knows, and what it does not
 
 It knows:
@@ -334,9 +374,11 @@ It knows:
 * the signs of products and quotients (`x * x >= 0` and `x ^ 2 >= 0`; positive divided by positive is positive)
 * facts about each element of a list: every number in `filter (it > 0) xs` is positive, and `List (Num where it >= 0)` says it of a parameter or a result
 
+It also checks that a function calling itself does so on a smaller value (Step 13), and it accepts facts you state with `have` (Step 12).
+
 It does not know:
 
-* that a function finishes (see Step 10)
+* that a function finishes, beyond the two kinds of smaller value in Step 13
 * floating-point details: it reasons about exact numbers, without rounding, `NaN` or `Infinity`
 * most facts about multiplying two unknowns, beyond their signs
 * anything about sums of lists, or how a mean compares with its elements
@@ -532,6 +574,17 @@ A condition on each element of a list, `List (Num where it >= 0)`, is respected 
 """)
 l.code("""
 law sumNotNegative (xs : List (Num where it >= 0)) : sum xs >= 0
+""")
+l.md("""
+## Step 8: two ways of computing the same thing
+
+A law can compare a quick version of a function with a simple one that is easy to believe. With numbers that are not whole, the two usually differ in the last digits, because the computer rounds at each step. `close tol a b` says they are equal up to a small relative difference `tol`, in every number, also inside lists and records. The same kind of law checks that a computation on the GPU gives the answers of the plain one.
+""")
+l.code("""
+meanSimple xs := sum xs / length xs
+meanRunning xs := foldl (\\m x -> m + x / length xs) 0 xs
+law sameMean (xs : List Num where length it > 0) :
+  close 1e-9 (meanRunning xs) (meanSimple xs)
 """)
 l.md("""
 ## How the random values are chosen

@@ -8,7 +8,7 @@ import { MODULES, resolveExpr } from './modules.js';
 import { QuiriError, parseItem, splitItems } from './syntax.js';
 import { loadHelpTexts } from './helptexts.js';
 import { LIBRARY_INDEX } from './libs/index.js';
-import { PRELUDE_NAMES, type ExecuteResult, type Output, type Session } from './session.js';
+import { PRELUDE_NAMES, knownLine, type ExecuteResult, type Output, type Session } from './session.js';
 
 // ---------------------------------------------------------------- magics
 export async function magic(ses: Session, magicLine: string, rest: string, out: Output): Promise<ExecuteResult> {
@@ -57,7 +57,7 @@ export async function magic(ses: Session, magicLine: string, rest: string, out: 
                 o.lifted
                   ? `not proved here: the type of '${o.lifted}' asks for it, so it is checked where '${o.lifted}' is used`
                   : !o.proved
-                    ? `not proved: checked when the code runs${o.hint ? `\n    the signature could ask for it: ${o.hint}` : ''}`
+                    ? `not proved: checked when the code runs${o.hint ? `\n    the signature could ask for it: ${o.hint}` : ''}${knownLine(o.known, '    ')}`
                     : o.reasons.length
                       ? `using ${o.reasons.join('; ')}`
                       : 'by arithmetic alone'
@@ -68,6 +68,10 @@ export async function magic(ses: Session, magicLine: string, rest: string, out: 
       );
       return r;
     }
+    case '%trust':
+      // its own file, loaded when asked for (not at the start of every notebook)
+      out.log((await import('./trust.js')).trustReport(ses), 'stdout');
+      break;
     case '%why': {
       // how a value was computed, down to the data read in
       const name = (arg || rest).trim();

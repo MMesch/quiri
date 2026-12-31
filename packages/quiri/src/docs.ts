@@ -38,6 +38,8 @@ export const DOCS: Record<string, string> = {
   // core: numbers
   sqrt: 'square root (units halve)',
   abs: 'size without sign; |z| of a complex number',
+  close:
+    'close tol a b: a and b are equal up to tol (relative: |a - b| <= tol * max 1 |a| |b|) in every number, also inside lists, records and constructors; for laws comparing two implementations: law same xs : close 1e-9 (fast xs) (simple xs)',
   slider:
     'slider lo hi v is v; as a whole definition (t := slider 0 9 3, plain numbers) its cell shows a slider: moving it writes the number into the cell and runs it again, and the cells that use t follow',
   round: 'nearest whole number',

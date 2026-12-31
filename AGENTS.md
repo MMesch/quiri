@@ -16,7 +16,7 @@ All from the repository root unless noted.
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
 | TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
-| Unit tests (127, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
+| Unit tests (133, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
@@ -183,6 +183,20 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   only when the session could inline it (plain parameters, not recursive, at most 30 nodes); the rest
   carry just their JavaScript and arity (this took compiled.js from 301 to 100 KB). So far: stats, lazy, bayes (its inference;
   the distributions stay built in, and a library may add to a module that has built-in members).
+- What the code rests on (verify.ts, session.ts, magics.ts): an unproved obligation carries `known` (the reasons of
+  the facts the solver had, from `prove`, only when it fails; conditions and guards say their text, `said`).
+  `session.trust` keeps per definition and law what is proved, checked at run time, only tested, and whether a
+  self-recursive function ends; `%trust` reports it (`trust.ts` `trustReport`, a file loaded only when asked for). `contractChange` (trust.ts, loaded
+  only when a signature's text changed; the verifier just keeps the pair, `changed`, and lends its solver through
+  `parts`) compares a
+  definition's previous written signature (the state above a rerun cell has none, so `runCell` hands the cell's
+  last ones over as `verifier.previous`) with its new one, only when the text differs: arguments asking more,
+  results promising less (a note naming the cells that use it). `have c in e` is parsed as
+  `let _ = (true : Bool where c) in e`, a stated fact (stated facts see the names in scope). Termination: for a
+  definition that calls itself, `smallerParts` (names bound by its parameter patterns and by matches on a parameter
+  or a part) and `selfCall` at each call in appTerm (a part, or a number at least 1 less while the parameter is 0 or
+  more); a use as a value or with too few arguments counts as unknown; `verifier.total`. `close tol a b`
+  (rt.close): equality up to a relative tolerance, deep. Tests: `test/trust.test.mjs`.
 - `generators.ts` random values for testing laws; `help.ts` the help texts; `errors.ts` reading
   thrown values (`messageOf`, `stackOf`, `atOf`): use these instead of `catch (e: any)`.
 - `modules.ts` library modules (what `import` brings in), `resolveModules` (`geo.make` -> the module's

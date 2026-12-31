@@ -156,6 +156,18 @@
       return m.map((r, i) => r[n] / r[i]);
     },
 
+    // close tol a b: equal up to a relative tolerance in every number, through lists, vectors, records and constructors
+    close: (tol, a, b) => {
+      const num = x => (x && x.$dual ? rt.ar.prim(x) : x);
+      a = num(a);
+      b = num(b);
+      if (typeof a === 'number' && typeof b === 'number')
+        return a === b || Math.abs(a - b) <= tol * Math.max(1, Math.abs(a), Math.abs(b)) || (a !== a && b !== b);
+      if (!isObj(a) || !isObj(b)) return rt.eq(a, b);
+      const ka = Object.keys(a),
+        kb = Object.keys(b);
+      return ka.length === kb.length && ka.every(k => rt.close(tol, a[k], b[k]));
+    },
     eq: (a, b) => {
       if (a === b) return true;
       if ((a && a.$dual) || (b && b.$dual)) return rt.ar.prim(a) === rt.ar.prim(b);

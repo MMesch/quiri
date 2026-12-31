@@ -95,6 +95,9 @@ export const BUILTINS: [string, string, string][] = [
   // a number set by a slider: `t := slider 0 9 3` is 3, and its cell shows a slider that writes the number back into
   // the cell and runs it again (the session shows it: sliderOf)
   ['slider', 'Num<u> -> Num<u> -> Num<u> -> Num<u>', 'lo=>hi=>v=>v'],
+  // equal up to a relative tolerance in every number (through lists, records, ...): for laws that compare two ways
+  // of computing the same thing with floating point (a fast version against a simple one, the GPU against the CPU)
+  ['close', 'Num -> a -> a -> Bool', 'tol=>a=>b=>$rt.close(tol,a,b)'],
   ['round', 'Num -> Num', 'Math.round'],
   ['floor', 'Num -> Num', 'Math.floor'],
   ['ceil', 'Num -> Num', 'Math.ceil'],

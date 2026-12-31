@@ -7,7 +7,7 @@ import { QuiriError, type Expr, type Item } from './syntax.js';
 import { messageOf } from './errors.js';
 import { generator, numBounds, within } from './generators.js';
 import { instantiate, unify, prune, rowParts, type Type } from './types.js';
-import { SILENT, type Output, type Session } from './session.js';
+import { SILENT, knownLine, type Output, type Session } from './session.js';
 
 /** A function call that may be treated as a value of its arguments (no effects in its type). */
 export function isPure(ses: Session, name: string): boolean {
@@ -123,7 +123,10 @@ export function headOf(ses: Session, v: unknown, method: string): string {
 /** A law: proved by the verifier, or else tested on random values (a failure is shrunk and reported). */
 export async function law(ses: Session, it: Extract<Item, { k: 'law' }>, res: ItemResult, out: Output): Promise<void> {
   const proof = ses.verifier.law(it);
+  const keep = (law: 'proved' | 'tested' | 'few') =>
+    ses.trust.set(`law ${it.name}`, { kind: 'law', cell: ses.current ?? '', proved: 0, checks: [], law });
   if (proof.proved) {
+    keep('proved');
     out.log(
       `law ${it.name}\n    proved${proof.reasons.length ? `, using ${proof.reasons.join('; ')}` : ' by arithmetic alone'}\n`,
       'stdout'
@@ -243,7 +246,12 @@ export async function law(ses: Session, it: Extract<Item, { k: 'law' }>, res: It
     const shown = names.map((n, i) => `${n} = ${ses.rt.show(vals[i], 1)}`).join(', ');
     throw new QuiriError(`law '${it.name}' fails${shown ? ` for ${shown}` : ''}: ${why}`, at, 'LawError');
   }
+  keep(tested < N / 10 ? 'few' : 'tested');
   if (tested < N / 10)
     out.log(`law ${it.name}\n    not proved, and few random values meet its conditions (${tested} tested)\n`, 'stdout');
-  else out.log(`law ${it.name}\n    not proved; held for ${tested} random values\n`, 'stdout');
+  else
+    out.log(
+      `law ${it.name}\n    not proved; held for ${tested} random values${knownLine(proof.known, '    ')}\n`,
+      'stdout'
+    );
 }

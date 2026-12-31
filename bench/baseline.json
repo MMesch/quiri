@@ -1,43 +1,43 @@
 {
  "size": {
-  "compiler core (min)": 155794,
-  "compiler core (gzip)": 51575,
-  "session at start (min)": 354469,
-  "session at start (gzip)": 119661,
-  "session, loaded later (min)": 135818,
-  "session, loaded later (gzip)": 40931,
-  "session, all files (min)": 490287,
-  "session, all files (gzip)": 160068,
-  "runtime text (min)": 38213,
-  "runtime text (gzip)": 13839,
+  "compiler core (min)": 156035,
+  "compiler core (gzip)": 51623,
+  "session at start (min)": 358782,
+  "session at start (gzip)": 121126,
+  "session, loaded later (min)": 138298,
+  "session, loaded later (gzip)": 42013,
+  "session, all files (min)": 497080,
+  "session, all files (gzip)": 162690,
+  "runtime text (min)": 38568,
+  "runtime text (gzip)": 13924,
   "compiled libraries (min)": 73188,
   "compiled libraries (gzip)": 16592,
-  "jupyterlite kernel at start (min)": 135350,
-  "jupyterlite kernel at start (gzip)": 45742,
-  "jupyterlite kernel, all files (min)": 535579,
-  "jupyterlite kernel, all files (gzip)": 172867,
-  "jupyterlite kernel, loaded later (min)": 400229,
-  "jupyterlite kernel, loaded later (gzip)": 127664,
-  "jupyterlite worker at start (min)": 351690,
-  "jupyterlite worker at start (gzip)": 119509,
-  "jupyterlite worker, all files (min)": 516254,
-  "jupyterlite worker, all files (gzip)": 168726
+  "jupyterlite kernel at start (min)": 136054,
+  "jupyterlite kernel at start (gzip)": 45916,
+  "jupyterlite kernel, all files (min)": 542371,
+  "jupyterlite kernel, all files (gzip)": 175310,
+  "jupyterlite kernel, loaded later (min)": 406317,
+  "jupyterlite kernel, loaded later (gzip)": 129931,
+  "jupyterlite worker at start (min)": 355687,
+  "jupyterlite worker at start (gzip)": 120874,
+  "jupyterlite worker, all files (min)": 522944,
+  "jupyterlite worker, all files (gzip)": 171233
  },
  "speed": {
-  "recursion (fib 27)": 1.228,
-  "fused loop (sum of squares, 1e6)": 1.883,
+  "recursion (fib 27)": 1.231,
+  "fused loop (sum of squares, 1e6)": 1.878,
   "tail loop (1e7 steps)": 1.001,
-  "match in foldl (1e6 shapes)": 0.72,
-  "record updates (1e6)": 1.017
+  "match in foldl (1e6 shapes)": 0.677,
+  "record updates (1e6)": 1.008
  },
  "compile": {
-  "compile per item": 0.0461,
-  "parse per item": 0.002,
-  "check per item": 0.0412,
-  "codegen per item": 0.0028,
-  "new session": 0.189
+  "compile per item": 0.04,
+  "parse per item": 0.0016,
+  "check per item": 0.0358,
+  "codegen per item": 0.0023,
+  "new session": 0.174
  },
  "memory": {
-  "new session heap (MB)": 0.67
+  "new session heap (MB)": 0.66
  }
 }

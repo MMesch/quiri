@@ -41,6 +41,21 @@ export interface RefSig {
   result?: { self: string[]; pred: Expr };
   elem?: Expr;
 }
+/** a type without its source positions (two signatures written alike compare equal) */
+function stripPos(t: unknown): unknown {
+  return JSON.parse(JSON.stringify(t, (k, v) => (k === 'at' ? undefined : v)));
+}
+/** a reason that says the fact itself: "y > 1 (the condition on line 3)"; long conditions only by their place */
+function said(e: Expr, where: string, negated = false): string {
+  const t = showExpr(e);
+  return t.length > 40 ? where : `${negated ? `not (${t})` : t} (${where})`;
+}
+/** the reasons of the facts the solver had (at most 6, each once): what a reader is shown for an unproved goal */
+function knownOf(facts: { why: string }[]): string[] {
+  const out: string[] = [];
+  for (const f of facts) if (f.why && !out.includes(f.why) && out.push(f.why) >= 6) break;
+  return out;
+}
 interface Fact {
   f: F;
   why: string;
@@ -58,6 +73,8 @@ export interface Obligation {
   reasons: string[];
   lifted?: string;
   hint?: string;
+  /** not proved: what the solver knew (the facts' reasons), so the reader sees what is missing */
+  known?: string[];
 }
 /** The facts inferred for a function without a written signature: what it needs, and (for a small formula) what it computes. */
 export interface Inferred {
@@ -274,6 +291,50 @@ export class Verifier {
     this.inferred.delete(name);
   }
 
+  /** after item(): for a function that calls itself, whether each call gets a smaller value (it ends); else undefined */
+  total: boolean | undefined;
+  /** the function being checked, while it calls itself: its parameters' terms, the names that are parts of a
+   *  parameter (patterns), and its calls so far */
+  private self?: { name: string; terms: Lin[]; smaller: Map<string, number>; ok: boolean; calls: number; uses: number };
+
+  /** A call of the function being checked with all its arguments: does some argument get smaller (a part of the
+   *  parameter, or a number at least 1 less than the parameter while the parameter is 0 or more, from what is known
+   *  here)? */
+  private selfCall(args: Expr[], ts: Lin[], ctx: Ctx): void {
+    const me = this.self!;
+    me.calls++;
+    if (args.length < me.terms.length) {
+      me.ok = false;
+      return;
+    }
+    const one = lconst(Q.of(1)),
+      zero = lconst(Q.of(0));
+    const smaller = me.terms.some((p, i) => {
+      const a = args[i];
+      if (a.k === 'var' && me.smaller.get(a.name) === i) return true;
+      // the parameter is 0 or more here and the argument at least 1 less: at most (first value + 1) calls in a row
+      return this.prove(cmp('>=', p, zero), ctx).proved && this.prove(cmp('<=', ts[i], lsub(p, one)), ctx).proved;
+    });
+    if (!smaller) me.ok = false;
+  }
+
+  /** after item(): a definition's last written signature and its new one, when they differ (trust.ts compares them) */
+  changed: { before: TypeAst; now: RefSig | undefined } | undefined;
+  /** the signatures the cell being run wrote last time (session.runCell): what a new one is compared with */
+  previous = new Map<string, TypeAst>();
+  /** for trust.ts: the solver's parts it needs (fresh atoms, formulas, proofs) */
+  get parts() {
+    return {
+      fresh: (n: string) => this.fresh(n),
+      formula: (e: Expr, env: Map<string, Lin>) => this.formula(e, { env, facts: [] }, false),
+      prove: (goal: F, facts: F[]) =>
+        this.prove(goal, { env: new Map(), facts: facts.map(f => ({ f, why: '' })) }).proved,
+      predEnv: (sig: RefSig, i: number, terms: Lin[], self: string[], t?: Lin) => this.predEnv(sig, i, terms, self, t),
+      refSigOf,
+      showExpr
+    };
+  }
+
   // ------------------------------------------------------------ items
   /** Check an item (after inference); rewrites it in place where obligations need run-time checks. */
   item(it: Item): Obligation[] {
@@ -284,6 +345,14 @@ export class Verifier {
         this.current = it.name;
         const sig = this.pending.get(it.name);
         const written = this.pendingShown.has(it.name); // a signature was written, with or without facts
+        // a signature written again, and different: does the definition now ask more, or promise less?
+        const before = this.shown.get(it.name) ?? this.previous.get(it.name),
+          now = this.pendingShown.get(it.name);
+        // compared by trust.ts, loaded only then (session.item): a signature written again differently is rare
+        this.changed =
+          before && (!now || JSON.stringify(stripPos(before)) !== JSON.stringify(stripPos(now)))
+            ? { before, now: sig }
+            : undefined;
         this.pending.delete(it.name);
         this.forget(it.name);
         this.shown.delete(it.name);
@@ -340,11 +409,25 @@ export class Verifier {
           });
         let t: Lin;
         let lift: typeof this.lift;
+        // a function that calls itself: does each of its calls get a smaller value (so it ends)? appTerm looks
+        const recursive = mentions(it.body, it.name);
+        this.total = undefined;
+        if (recursive)
+          this.self = {
+            name: it.name,
+            terms,
+            smaller: smallerParts(it),
+            ok: true,
+            calls: 0,
+            uses: countUses(it.body, it.name)
+          };
         try {
           t = this.term(it.body, inner, true);
         } finally {
           lift = this.lift;
           this.lift = undefined;
+          if (this.self) this.total = this.self.ok && this.self.calls === this.self.uses;
+          this.self = undefined;
         }
         if (lift && !lift.written) this.infer(it, names, lift, t, inner);
         if (sig?.result && sig.params.length === it.params.length) this.result(it, sig, terms, t, inner);
@@ -363,7 +446,7 @@ export class Verifier {
   }
 
   /** Prove a law: its parameters are unknown values meeting their refinements. */
-  law(it: Extract<Item, { k: 'law' }>): { proved: boolean; reasons: string[] } {
+  law(it: Extract<Item, { k: 'law' }>): { proved: boolean; reasons: string[]; known?: string[] } {
     this.obligations = [];
     const ctx: Ctx = { env: new Map(), facts: [] };
     for (const p of it.params) {
@@ -438,8 +521,11 @@ export class Verifier {
     const each = (e: Expr, c: Ctx): void => {
       if (e.k === 'if') {
         const f = this.formula(e.c, c, false);
-        each(e.t, { env: c.env, facts: [...c.facts, { f, why: `the condition on line ${e.c.at.line}` }] });
-        each(e.e, { env: c.env, facts: [...c.facts, { f: not(f), why: `the 'else' branch on line ${e.e.at.line}` }] });
+        each(e.t, { env: c.env, facts: [...c.facts, { f, why: said(e.c, `the condition on line ${e.c.at.line}`) }] });
+        each(e.e, {
+          env: c.env,
+          facts: [...c.facts, { f: not(f), why: said(e.c, `the 'else' branch on line ${e.e.at.line}`, true) }]
+        });
         return;
       }
       if (e.k === 'let') {
@@ -458,7 +544,7 @@ export class Verifier {
           if (arm.guard)
             inner.facts.push({
               f: this.formula(arm.guard, inner, false),
-              why: `the guard on line ${arm.guard.at.line}`
+              why: said(arm.guard, `the guard on line ${arm.guard.at.line}`)
             });
           const cond = and(
             ...inner.facts
@@ -628,8 +714,9 @@ export class Verifier {
       ty = ty.ty;
     }
     if (ty.k !== 'tref') return t;
+    // the condition may name what is in scope (have x > 0 in ..., or (y : Num where it < x))
     const pred = ty.pred,
-      env = new Map([['it', t]]);
+      env = new Map([...ctx.env, ['it', t]]);
     if (binder) env.set(binder, t);
     const goal = this.formula(pred, { env, facts: [] }, false);
     if (check) {
@@ -844,14 +931,15 @@ export class Verifier {
   }
 
   // ------------------------------------------------------------ proving
-  private prove(goal: F, ctx: Ctx): { proved: boolean; reasons: string[] } {
+  private prove(goal: F, ctx: Ctx): { proved: boolean; reasons: string[]; known?: string[] } {
     const facts = this.relevant(goal, ctx.facts);
     const isInt = (x: string) => this.ints.has(x);
     const fs = facts.map(f => f.f);
     if (!valid(fs, goal, isInt)) {
       // signs of products and quotients, worked out from the facts, then try again
       const extra = this.signs(goal, facts, isInt);
-      if (!extra.length || !valid([...fs, ...extra.map(e => e.f)], goal, isInt)) return { proved: false, reasons: [] };
+      if (!extra.length || !valid([...fs, ...extra.map(e => e.f)], goal, isInt))
+        return { proved: false, reasons: [], known: knownOf(facts) }; // only when it fails: nothing on the proved path
       facts.push(...extra);
     }
     return { proved: true, reasons: this.minimal(facts, goal, isInt) };
@@ -1021,10 +1109,18 @@ export class Verifier {
     at: Pos,
     what: string,
     pred: string,
-    p: { proved: boolean; reasons: string[] },
+    p: { proved: boolean; reasons: string[]; known?: string[] },
     l?: { lifted?: string; hint?: string }
   ): void {
-    this.obligations.push({ at, what, pred, proved: p.proved, reasons: p.reasons, ...l });
+    this.obligations.push({
+      at,
+      what,
+      pred,
+      proved: p.proved,
+      reasons: p.reasons,
+      ...(p.known?.length ? { known: p.known } : {}),
+      ...l
+    });
   }
 
   // ------------------------------------------------------------ terms
@@ -1138,12 +1234,15 @@ export class Verifier {
         const c = this.formula(e.c, ctx, check);
         const tt = this.term(
           e.t,
-          { env: ctx.env, facts: [...ctx.facts, { f: c, why: `the condition on line ${e.c.at.line}` }] },
+          { env: ctx.env, facts: [...ctx.facts, { f: c, why: said(e.c, `the condition on line ${e.c.at.line}`) }] },
           check
         );
         const te = this.term(
           e.e,
-          { env: ctx.env, facts: [...ctx.facts, { f: not(c), why: `the 'else' branch on line ${e.e.at.line}` }] },
+          {
+            env: ctx.env,
+            facts: [...ctx.facts, { f: not(c), why: said(e.c, `the 'else' branch on line ${e.e.at.line}`, true) }]
+          },
           check
         );
         const r = this.fresh('if');
@@ -1167,7 +1266,7 @@ export class Verifier {
           if (arm.guard)
             inner.facts.push({
               f: this.formula(arm.guard, inner, check),
-              why: `the guard on line ${arm.guard.at.line}`
+              why: said(arm.guard, `the guard on line ${arm.guard.at.line}`)
             });
           const cond = and(
             ...inner.facts
@@ -1503,6 +1602,7 @@ export class Verifier {
         ...(ef2 && ps[hof.param + 1] ? ef2(ps[hof.param + 1]) : [])
       ]);
     } else ts = args.map(a => this.term(a, ctx, check));
+    if (check && this.self && name === this.self.name) this.selfCall(args, ts, ctx);
     if (f.k === 'var' && ctx.env.has(f.name)) return this.fresh('call'); // an unknown function value
     if (f.k === 'con') return this.app(f.name, ts);
     if (f.k === 'field' && f.obj.k === 'var' && !ctx.env.has(f.obj.name)) {
@@ -1774,6 +1874,47 @@ function size(e: Expr): number {
   };
   go(e);
   return n;
+}
+/** how many times a name is used in an expression */
+function countUses(e: Expr, name: string): number {
+  let n = 0;
+  const go = (x: any): void => {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) return x.forEach(go);
+    if (x.k === 'var' && x.name === name) n++;
+    for (const [k, v] of Object.entries(x)) if (k !== 'at') go(v);
+  };
+  go(e);
+  return n;
+}
+/** the names a pattern binds to parts of the value (strictly smaller than it) */
+function partsOf(p: Pat): string[] {
+  if (p.k === 'plist')
+    return [...(p.rest ? [p.rest] : []), ...p.items.flatMap(q => (q.k === 'pvar' ? [q.name] : partsOf(q)))];
+  if (p.k === 'pcon') return p.args.flatMap(q => (q.k === 'pvar' ? [q.name] : partsOf(q)));
+  if (p.k === 'prec') return p.fields.flatMap(([, q]) => (q.k === 'pvar' ? [q.name] : partsOf(q)));
+  return [];
+}
+/** The names that are parts of a parameter, by its index: bound by the parameter's own pattern, or by a match on
+ *  the parameter (or on a part of it, and so on). */
+function smallerParts(it: Extract<Item, { k: 'def' }>): Map<string, number> {
+  const out = new Map<string, number>(),
+    whole = new Map<string, number>();
+  it.params.forEach((p, i) => {
+    if (p.k === 'pvar') whole.set(p.name, i);
+    else for (const n of partsOf(p)) out.set(n, i);
+  });
+  const go = (x: any): void => {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) return x.forEach(go);
+    if (x.k === 'match' && x.scrut.k === 'var') {
+      const i = whole.get(x.scrut.name) ?? out.get(x.scrut.name);
+      if (i !== undefined) for (const arm of x.arms) for (const n of partsOf(arm.pat)) out.set(n, i);
+    }
+    for (const [k, v] of Object.entries(x)) if (k !== 'at') go(v);
+  };
+  go(it.body);
+  return out;
 }
 /** Whether a name is used in an expression (a function that calls itself). */
 function mentions(e: Expr, name: string): boolean {
