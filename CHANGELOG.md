@@ -39,9 +39,13 @@ The first public version.
 - A long cell gives the page a turn between its items (once it has held the thread for 50 ms), so outputs
   appear as they come and the page answers in the meantime.
 - quiri's own stepper (the "Step through this cell" button and its bar) is gone: stepping is the debugger's,
-  jupyterlab-mobile's Step on phones and JupyterLab's debugger on desktop. The kernel tells jupyterlab-mobile
-  which steps it has (`supportedSteps: ["next"]`), so a phone shows Next and Continue, not an Into and Out
-  that would do the same.
+  jupyterlab-mobile's Step on phones and JupyterLab's debugger on desktop.
+- The debugger steps into functions: while it is on, code is compiled to record each function entered and
+  each line reached, and a cell with breakpoints is recorded as it runs. Next, Into and Out then walk the
+  recording, also into a function given to `map` or `foldl`, into a function from another cell, and through
+  tail loops, with the call stack and each frame's locals in Variables. Functions defined before the
+  debugger was turned on are compiled again so that Into reaches them too. A recording stops at 20,000
+  steps (the run goes on). The kernel announces `supportedSteps: ["next", "stepIn", "stepOut"]`.
 
 ### Speed and size
 
@@ -62,7 +66,7 @@ The first public version.
 - `quiri run`, `quiri check`, `quiri build` (a single-page app with its third-party notices);
   `--sourcemap` lets the browser's debugger show the quiri code (opt-in, and free when off).
 - `quiri-kernel`: a kernel for any Jupyter server, and a JupyterLab extension with editor features (types
-  on hover, problems as you type, the stepper, `{{ expr }}` in markdown) and renderers for apps and 3D views.
+  on hover, problems as you type, values beside lines, `{{ expr }}` in markdown) and renderers for apps and 3D views.
 - `jupyterlite-quiri-kernel`: the kernel for JupyterLite, which runs quiri in the browser with no server.
 - Both kernels speak the Jupyter Debug Protocol (breakpoints, stepping, variables, values beside lines; it
   works with JupyterLab's own debugger and with jupyterlab-mobile's) and jupyterlab-reactive's cell graph

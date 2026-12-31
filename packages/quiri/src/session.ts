@@ -62,6 +62,54 @@ export const MODULE_RUNTIMES: Record<string, string[]> = {
 /** A built-in whose JavaScript reads one of these runtimes as it is defined (not when called): defined at import. */
 const READS_LATER_RUNTIME = /^\$rt\.(g|b|t|ui|gpu|sp)\b/;
 
+/** One event of a recorded run (codegen steps): a line reached (l), a function entered (c) or left (r), at a
+ *  depth (0: the cell itself), with a thunk of the locals then in scope. */
+export interface StepEvent {
+  k: 'l' | 'c' | 'r';
+  cell: string;
+  line: number;
+  d: number;
+  name?: string;
+  loc?: (() => [string, unknown][]) | null;
+}
+export interface Recorder {
+  on: boolean;
+  ev: StepEvent[];
+  depth: number;
+  cap: number;
+  full: boolean;
+  l(cell: string, line: number, loc: (() => [string, unknown][]) | null): void;
+  f<T>(name: string, cell: string, line: number, loc: () => [string, unknown][], body: () => T): T;
+}
+/** At most this many events in one recording: a long loop stops the recording, not the run. */
+const STEP_CAP = 20000;
+function newRecorder(): Recorder {
+  return {
+    on: false,
+    ev: [],
+    depth: 0,
+    cap: STEP_CAP,
+    full: false,
+    l(cell, line, loc) {
+      if (!this.on) return;
+      if (this.ev.length >= this.cap) this.full = true;
+      else this.ev.push({ k: 'l', cell, line, d: this.depth, loc });
+    },
+    f(name, cell, line, loc, body) {
+      if (!this.on) return body();
+      if (this.ev.length >= this.cap) this.full = true;
+      else this.ev.push({ k: 'c', name, cell, line, d: this.depth, loc });
+      this.depth++;
+      try {
+        return body();
+      } finally {
+        this.depth--;
+        if (this.ev.length < this.cap) this.ev.push({ k: 'r', cell, line, d: this.depth });
+      }
+    }
+  };
+}
+
 /** One macrotask's wait: lets the page draw and handle input before going on. */
 const yieldTask = (): Promise<void> =>
   typeof MessageChannel === 'function'
@@ -224,6 +272,7 @@ export class Session {
     this.pureModules.clear();
     this.env = {};
     this.rt = this.realm.fn([], `return ${RUNTIME}`)();
+    this.rt.st = newRecorder();
     this.rt.z = this.realm.fn([], `return ${LAZY_RUNTIME}`)()(this.rt); // lazy sequences
     this.rt.ar = this.realm.fn([], `return ${AD_RUNTIME}`)()(this.rt); // arithmetic that also takes dual numbers
     // grids, bayes, gpu, space, ui and tables load with their module (loadRuntimes)
@@ -608,6 +657,9 @@ export class Session {
       if (this.stats) this.stats.parseMs += performance.now() - t0;
       for (const [it, src, , marks] of items) {
         await this.breathe();
+        // a recorded run: each top-level item is a place to stop (depth 0)
+        if (this.recordingCell && this.recordingCell === this.current)
+          (this.rt.st as Recorder).l(this.current, it.at.line, null);
         await this.item(it, out, marks > 0, src, marks === 2);
       }
       return { status: 'ok' };
@@ -903,6 +955,7 @@ export class Session {
       arity: name => this.arities.get(name),
       builtin: name => !this.definedAt.has(name) && !this.arities.has(name),
       valueOp: n => (this.checker.valueOps.has(n) ? this.checker.opEffect.get(n) : undefined),
+      ...(this.traceSteps && !this.spec ? { steps: { cell: this.current ?? '' } } : {}),
       spec: this.spec,
       gpu: this.spec ?? (this.gpuInfo ??= this.typeInfo())
     };
@@ -953,6 +1006,55 @@ export class Session {
   /** %sourcemaps on (or quiri build --sourcemap): each definition's JavaScript carries a source map to its cell,
    *  so the browser's debugger shows quiri code (sourcemap.ts, loaded only then) */
   sourceMaps = false;
+  /** while a debugger is attached: code is compiled so that a run can be recorded (codegen GenEnv.steps) */
+  traceSteps = false;
+  /** Turn recording code on or off, and compile again the notebook's functions defined so far, so that a debugger
+   *  attached after they ran can still step into them. Functions only: compiling them again runs nothing. */
+  setTracing(on: boolean): void {
+    if (this.traceSteps === on) return;
+    this.traceSteps = on;
+    const was = this.current;
+    try {
+      for (const [name, it] of this.inlineAsts) {
+        if (!(it.params.length > 0 || it.body.k === 'lam') || !(name in this.env)) continue;
+        const cell = this.definingCell(name);
+        if (!cell) continue; // a library's
+        this.current = cell;
+        try {
+          const g = genItem(it, this.genEnv())!;
+          const fn = this.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + g.body)(this.env, this.rt);
+          this.env[name] = fn;
+          // later cells start from the cells' records (cells.ts stateFor): the function changes there too
+          const d = this.cells.get(cell)?.delta.find(([k, key]) => k === 'env' && key === name);
+          if (d) d[2] = fn;
+        } catch {
+          // a function that no longer compiles keeps its code: it is compiled again when its cell runs
+        }
+      }
+    } finally {
+      this.current = was;
+    }
+  }
+  /** the last recorded run (startRecording): its cell and events, and whether the cap stopped the recording */
+  lastRecording: { cellId: string; events: StepEvent[]; full: boolean } | undefined;
+  /** record the next run of this cell: each function entered and each line reached (codegen steps) */
+  startRecording(cellId: string): void {
+    const st = this.rt.st as Recorder;
+    st.ev = [];
+    st.depth = 0;
+    st.full = false;
+    st.on = true;
+    this.recordingCell = cellId;
+  }
+  recordingCell: string | undefined;
+  stopRecording(): void {
+    const st = this.rt.st as Recorder;
+    if (!st.on) return;
+    st.on = false;
+    this.lastRecording = { cellId: this.recordingCell ?? '', events: st.ev, full: st.full };
+    st.ev = [];
+    this.recordingCell = undefined;
+  }
   /** the code being run: what the source map shows */
   runCode = '';
   /** the name a cell's code has in the browser's debugger */

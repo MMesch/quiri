@@ -2,12 +2,15 @@
 // debug_event), shared by the JupyterLite kernel and the server kernel. Each kernel passes a request's content
 // to request() and sends back the reply and the events; after each run it calls afterRun().
 //
-// quiri code is pure, so a stop does not need to freeze a running cell: a cell with breakpoints runs to the end
-// as always, and then the debugger stops at the first item (a definition or an expression) that holds a
-// breakpoint, as a replay. Stepping goes from item to item; the variables are the names defined so far. The
-// call stack is the cell: stepping into functions is not offered. Values beside lines (`inlineValues`, a
-// custom request; see jupyterlab-mobile's DEBUGGER.md) come from the values the session records on each run.
-import type { Session } from 'quiri/lib/session.js';
+// quiri code is pure, so a stop does not need to freeze a running cell: a cell runs to the end as always, and
+// the debugger then replays it. While a debugger is attached, code is compiled to record each function it enters
+// and each line it reaches, with the locals (recorded tracing: codegen GenEnv.steps, session startRecording),
+// and a run is recorded whenever a breakpoint is set. The replay walks that recording: Next stays in the frame,
+// Into goes into calls (also of functions given to map or foldl), Out goes back to the caller, Continue to the
+// next breakpoint in any cell; the call stack and each frame's locals come from the recording. Without a
+// recording, it steps from item to item of the cell. Values beside lines (`inlineValues`, a custom request; see
+// jupyterlab-mobile's DEBUGGER.md) come from the values the session records on each run.
+import type { Session, StepEvent } from 'quiri/lib/session.js';
 import type { LineValue } from 'quiri/lib/lsp.js';
 import { itemSpans } from 'quiri/lib/assist.js';
 
@@ -41,9 +44,8 @@ const CAPABILITIES = {
   // jupyterlab-mobile's custom request: a value beside each line, after a run and at stops
   supportsInlineValues: true,
   inlineValuesOptions: { afterRun: true, atStop: true },
-  // jupyterlab-mobile's capability: the steps this kernel really has. A stop is a replay that moves item by
-  // item, so Into would be Next and Out would be Continue: show Next (and Continue) only
-  supportedSteps: ['next']
+  // jupyterlab-mobile's capability: the steps this kernel has (Into and Out walk the recording)
+  supportedSteps: ['next', 'stepIn', 'stepOut']
 };
 
 interface Stop {
@@ -53,7 +55,14 @@ interface Stop {
   /** the items' lines and names, and where the replay is */
   items: { line: number; endLine: number; defines: string[] }[];
   index: number;
+  /** the recorded run, and the event the replay is at (a line reached or a function entered) */
+  ev?: StepEvent[];
+  pos?: number;
 }
+
+/** the frame an event is in: a function entered starts a frame one deeper than its caller */
+const frameOf = (e: StepEvent) => (e.k === 'c' ? e.d + 1 : e.d);
+const LOCALS = 1000;
 
 export class Debugger {
   private started = false;
@@ -97,6 +106,7 @@ export class Debugger {
         case 'attach':
         case 'launch':
           this.started = true;
+          this.session.setTracing(true);
           events.push(this.event('initialized'));
           return { reply: ok(), events };
         case 'configurationDone':
@@ -156,6 +166,16 @@ export class Debugger {
         case 'stackTrace': {
           const s = this.stop;
           if (!s) return { reply: ok({ stackFrames: [], totalFrames: 0 }), events };
+          if (s.ev) {
+            const frames = this.frames(s).map(f => ({
+              id: f.depth + 1,
+              name: f.name,
+              line: f.line,
+              column: 1,
+              source: { path: this.pathOfCell(f.cell), name: f.depth ? f.name : 'cell' }
+            }));
+            return { reply: ok({ stackFrames: frames, totalFrames: frames.length }), events };
+          }
           const it = s.items[s.index];
           const frame = {
             id: 1,
@@ -168,6 +188,13 @@ export class Debugger {
           return { reply: ok({ stackFrames: [frame], totalFrames: 1 }), events };
         }
         case 'scopes':
+          if (this.stop?.ev && Number(a.frameId ?? 1) > 1)
+            return {
+              reply: ok({
+                scopes: [{ name: 'Locals', variablesReference: LOCALS + Number(a.frameId) - 1, expensive: false }]
+              }),
+              events
+            };
           return {
             reply: ok({
               scopes: [
@@ -180,7 +207,13 @@ export class Debugger {
         case 'variables': {
           const ref = Number(a.variablesReference);
           const all =
-            ref === CELL_SCOPE ? this.cellVariables() : ref === NOTEBOOK_SCOPE ? this.notebookVariables() : [];
+            ref === CELL_SCOPE
+              ? this.cellVariables()
+              : ref === NOTEBOOK_SCOPE
+                ? this.notebookVariables()
+                : ref > LOCALS
+                  ? this.frameLocals(ref - LOCALS)
+                  : [];
           const start = Number(a.start ?? 0),
             count = Number(a.count ?? all.length);
           return { reply: ok({ variables: all.slice(start, start + (count || all.length)) }), events };
@@ -190,10 +223,24 @@ export class Debugger {
           return { reply: ok({ variables: this.notebookVariables() }), events };
         case 'next':
         case 'stepIn':
+        case 'stepOut':
+          if (this.stop?.ev) {
+            events.push(...this.walk(req.command as 'next' | 'stepIn' | 'stepOut'));
+            return { reply: ok(), events };
+          }
+          if (req.command === 'stepOut') {
+            const s = this.stop;
+            const next = s ? s.items.findIndex((it, i) => i > s.index && this.hits(s, i)) : -1;
+            events.push(...this.move(next, 'breakpoint'));
+            return { reply: ok(), events };
+          }
           events.push(...this.move(this.stop ? this.stop.index + 1 : -1, 'step'));
           return { reply: ok(), events };
-        case 'stepOut':
         case 'continue': {
+          if (this.stop?.ev) {
+            events.push(...this.walk('continue'));
+            return { reply: ok({ allThreadsContinued: true }), events };
+          }
           const s = this.stop;
           const next = s ? s.items.findIndex((it, i) => i > s.index && this.hits(s, i)) : -1;
           events.push(...this.move(next, 'breakpoint'));
@@ -210,6 +257,7 @@ export class Debugger {
         case 'disconnect':
         case 'terminate':
           this.started = false;
+          this.session.setTracing(false);
           this.breakpoints.clear();
           if (this.stop) events.push(this.event('continued', { threadId: THREAD, allThreadsContinued: true }));
           this.stop = null;
@@ -222,8 +270,16 @@ export class Debugger {
     }
   }
 
+  /** Before a cell runs: while attached, with a breakpoint anywhere, record the run (the replay walks it). */
+  beforeRun(cellId: string | undefined): void {
+    this.session.setTracing(this.started);
+    if (this.started && cellId && [...this.breakpoints.values()].some(l => l.length))
+      this.session.startRecording(cellId);
+  }
+
   /** After a cell ran (it ran to the end): remember it, and stop at its first breakpoint. The events to send. */
   afterRun(cellId: string | undefined, code: string, count: number, ok: boolean): Json[] {
+    this.session.stopRecording();
     const path = pathOf(code);
     this.codeOf.set(path, code);
     if (cellId) {
@@ -233,6 +289,26 @@ export class Debugger {
     const events: Json[] = [];
     if (this.stop) events.push(this.event('continued', { threadId: THREAD, allThreadsContinued: true }));
     this.stop = null;
+    const rec = this.session.lastRecording;
+    this.session.lastRecording = undefined;
+    if (this.started && ok && cellId && rec && rec.cellId === cellId && rec.events.length) {
+      // the recorded run: stop at the first line or function entry that holds a breakpoint, in any cell
+      const ev = rec.events;
+      const first = ev.findIndex(e => e.k !== 'r' && this.hitsEvent(e));
+      if (first < 0) return events;
+      const s: Stop = { cellId, code, path, items: itemSpans(code), index: 0, ev, pos: first };
+      s.index = this.topIndex(s);
+      this.stop = s;
+      if (rec.full)
+        events.push(
+          this.event('output', {
+            category: 'console',
+            output: 'the recording stopped after 20000 steps: stepping ends there (the cell itself ran to the end)\n'
+          })
+        );
+      events.push(this.event('stopped', { reason: 'breakpoint', threadId: THREAD, allThreadsStopped: true }));
+      return events;
+    }
     if (!this.started || !ok || !cellId || !this.breakpoints.get(path)?.length) return events;
     const items = itemSpans(code);
     const s: Stop = { cellId, code, path, items, index: 0 };
@@ -261,6 +337,119 @@ export class Debugger {
     }
     s.index = i;
     events.push(this.event('stopped', { reason, threadId: THREAD, allThreadsStopped: true }));
+    return events;
+  }
+
+  /** a cell's path (from its code, as dumpCell gives it), remembered so that source requests find its code */
+  private pathOfCell(cellId: string): string {
+    const code = this.session.cellCode(cellId) ?? '';
+    const path = pathOf(code);
+    if (code) this.codeOf.set(path, code);
+    return path;
+  }
+  private hitsEvent(e: StepEvent): boolean {
+    return (this.breakpoints.get(this.pathOfCell(e.cell)) ?? []).includes(e.line);
+  }
+  /** the item of the stopped cell the replay is in (from the last line reached in the cell itself) */
+  private topIndex(s: Stop): number {
+    if (!s.ev || s.pos === undefined) return s.index;
+    let line = 0;
+    for (let i = s.pos; i >= 0; i--)
+      if (s.ev[i].k !== 'r' && frameOf(s.ev[i]) === 0) {
+        line = s.ev[i].line;
+        break;
+      }
+    const i = s.items.findIndex(it => line >= it.line && line <= it.endLine);
+    return i < 0 ? 0 : i;
+  }
+  /** the call stack at the replay's position, innermost first: each frame's function, cell, line and the event
+   *  whose locals it shows */
+  private frames(s: Stop): { depth: number; name: string; cell: string; line: number; at: number }[] {
+    const ev = s.ev!,
+      pos = s.pos!;
+    const out: { depth: number; name: string; cell: string; line: number; at: number }[] = [];
+    let at = pos;
+    for (let d = frameOf(ev[pos]); d >= 0; d--) {
+      // the event that opened frame d (a function entered at depth d - 1), for its name
+      let opener = -1;
+      if (d > 0)
+        for (let i = at; i >= 0; i--)
+          if (ev[i].k === 'c' && ev[i].d === d - 1) {
+            opener = i;
+            break;
+          }
+      out.push({ depth: d, name: d ? (ev[opener]?.name ?? 'λ') : 'cell', cell: ev[at].cell, line: ev[at].line, at });
+      if (d === 0) break;
+      // the caller: where it was when it made this call (its last event before the call)
+      let j = opener - 1;
+      while (j >= 0 && (ev[j].k === 'r' || frameOf(ev[j]) !== d - 1)) j--;
+      at = j >= 0 ? j : opener;
+    }
+    return out;
+  }
+  private frameLocals(depth: number): Json[] {
+    const s = this.stop;
+    if (!s?.ev) return [];
+    const f = this.frames(s).find(x => x.depth === depth);
+    const rt = (this.session as unknown as { rt: { show: (v: unknown) => string } }).rt;
+    const loc = f ? (s.ev[f.at].loc?.() ?? []) : [];
+    return loc.map(([name, v]) => {
+      let text: string;
+      try {
+        text = typeof v === 'function' ? '<function>' : rt.show(v);
+      } catch {
+        text = String(v);
+      }
+      const value = shorten(text, 200);
+      const py =
+        typeof v === 'number' ? (Number.isInteger(v) ? 'int' : 'float') : typeof v === 'boolean' ? 'bool' : undefined;
+      return this.pythonTypes && py
+        ? { name, value, type: py, variablesReference: 0 }
+        : { name, value, variablesReference: 0 };
+    });
+  }
+  /** a step through the recording: Next stays in the frame (or leaves it), Into goes to the very next event,
+   *  Out to the next one in a caller, Continue to the next breakpoint; past the end, the replay finishes */
+  private walk(how: 'next' | 'stepIn' | 'stepOut' | 'continue'): Json[] {
+    const s = this.stop!;
+    const ev = s.ev!,
+      pos = s.pos!;
+    const here = ev[pos],
+      d = frameOf(here);
+    const same = (e: StepEvent) => e.cell === here.cell && e.line === here.line && frameOf(e) === d;
+    let next = -1;
+    for (let i = pos + 1; i < ev.length; i++) {
+      const e = ev[i];
+      if (e.k === 'r') continue;
+      const fd = frameOf(e);
+      const fits =
+        how === 'stepIn'
+          ? true
+          : how === 'next'
+            ? fd <= d
+            : how === 'stepOut'
+              ? fd < d || (d === 0 && this.hitsEvent(e))
+              : this.hitsEvent(e);
+      if (!fits) continue;
+      // two events on one line of one frame (a let and its body on one line) are one stop
+      if (how !== 'continue' && same(e) && i === pos + 1) continue;
+      next = i;
+      break;
+    }
+    const events = [this.event('continued', { threadId: THREAD, allThreadsContinued: true })];
+    if (next < 0) {
+      this.stop = null;
+      return events;
+    }
+    s.pos = next;
+    s.index = this.topIndex(s);
+    events.push(
+      this.event('stopped', {
+        reason: how === 'continue' || (how === 'stepOut' && d === 0) ? 'breakpoint' : 'step',
+        threadId: THREAD,
+        allThreadsStopped: true
+      })
+    );
     return events;
   }
 

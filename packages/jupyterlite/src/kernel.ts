@@ -175,6 +175,7 @@ export class QuiriKernel extends BaseKernel {
         content.store_history !== false && meta.cellId
           ? { cellId: meta.cellId, deleted: meta.deletedCells, count: this.executionCount }
           : {};
+      if (info.cellId) this.dbg.beforeRun(meta.cellId); // record the run while the debugger has breakpoints
       result = await this.session.execute(content.code, out, info);
       // the debugger: a run with breakpoints stops at the first one (a replay; debug.ts)
       if (info.cellId)

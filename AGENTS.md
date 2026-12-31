@@ -16,7 +16,7 @@ All from the repository root unless noted.
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
 | TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
-| Unit tests (123, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
+| Unit tests (126, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
@@ -82,9 +82,17 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   old run-plan messages (`jupyter.run_plan`, jupyterlab-mobile) are not sent.
 - Both kernels speak the Jupyter Debug Protocol (`src/debug.ts`, shared): breakpoints, `inlineValues`
   (jupyterlab-mobile's custom request: values beside lines, from the session's line values; also without a
-  debug session, announced as `inline_values` in the kernel info), and stops as a replay: a cell with
-  breakpoints runs to the end, then the debugger stops at the first item (definition or expression) holding
-  one; steps go item by item, variables are the names defined so far, the call stack is the cell. Paths are
+  debug session, announced as `inline_values` in the kernel info), and stops as a replay of a recording.
+  While attached (`session.setTracing(true)`, which also compiles again the notebook's functions defined so
+  far, in `env` and in their cell's delta, since later cells start from the deltas), codegen's `GenEnv.steps`
+  mode wraps each function body in `$rt.st.f(name, cell, line, locals, body)` and puts `$rt.st.l(cell, line,
+  locals)` before each let, branch and match arm (tail loops stay loops, with one line event per round;
+  fusion, gpu calls, uncurried calls and statement bodies are off in this mode). A cell with breakpoints is
+  recorded (`startRecording`, cap 20000 events, the run goes on) and runs to the end; the debugger then stops
+  at the first event on a breakpoint, and Next / Into / Out / Continue walk the events (`walk` in debug.ts),
+  the call stack is the open frames and Variables each frame's locals (`LOCALS` + depth). Without a recording
+  (no breakpoints) stops go item by item. `supportedSteps: ['next', 'stepIn', 'stepOut']`. Tests:
+  `test/debugger.test.mjs` (needs packages/jupyter built). Paths are
   ipykernel's (`murmur2`, seed 3339675911). JupyterLite's BaseKernel drops `debug_request`, so the lite
   kernel catches it in `handleMessage` and sends busy, reply and idle itself; the server kernel overrides
   ipykernel's `do_debug_request` and `kernel_info`. JupyterLab's own debugger shows its bug button only

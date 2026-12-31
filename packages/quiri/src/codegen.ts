@@ -40,6 +40,10 @@ export interface GenEnv {
   trace?: Map<Expr, number>;
   /** a whole program that no derivative or sampler reaches (a built app): numbers are plain JS numbers there */
   spec?: Spec;
+  /** while a debugger is attached: record each function entered and each line reached (with the locals) through
+   *  $rt.st, for the debugger's replay (recorded tracing). The cell the code is in. Optimisations that would hide
+   *  a function's body (fused pipelines, tail loops, uncurried forms) are off then. */
+  steps?: { cell: string };
 }
 
 /** What a built app's code generator knows of the whole program (session.ts). */
@@ -132,7 +136,22 @@ class Ctx {
   leaves = new WeakSet<Expr>();
   /** the definition being compiled, when it has an uncurried form: its own recursive calls use that */
   self?: { name: string; arity: number };
+  /** recorded tracing (GenEnv.steps): the cell, the name the next function frame takes, and names not shown as locals */
+  steps?: { cell: string };
+  frameName?: string;
+  hidden = new Set<string>();
+  /** a line event: where the code is, and a thunk of the locals in scope (quiri values never change, so the
+   *  thunk gives the values they had here, whenever the debugger asks) */
+  stepLine(at: { line: number } | undefined): string {
+    return `$rt.st.l(${JSON.stringify(this.steps!.cell)},${at?.line ?? 0},${this.locals()})`;
+  }
+  locals(): string {
+    const seen = new Set<string>();
+    for (const sc of this.scopes) for (const n of sc) if (!n.startsWith('$') && !this.hidden.has(n)) seen.add(n);
+    return `()=>[${[...seen].map(n => `[${JSON.stringify(n)},${jsName(n)}]`).join(',')}]`;
+  }
   constructor(g: GenEnv = {}) {
+    this.steps = g.steps;
     this.effOf = g.effOf ?? (() => undefined);
     this.valueOp = g.valueOp ?? (() => undefined);
     this.trace = g.trace;
@@ -205,7 +224,7 @@ const NO_TAIL: Tail = { name: '', k: -1, vars: [], builders: new Map() };
  *  undefined: write it as an expression. Not while tracing (%why wraps expressions). */
 function bodyStmts(e: Expr, c: Ctx): (() => string) | undefined {
   while (e.k === 'ann') e = e.e;
-  if (c.trace || (e.k !== 'match' && e.k !== 'let')) return undefined;
+  if (c.trace || c.steps || (e.k !== 'match' && e.k !== 'let')) return undefined;
   return () => tailStmt(e, c, NO_TAIL);
 }
 
@@ -269,8 +288,14 @@ function genNode(e: Expr, c: Ctx): string {
       return jsName(e.name);
     }
     case 'lam': {
+      const frame = c.frameName ?? 'λ';
+      c.frameName = undefined;
       const go = (i: number): string => {
-        if (i === e.params.length) return gen(e.body, c);
+        if (i === e.params.length) {
+          if (!c.steps) return gen(e.body, c);
+          // recorded tracing: entering the function is an event, its parameters the locals
+          return `$rt.st.f(${JSON.stringify(frame)},${JSON.stringify(c.steps.cell)},${e.at?.line ?? 0},${c.locals()},()=>${wrap(gen(e.body, c))})`;
+        }
         const st = i === e.params.length - 1 ? bodyStmts(e.body, c) : undefined;
         return st ? arrow(e.params[i], c, st, true) : arrow(e.params[i], c, () => go(i + 1));
       };
@@ -291,13 +316,13 @@ function genNode(e: Expr, c: Ctx): string {
       if (c.spec) {
         const s = specApp(e, c);
         if (s !== undefined) return s;
-      } else if (c.gpu) {
+      } else if (c.gpu && !c.steps) {
         const s = gpuCall(e, c);
         if (s !== undefined) return s;
       }
       // a list pipeline (sum (map f xs), foldl g z (filter p xs), ...): one loop, no lists in between; in a
       // notebook or a compiled library too, with arithmetic that also takes dual numbers
-      if (!c.spec) {
+      if (!c.spec && !c.steps) {
         const l = loop(e, c);
         if (l !== undefined) return l;
       }
@@ -321,7 +346,7 @@ function genNode(e: Expr, c: Ctx): string {
         }
         // another definition with every argument: its uncurried form
         const k = g ? c.arity(g) : undefined;
-        if (g && k !== undefined && k >= 2 && args.length >= k) {
+        if (g && k !== undefined && k >= 2 && args.length >= k && !c.steps) {
           c.env.add(g);
           return (
             `${jsName(g)}.u(${args
@@ -366,7 +391,12 @@ function genNode(e: Expr, c: Ctx): string {
           if (b) return gen(b, c);
         }
       }
+      const at = c.steps ? c.stepLine((e.value as { at?: { line: number } }).at ?? e.at) + ',' : '';
       const v = gen(e.value, c);
+      if (at) {
+        if (e.pat.k === 'pwild') return `(${at}${v},${gen(e.body, c)})`;
+        return `(${at}(${arrow(e.pat, c, () => gen(e.body, c))})(${v}))`;
+      }
       if (c.spec && e.pat.k === 'pvar' && e.pat.name.startsWith('$')) {
         const k = c.kind(e.value);
         if (k) c.madeKinds.set(e.pat.name, k);
@@ -375,6 +405,10 @@ function genNode(e: Expr, c: Ctx): string {
       return `(${arrow(e.pat, c, () => gen(e.body, c))})(${v})`;
     }
     case 'if':
+      if (c.steps) {
+        const br = (x: Expr) => `(${c.stepLine((x as { at?: { line: number } }).at)},${gen(x, c)})`;
+        return `(${gen(e.c, c)}?${br(e.t)}:${br(e.e)})`;
+      }
       return `(${gen(e.c, c)}?${gen(e.t, c)}:${gen(e.e, c)})`;
     case 'match': {
       const s = c.tmp();
@@ -384,7 +418,9 @@ function genNode(e: Expr, c: Ctx): string {
           binds: string[] = [];
         pat(a.pat, s, c, conds, binds);
         const pre = binds.length ? `const ${binds.join(',')};` : '';
-        const ret = a.guard ? `if(${gen(a.guard, c)})return ${gen(a.body, c)}` : `return ${gen(a.body, c)}`;
+        const body = () =>
+          c.steps ? `(${c.stepLine((a.body as { at?: { line: number } }).at)},${gen(a.body, c)})` : gen(a.body, c);
+        const ret = a.guard ? `if(${gen(a.guard, c)})return ${body()}` : `return ${body()}`;
         c.pop();
         const inner = `${pre}${ret}`;
         return conds.length ? `if(${conds.join('&&')}){${inner}}` : pre || a.guard ? `{${inner}}` : inner;
@@ -1926,7 +1962,7 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
           env
         };
       }
-      if (!c.spec && simple && it.params.length >= 2) {
+      if (!c.spec && !c.steps && simple && it.params.length >= 2) {
         // one uncurried body (self$u) and a curried function calling it, as a built app's definitions; calls
         // of itself with every argument go straight to self$u
         const self = jsName(it.name),
@@ -1949,6 +1985,8 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
       }
       if (it.params.length) {
         c.push([it.name]); // recursive reference to itself
+        c.hidden.add(it.name);
+        c.frameName = it.name;
         const lam: Expr = { k: 'lam', params: it.params, body: it.body, at: it.at };
         const self = jsName(it.name);
         expr = gen(lam, c);
@@ -2110,10 +2148,14 @@ function tailStmt(e: Expr, c: Ctx, t: Tail): string {
       }
       break;
     }
-    case 'if':
-      return `if(${gen(e.c, c)}){${tailStmt(e.t, c, t)}}else{${tailStmt(e.e, c, t)}}`;
+    case 'if': {
+      const at = (x: Expr) => (c.steps ? `${c.stepLine((x as { at?: { line: number } }).at)};` : '');
+      return `if(${gen(e.c, c)}){${at(e.t)}${tailStmt(e.t, c, t)}}else{${at(e.e)}${tailStmt(e.e, c, t)}}`;
+    }
     case 'let': {
+      const step = c.steps ? `${c.stepLine((e.value as { at?: { line: number } }).at ?? e.at)};` : '';
       const v = gen(e.value, c);
+      if (step && e.pat.k === 'pwild') return `{${step}${v};${tailStmt(e.body, c, t)}}`;
       if (e.pat.k === 'pwild') return `{${v};${tailStmt(e.body, c, t)}}`;
       c.push();
       let pre: string;
@@ -2126,7 +2168,7 @@ function tailStmt(e: Expr, c: Ctx, t: Tail): string {
       }
       const body = tailStmt(e.body, c, t);
       c.pop();
-      return `{${pre}${body}}`;
+      return `{${step}${pre}${body}}`;
     }
     case 'match': {
       const s = c.tmp();
@@ -2136,7 +2178,10 @@ function tailStmt(e: Expr, c: Ctx, t: Tail): string {
           binds: string[] = [];
         pat(a.pat, s, c, conds, binds);
         const pre = binds.length ? `const ${binds.join(',')};` : '';
-        const body = a.guard ? `if(${gen(a.guard, c)}){${tailStmt(a.body, c, t)}}` : tailStmt(a.body, c, t);
+        const at = c.steps ? `${c.stepLine((a.body as { at?: { line: number } }).at)};` : '';
+        const body = a.guard
+          ? `if(${gen(a.guard, c)}){${at}${tailStmt(a.body, c, t)}}`
+          : `${at}${tailStmt(a.body, c, t)}`;
         c.pop();
         return conds.length ? `if(${conds.join('&&')}){${pre}${body}}` : `{${pre}${body}}`;
       });
@@ -2285,6 +2330,7 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
   if (params.has(it.name) || !hasTailSelf(it.body, it.name, k, params)) return undefined;
   const self = jsName(it.name);
   c.push([it.name]);
+  c.hidden.add(it.name);
   (c as unknown as { selfScope?: number }).selfScope = (c as unknown as { scopes: unknown[] }).scopes.length - 1;
   c.push();
   const vars = it.params.map((_, i) => `$t${i}`);
@@ -2292,7 +2338,12 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
   const bs = builders(it, c);
   let body: string;
   let fast = '';
-  const plain = plainParams(it);
+  const plain = c.steps ? [] : plainParams(it);
+  // recorded tracing: each round of the loop is a place to stop, with the parameters as its locals
+  const round = c.steps ? `${c.stepLine(it.at)};` : '';
+  const entry = c.steps
+    ? `()=>[${it.params.flatMap((p, i) => (p.k === 'pvar' ? [`[${JSON.stringify(p.name)},${vars[i]}]`] : [])).join(',')}]`
+    : '';
   {
     body = tailStmt(it.body, c, { name: it.name, k, vars, builders: bs });
     // parameters that stay plain numbers: a copy of the loop for when they are (checked once, before it), where
@@ -2319,7 +2370,10 @@ function tailLoop(it: Extract<Item, { k: 'def' }>, c: Ctx): GenResult | undefine
   const env = [...c.env];
   // a list being built: copied once (the caller may still hold it), then added to in place
   const copies = [...bs.keys()].map(i => `${vars[i]}=${vars[i]}.slice();`).join('');
-  const loop = `(${vars.join(',')})=>{${copies}${fast}for(;;){const ${ps.map((p, i) => `${p}=${vars[i]}`).join(',')};${body}}}`;
+  const inner = `${copies}${fast}for(;;){const ${ps.map((p, i) => `${p}=${vars[i]}`).join(',')};${round}${body}}`;
+  const loop = c.steps
+    ? `(${vars.join(',')})=>$rt.st.f(${JSON.stringify(it.name)},${JSON.stringify(c.steps.cell)},${it.at?.line ?? 0},${entry},()=>{${inner}})`
+    : `(${vars.join(',')})=>{${inner}}`;
   const as = vars.map((_, i) => `$a${i}`);
   const cur = as.map(a => `${a}=>`).join('') + `${self}$u(${as.join(',')})`;
   return {

@@ -161,6 +161,7 @@ async function execute(id: number, msg: Request): Promise<void> {
       msg.storeHistory !== false && msg.cellId
         ? { cellId: String(msg.cellId), deleted: msg.deleted, count: msg.count }
         : {};
+    if (msg.cellId && msg.storeHistory !== false) dbg().beforeRun(String(msg.cellId)); // record while breakpoints are set
     result = await session.execute(String(msg.code ?? ''), out, info);
     if (msg.cellId && msg.storeHistory !== false)
       for (const e of dbg().afterRun(

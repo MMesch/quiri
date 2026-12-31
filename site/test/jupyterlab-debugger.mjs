@@ -66,8 +66,8 @@ const panel = await b.eval(
   `(() => { const t = s => [...document.querySelectorAll(s)].map(e => e.textContent.trim().replace(/\\s+/g, ' ')).filter(Boolean).slice(0, 8); return { highlight: document.querySelectorAll('.jp-DebuggerEditor-highlight').length, callstack: t('.jp-DebuggerCallstackFrame'), variables: t('.jp-DebuggerVariables-body .jp-DebuggerVariables-item, .jp-DebuggerVariables-body li, .jp-DebuggerVariables-body tr').slice(0, 6), sidebar: !!document.querySelector('.jp-DebuggerSidebar') } })()`
 );
 expect(
-  panel.highlight === 1 && /item 1 of 3/.test(panel.callstack[0] ?? ''),
-  'stopped at item 1: ' + JSON.stringify(panel)
+  panel.highlight === 1 && /\.qi:1$/.test(panel.callstack[0] ?? ''),
+  'stopped at line 1: ' + JSON.stringify(panel)
 );
 await b.eval(`window.jupyterapp.commands.execute('debugger:next').then(() => 1)`);
 await sleep(2000);
@@ -78,7 +78,7 @@ expect(/y:? 20/.test(vars), 'variables after a step: ' + vars);
 const frames = await b.eval(
   `[...document.querySelectorAll('.jp-DebuggerCallstackFrame')].map(e => e.textContent.trim()).join('|')`
 );
-expect(/item 2 of 3/.test(frames), 'after next: ' + frames);
+expect(/\.qi:2$/.test(frames), 'after next: ' + frames);
 await b.eval(`window.jupyterapp.commands.execute('debugger:continue').then(() => 1)`);
 await sleep(2000);
 const done = await b.eval(

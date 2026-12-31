@@ -8,11 +8,13 @@ import { browser, sleep } from './cdp.mjs';
 const [port, kernel = 'quiri', path = kernel === 'quiri' ? 'quiri.ipynb' : 'debug.ipynb'] = process.argv.slice(2);
 const K = {
   quiri: {
-    setup: 'x := 1',
-    cell: 'a := x\nb := a + 41\nc := b * 2',
+    setup: 'x := 1\ntwice v :=\n  let w = v * 2 in\n  w',
+    cell: 'a := x\nb := twice a + 40\nc := b * 2',
     first: 'a := x',
-    stop: 'b := a + 41',
-    next: 'c := b * 2'
+    stop: 'b := twice a + 40',
+    next: 'c := b * 2',
+    into: 'twice v :=',
+    intoNext: 'let w = v * 2 in'
   },
   xpython: {
     setup: 'x = 1',
@@ -104,13 +106,9 @@ const stopped = await wait(
 );
 check('run stops at the breakpoint (current line)', stopped, await current());
 check('step controls on the paused cell (Next, Continue)', (await there(NEXT)) && (await there(step('dbg-continue'))));
-// quiri announces supportedSteps: ['next'] (a replay steps item by item: Into would be Next, Out Continue);
-// a kernel that announces nothing gets every step
-const inOut = (await there(step('dbg-in'))) || (await there(step('dbg-out')));
-check(
-  kernel === 'quiri' ? 'only the steps the kernel has (no Into, no Out)' : 'Into and Out shown',
-  kernel === 'quiri' ? !inOut : inOut
-);
+// quiri announces supportedSteps: ['next', 'stepIn', 'stepOut'] (its replay walks a recording of the run); a kernel
+// that announces nothing gets every step
+check('Into and Out shown', (await there(step('dbg-in'))) && (await there(step('dbg-out'))));
 await sleep(1200);
 const v1 = await values(1);
 check(
@@ -171,6 +169,28 @@ check(
   'step through: the cell finished',
   await wait(`${P}.content.widgets[1].model.executionCount > ${count} && !document.querySelector('${PAUSED}')`)
 );
+// quiri: Into goes into the function the stopped line calls (defined in the cell above), Out comes back
+const at = text =>
+  wait(
+    `document.querySelector('.jp-NotebookPanel:not(.lm-mod-hidden) .jpm-dbg-current')?.textContent.trim().startsWith(${JSON.stringify(text)})`
+  );
+if (K.into) {
+  await runCellCommand(1);
+  check('run stops at the breakpoint again', await at(K.stop), await current());
+  await tap(step('dbg-in'));
+  check('Into goes into the function, in the cell above', await at(K.into), await current());
+  await tap(NEXT);
+  check('Next goes on inside the function', await at(K.intoNext), await current());
+  await sleep(800);
+  const inFn = await b.eval(
+    `[...document.querySelectorAll('.jpm-dbg-locals')].map(e => e.innerText.replace(/\\s+/g, ' ')).join(' | ')`
+  );
+  check("Variables so far shows the function's parameter v = 1", /v\b.{0,20}\b1\b/.test(inFn), inFn);
+  await tap(step('dbg-out'));
+  check('Out comes back to the cell', await at(K.next), await current());
+  await tap(step('dbg-continue'));
+  check('Continue finishes', await wait(`!document.querySelector('${PAUSED}')`));
+}
 await tap(action('debug'));
 await sleep(1000);
 
