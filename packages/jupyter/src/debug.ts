@@ -273,6 +273,7 @@ export class Debugger {
   /** Before a cell runs: while attached, with a breakpoint anywhere, record the run (the replay walks it). */
   beforeRun(cellId: string | undefined): void {
     this.session.setTracing(this.started);
+    if (this.keepsStop(cellId)) return; // another cell runs while one is paused: not recorded, the pause stays
     if (this.started && cellId && [...this.breakpoints.values()].some(l => l.length))
       this.session.startRecording(cellId);
   }
@@ -287,6 +288,9 @@ export class Debugger {
       this.counts.set(cellId, count);
     }
     const events: Json[] = [];
+    // a cell paused in the debugger has finished running (the pause is a replay), so the cells that depend on it
+    // run while it is paused (jupyterlab-reactive re-runs them on its reply): they don't take its place
+    if (this.keepsStop(cellId)) return events;
     if (this.stop) events.push(this.event('continued', { threadId: THREAD, allThreadsContinued: true }));
     this.stop = null;
     const rec = this.session.lastRecording;
@@ -318,6 +322,11 @@ export class Debugger {
     this.stop = s;
     events.push(this.event('stopped', { reason: 'breakpoint', threadId: THREAD, allThreadsStopped: true }));
     return events;
+  }
+
+  /** is a cell paused, and is this run another cell's? (Running the paused cell again starts it over.) */
+  private keepsStop(cellId: string | undefined): boolean {
+    return !!this.stop && cellId !== this.stop.cellId;
   }
 
   /** a stopped replay: is there a breakpoint in item i? */

@@ -131,3 +131,43 @@ test(
     assert.equal(s.env.twice(5), 10); // compiled again without recording code, still works
   }
 );
+
+test(
+  'cells that run while another is paused (its dependents) neither record nor take the pause',
+  { skip: !existsSync(DEBUG) },
+  async () => {
+    const { Debugger } = await import(DEBUG.href);
+    const s = await newSession();
+    const d = new Debugger(s);
+    let seq = 0;
+    const req = async (command, args = {}) => await d.request({ seq: ++seq, command, arguments: args });
+    const o = { log() {}, display() {} };
+    const run = async (id, code) => {
+      d.beforeRun(id);
+      const r = await s.execute(code, o, { cellId: id });
+      return d.afterRun(id, code, 1, r.status === 'ok');
+    };
+    const where = async () =>
+      (await req('stackTrace', { threadId: 1 })).reply.body.stackFrames.map(f => `${f.name}:${f.line}`).join(' < ');
+    await req('initialize', { clientID: 'test' });
+    await req('attach');
+    const def = 'square x := x * x\nhyp a b := sqrt (square a + square b)\nhyp 3 4';
+    const use = 'map square [5, 6, 7]';
+    const { body } = (await req('dumpCell', { code: def })).reply;
+    await req('setBreakpoints', { source: { path: body.sourcePath }, breakpoints: [{ line: 1 }] });
+    assert.ok((await run('def', def)).some(e => e.event === 'stopped'));
+    assert.equal(await where(), 'cell:1');
+    // the page re-runs the dependent cell (its reply came already): square's breakpoint is not hit there
+    assert.deepEqual(await run('use', use), []);
+    assert.equal(await where(), 'cell:1');
+    await req('next');
+    assert.equal(await where(), 'cell:2');
+    await req('next');
+    assert.equal(await where(), 'cell:3');
+    await req('continue'); // to the end of the replay (square's breakpoint: in hyp 3 4's calls first)
+    while ((await where()) !== '') await req('continue');
+    // not paused any more: a run of the dependent stops in square, where the breakpoint still is
+    assert.ok((await run('use', use)).some(e => e.event === 'stopped'));
+    assert.equal(await where(), 'square:1 < cell:1');
+  }
+);

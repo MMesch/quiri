@@ -63,6 +63,9 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Stepping through a cell whose names other cells use works again: those cells (re-run by the notebook as soon as the
+  paused cell has run) no longer take over the debugger. Before, a pause on `square` in intro jumped to `square`'s
+  calls from other cells (x = 5, 6, 7 …) and the highlight stopped following Next.
 - The site's notebooks scroll smoothly: they build every cell once, in idle moments after opening (JupyterLab's
   windowing mode `defer`), instead of rendering cells again each time they come on screen (`contentVisibility`).
   At phone speed a fast scroll through intro went from about 15 to 60 frames a second, and the page no longer grows
