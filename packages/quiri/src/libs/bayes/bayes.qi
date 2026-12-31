@@ -10,6 +10,8 @@
 -- A trace records each draw of a run: the distribution and the value (kept as Js, since the draws of one
 -- run have different types), its log density, and whether it was kept from the trace it replays.
 
+module bayes (enumerate, importance, rejection, mh, smc, rmsmc, evidence, hmc, expect, probability, resample)
+
 minusInfinity := 0 - infinity
 
 finite x := not (isNaN x) && x < infinity && x > minusInfinity

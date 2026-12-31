@@ -97,7 +97,7 @@ export function moduleLine(
   text: string,
   at: Pos
 ): { name: string; values: string[]; types: string[]; open: string[]; text: string } | undefined {
-  const flat = text.replace(/\s+/g, ' ').trim();
+  const flat = text.replace(/--.*$/gm, '').replace(/\s+/g, ' ').trim();
   if (!/^module\b/.test(flat)) return undefined;
   const m = /^module ([a-z][\w]*) ?\((.*)\)$/.exec(flat);
   if (!m)
@@ -265,7 +265,26 @@ export async function compileLibrary(
     ses.checker.define(name, ses.checker.schemeOf(ast));
     ses.verifier.addSig(name, ast);
   }
+  // a module line (module stats (mean, sd)): exactly what it lists is exported; without one, every
+  // definition with a written signature
+  const first = splitItems(src).find(([, t]) => !/^\s*%/.test(t));
+  const line = first && moduleLine(first[1], { line: first[0] + 1, col: 1 });
   const sigs = signaturesOf(src);
+  if (line) {
+    if (line.name !== module) throw new Error(`library ${module}: its module line names ${line.name}`);
+    if (line.types.length || line.open.length)
+      throw new Error(
+        `library ${module}: a library can't export types yet (${[...line.types, ...line.open].join(', ')})`
+      );
+    for (const v of line.values)
+      if (!sigs.has(v)) throw new Error(`library ${module}: '${v}' in its module line has no written signature`);
+    for (const n of [...sigs.keys()]) if (!line.values.includes(n)) sigs.delete(n);
+    // the line itself is not code (the comments after it are help text); lines keep their numbers
+    src = src.replace(
+      first[1],
+      first[1].replace(/^(?!\s*--).*$/gm, l => ' '.repeat(l.length))
+    );
+  }
   const bodies = new Map<string, string>();
   ses.captureGen = (name, body) => bodies.set(name, body);
   const r = await ses.run(src, SILENT).finally(() => (ses.captureGen = undefined));

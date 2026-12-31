@@ -1024,6 +1024,22 @@ test("a local open: stats.( ... ) reads the module's names inside the parenthese
   assert.match(await go('nope.( 1 + 1 )'), /'nope' is not an imported module/);
 });
 
+test('a library with a module line exports what it lists, also when a helper has a signature', async () => {
+  const s = await newSession();
+  const lib = await s.compileLibrary(
+    'mylib',
+    'a test',
+    '-- a test library\n\nmodule mylib (double)\n\ntwice : Num -> Num\ntwice x := 2 * x\n\n-- twice x\ndouble : Num -> Num\ndouble x := twice x\n'
+  );
+  const signed = lib.items.filter(i => i.sig).map(i => i.name);
+  assert.deepEqual(signed, ['double']);
+  assert.equal(lib.items.find(i => i.name === 'double').doc, 'twice x');
+  await assert.rejects(
+    (await newSession()).compileLibrary('other', '', 'module other (half)\nhalf x := x / 2\n'),
+    /'half' in its module line has no written signature/
+  );
+});
+
 test('two modules may both define a constructor of the same name', async () => {
   const go = await withFiles({
     'p.qi': 'type Box = Box Num\nopen : Box -> Num\nopen (Box x) := x\n',

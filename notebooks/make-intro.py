@@ -406,6 +406,7 @@ Next:
 * [laws.ipynb](laws.ipynb): stating what should always be true, proved or tested
 * [induction.ipynb](induction.ipynb): proofs you write, step by step, by induction (statements as types, proofs as programs)
 * [curry-howard.ipynb](curry-howard.ipynb): Curry–Howard: every type is a statement and every program a proof (and, or, not, and what cannot be proved)
+* [modules.ipynb](modules.ipynb): files of your own as modules: what a file offers, types only its own code can make, and names from a module in one formula
 * [units.ipynb](units.ipynb): units of measure (`Num<m/s>`) and the sizes of vectors and matrices (`Matrix 342 2`) in types
 * [grids.ipynb](grids.ipynb): arrays with named dimensions (like xarray), maps of real temperature data, and Zarr files
 * [bayes.ipynb](bayes.ipynb): probabilistic models as code with effects, and inference as handlers (exact, importance, rejection, Metropolis-Hastings, Sequential Monte Carlo, Hamiltonian Monte Carlo)

@@ -4,6 +4,8 @@
 -- The functions passed in take no effects: an endless sequence that printed or failed as it went would
 -- do so at unpredictable times. Walks that could go on for ever stop after a million steps with a message.
 
+module lazy (iterate, unfold, naturals, mapSeq, filterSeq, scanSeq, zipSeq, prefix, takeWhile, firstWhere, settle)
+
 -- x, then f x, then f (f x), and so on, for ever
 iterate : (a -> a) -> a -> Seq a
 iterate f x := delaySeq (\_ -> Some { head = x, tail = iterate f (f x) })

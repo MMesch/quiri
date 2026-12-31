@@ -1,6 +1,8 @@
 -- Summary statistics. Written in quiri; compiled to JavaScript when quiri is built (compile-libs.mjs).
 -- The comment above each signature is its help text.
 
+module stats (mean, median, variance, sd, quantile, correlation)
+
 -- the arithmetic mean
 mean : (xs : List Num<u> where length xs > 0) -> Num<u>
 mean xs := sum xs / length xs
