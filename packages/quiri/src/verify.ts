@@ -1049,6 +1049,8 @@ export class Verifier {
         return this.term(e.e, ctx, check);
       case 'neg':
         return lscale(this.term(e.e, ctx, check), Q.of(-1));
+      case 'open':
+        throw new Error('a local open is resolved before this (resolveModules)');
       case 'field': {
         if ((e as { col?: boolean }).col) {
           // a table's column: what map .label xs is (its length, its elements)

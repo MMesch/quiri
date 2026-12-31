@@ -1015,6 +1015,15 @@ test('a module line: its errors (wrong name, unknown name, unsigned value, bad e
   assert.match(await go('import f\nf.Box 2'), /f\.Box 2/); // (..) exports the constructors
 });
 
+test("a local open: stats.( ... ) reads the module's names inside the parentheses only", async () => {
+  const go = await withFiles({ 'sorted.qi': SORTED });
+  await go('import stats\nimport sorted\nxs := [2, 4]\nmean x := 100');
+  assert.match(await go('[stats.( mean xs ), mean xs]'), /\[3, 100\]/); // the notebook's own mean outside
+  assert.match(await go('stats.( let mean = 7 in mean )'), /^7/); // an inner binding shadows the module's
+  assert.match(await go('sorted.( toList (merge (fromList [3, 1]) (fromList [2])) )'), /\[1, 2, 3\]/);
+  assert.match(await go('nope.( 1 + 1 )'), /'nope' is not an imported module/);
+});
+
 test('two modules may both define a constructor of the same name', async () => {
   const go = await withFiles({
     'p.qi': 'type Box = Box Num\nopen : Box -> Num\nopen (Box x) := x\n',

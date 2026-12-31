@@ -397,6 +397,8 @@ function genNode(e: Expr, c: Ctx): string {
       return `{...${gen(e.base, c)},${e.fields.map(f => `${key(f.label)}:${gen(f.value, c)}`).join(',')}}`;
     case 'without':
       return `(({${e.labels.map((l, i) => `${key(l)}:$w${i}`).join(',')},...$r})=>$r)(${gen(e.base, c)})`;
+    case 'open':
+      throw new Error('a local open is resolved before this (resolveModules)');
     case 'field':
       return (e as { col?: boolean }).col
         ? `${gen(e.obj, c)}.map(r=>${prop('r', e.label)})`

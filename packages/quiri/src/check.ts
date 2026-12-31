@@ -730,6 +730,8 @@ export class Checker {
         }
         return { t: 'rec', row: rest };
       }
+      case 'open':
+        return this.err(`'${e.module}' is not an imported module, so ${e.module}.( ... ) can't open it`, e.at);
       case 'field': {
         if (e.obj.k === 'var' && !scope.get(e.obj.name)) {
           const b = this.values.get(e.obj.name);

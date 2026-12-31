@@ -262,6 +262,7 @@ export type Expr =
   | { k: 'with'; base: Expr; fields: WithField[]; at: Pos }
   | { k: 'without'; base: Expr; labels: string[]; at: Pos }
   | { k: 'field'; obj: Expr; label: string; at: Pos }
+  | { k: 'open'; module: string; body: Expr; at: Pos } // stats.( mean xs ): gone after resolveModules
   | { k: 'list'; items: Expr[]; rest?: Expr; at: Pos } // [a, b] or [a, b, ..more]
   | { k: 'bin'; op: string; l: Expr; r: Expr; at: Pos }
   | { k: 'neg'; e: Expr; at: Pos }
@@ -1111,8 +1112,16 @@ export class Parser {
   private postfix(): Expr {
     let e = this.atom();
     while (this.is('.')) {
-      this.next();
+      const dot = this.next();
       const at = this.p.at;
+      if (e.k === 'var' && this.is('(') && dot.e === this.p.s) {
+        // stats.( sd xs / mean xs ): the module's names in scope inside the parentheses
+        this.next();
+        const body = this.expr();
+        this.expect(')');
+        e = { k: 'open', module: e.name, body, at: e.at };
+        continue;
+      }
       e = { k: 'field', obj: e, label: this.label(), at };
     }
     return e;

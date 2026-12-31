@@ -256,9 +256,32 @@ function patNames(p: Pat, out: Set<string>): void {
 export function resolveModules(it: Item, aliases: Map<string, string>): void {
   if (!aliases.size) return;
   qualifiedNames(it, aliases);
+  /** the modules opened around the expression being read (stats.( ... )), innermost last */
+  const opens: string[] = [];
   const go = (e: any, bound: Set<string>): any => {
     if (!e || typeof e !== 'object') return e;
     if (Array.isArray(e)) return e.map(x => go(x, bound));
+    if (e.k === 'open') {
+      const m = aliases.get(e.module);
+      if (m === undefined || bound.has(e.module))
+        throw new QuiriError(
+          `'${e.module}' is not an imported module, so ${e.module}.( ... ) can't open it`,
+          e.at,
+          'TypeError'
+        );
+      opens.push(m);
+      try {
+        return go(e.body, bound);
+      } finally {
+        opens.pop();
+      }
+    }
+    // inside stats.( ... ): a free name the module exports is the module's
+    if (opens.length && (e.k === 'var' || e.k === 'con') && !bound.has(e.name)) {
+      for (let i = opens.length - 1; i >= 0; i--)
+        if (MODULES[opens[i]].names.includes(e.name)) return { k: e.k, name: qualified(opens[i], e.name), at: e.at };
+      return e;
+    }
     if (e.k === 'field' && e.obj?.k === 'var' && aliases.has(e.obj.name) && !bound.has(e.obj.name)) {
       const m = aliases.get(e.obj.name)!;
       if (!MODULES[m].names.includes(e.label)) {
