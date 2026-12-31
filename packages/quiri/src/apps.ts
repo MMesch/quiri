@@ -17,10 +17,18 @@ export const APPS: Map<string, unknown> = (shared.__quiriApps ??= new Map());
 export interface RemoteApp {
   $remote: true;
   key?: string;
+  /** `offscreen`: the page can hand canvases over (fields and pictures are then drawn in the worker) */
   mount(
     kept: string | undefined,
+    offscreen: boolean,
     update: (u: { tree?: unknown; error?: string | null; kept?: string }) => void
-  ): { send(msg: unknown): void; unmount(): void; drawn(): void };
+  ): {
+    send(msg: unknown): void;
+    unmount(): void;
+    drawn(): void;
+    canvas(slot: number, canvas: unknown, cssWidth: number, dpr: number): void;
+    resize(slot: number, cssWidth: number, dpr: number): void;
+  };
 }
 export const REMOTE_APPS: Map<string, RemoteApp> = (shared.__quiriRemoteApps ??= new Map());
 let n = 0;

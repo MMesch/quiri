@@ -50,7 +50,8 @@ The first public version.
 - In JupyterLite, quiri runs in a Web Worker: the page stays free while a cell runs, so it scrolls and draws
   during a long computation. Apps run in the worker and are drawn by the page (controls, commands and
   animations at full frame rate). Files beside the notebook, the debugger, jupyterlab-reactive and 3D views
-  work as before. The kernel "quiri (in page)" runs it in the page instead, and where a worker can't start,
+  work as before. Fields and pictures are drawn in the worker too (OffscreenCanvas), so even a large animated
+  field leaves the page free. The kernel "quiri (in page)" runs it in the page instead, and where a worker can't start,
   it runs there by itself; a site can make the page the default (`"quiriHost": "page"` in jupyter-lite.json).
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps

@@ -2,7 +2,8 @@
 // runs. Bundled on its own by build-assets.mjs into the extension's static/quiri/worker/.
 //
 // Page -> worker: {start: {assetsUrl}}, then core requests (core.ts), each with the notebook's chart width,
-//                 {rpc, result | error} answers, and {appOp: 'mount' | 'message' | 'drawn' | 'unmount', ...} for apps.
+//                 {rpc, result | error} answers, and {appOp: 'mount' | 'message' | 'drawn' | 'canvas' | 'resize' | 'unmount', ...} for apps
+//                 (a canvas comes transferred: OffscreenCanvas).
 // Worker -> page: core messages, {rpc, op: 'read' | 'readBytes' | 'write', path, bytes} for files, which
 //                 only the page can reach (JupyterLab's contents), and {appUpdate} with an app's view tree.
 import type { Output } from 'quiri/lib/session.js';
@@ -77,7 +78,9 @@ scope.onmessage = (e: MessageEvent) => {
     return;
   }
   if (m?.appOp) {
-    if (m.appOp === 'mount') apps.mount(String(m.app), Number(m.mount), m.kept);
+    if (m.appOp === 'mount') apps.mount(String(m.app), Number(m.mount), m.kept, !!m.offscreen);
+    else if (m.appOp === 'canvas') apps.canvas(Number(m.mount), Number(m.slot), m.canvas, Number(m.w), Number(m.dpr));
+    else if (m.appOp === 'resize') apps.resize(Number(m.mount), Number(m.slot), Number(m.w), Number(m.dpr));
     else if (m.appOp === 'message') apps.message(Number(m.mount), m.msg);
     else if (m.appOp === 'drawn') apps.drawn(Number(m.mount));
     else if (m.appOp === 'unmount') apps.unmount(Number(m.mount));

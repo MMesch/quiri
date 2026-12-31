@@ -6,6 +6,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { APPS } from './apps.js';
 import { messageOf } from './errors.js';
+import type { CanvasLike } from './draw.js';
+
+/** the drawing code (draw.ts), loaded when the first canvas comes: most apps have none */
+let draw: typeof import('./draw.js') | undefined;
 
 /** what the app's side sends the page for a mounted app */
 export interface AppUpdate {
@@ -74,6 +78,36 @@ interface Mounted {
   /** a tree sent and not yet drawn by the page: the next waits (a slow page gets the newest, not a queue) */
   inflight: boolean;
   dirty: boolean;
+  /** the page can hand canvases over: fields and pictures are numbered (slots) and drawn here */
+  offscreen: boolean;
+  canvases: Map<number, { canvas: CanvasLike; w: number; dpr: number; keep: { small?: CanvasLike } }>;
+}
+
+/** Fields and pictures of a tree, in order: each gets its slot; one whose canvas is here is drawn on it, and the page
+ *  gets only its shape (no numbers to copy). */
+function placeGrids(tree: any, m: Mounted): any {
+  let slot = 0;
+  const walk = (v: any): any => {
+    if (v === null || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.length && typeof v[0] === 'number' ? v : v.map(walk);
+    if (!plain(v)) return v;
+    if ((v.$ui === 'field' || v.$ui === 'pixels') && v.o) {
+      const k = slot++,
+        c = m.canvases.get(k);
+      if (!c || !draw) return { ...v, $slot: k };
+      try {
+        draw.drawGrid(v.$ui, v.o, c.canvas, c.w, c.dpr, (w, h) => new OffscreenCanvas(w, h) as any, c.keep);
+      } catch {
+        return { ...v, $slot: k }; // the page draws it
+      }
+      const { cols, rows } = draw.gridOf(v.$ui, v.o);
+      return { ...v, $slot: k, o: { columns: cols, rows, offscreen: true } };
+    }
+    const o: any = {};
+    for (const key in v) o[key] = walk(v[key]);
+    return o;
+  };
+  return walk(tree);
 }
 
 /** The app's side: mount, message and unmount requests from the page; updates go out through `post`. */
@@ -95,6 +129,7 @@ export function serveApps(post: (u: AppUpdate) => void) {
       error = m.error;
     try {
       tree = m.app.view(m.state);
+      if (m.offscreen && tree !== undefined) tree = placeGrids(tree, m);
     } catch (e) {
       error = `view: ${messageOf(e)}`;
     }
@@ -169,7 +204,7 @@ export function serveApps(post: (u: AppUpdate) => void) {
   };
 
   return {
-    mount(appId: string, id: number, kept?: string): void {
+    mount(appId: string, id: number, kept?: string, offscreen = false): void {
       const app: any = APPS.get(appId);
       if (!app) {
         post({ mount: id, error: 'This app is gone (the kernel restarted): run its cell again.' });
@@ -194,7 +229,9 @@ export function serveApps(post: (u: AppUpdate) => void) {
         pending: false,
         error: null,
         inflight: false,
-        dirty: false
+        dirty: false,
+        offscreen: offscreen && typeof OffscreenCanvas !== 'undefined',
+        canvases: new Map()
       };
       mounts.set(id, m);
       render(id, m);
@@ -218,6 +255,25 @@ export function serveApps(post: (u: AppUpdate) => void) {
         }
         send(id, msg);
       } else send(id, v);
+    },
+    /** a canvas the page handed over for slot `slot`, `w` CSS pixels wide */
+    canvas(id: number, slot: number, canvas: CanvasLike, w: number, dpr: number): void {
+      const m = mounts.get(id);
+      if (!m) return;
+      m.canvases.set(slot, { canvas, w, dpr, keep: {} });
+      if (draw) later(id, m);
+      else
+        void import('./draw.js').then(d => {
+          draw = d;
+          later(id, m);
+        });
+    },
+    resize(id: number, slot: number, w: number, dpr: number): void {
+      const c = mounts.get(id)?.canvases.get(slot);
+      if (!c || (c.w === w && c.dpr === dpr)) return;
+      c.w = w;
+      c.dpr = dpr;
+      later(id, mounts.get(id)!);
     },
     /** the page has drawn the last tree */
     drawn(id: number): void {

@@ -149,13 +149,16 @@ export class WorkerHost implements Host {
     return {
       $remote: true,
       key,
-      mount: (kept, update) => {
+      mount: (kept, offscreen, update) => {
         const mount = ++this.mountIds;
         this.mounts.set(mount, update);
-        this.worker.postMessage({ appOp: 'mount', app: id, mount, kept });
+        this.worker.postMessage({ appOp: 'mount', app: id, mount, kept, offscreen });
         return {
           send: msg => this.worker.postMessage({ appOp: 'message', mount, msg }),
           drawn: () => this.worker.postMessage({ appOp: 'drawn', mount }),
+          canvas: (slot, canvas, w, dpr) =>
+            this.worker.postMessage({ appOp: 'canvas', mount, slot, canvas, w, dpr }, [canvas as Transferable]),
+          resize: (slot, w, dpr) => this.worker.postMessage({ appOp: 'resize', mount, slot, w, dpr }),
           unmount: () => {
             this.mounts.delete(mount);
             this.worker.postMessage({ appOp: 'unmount', mount });

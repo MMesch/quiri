@@ -89,6 +89,12 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   `{$h: n}`, which the page turns into a stub whose call sends `{$call: n, args}` back. One tree in flight per app:
   the page says `drawn` after its next frame (or 100 ms), and the worker sends only the newest state meanwhile, so
   a slow page never builds a queue. A `ui.kept` state is stored by the page (the worker has no localStorage).
+  Fields and pictures (`ui.field`, `ui.pixels`) of such an app are drawn in the worker where the browser can hand a
+  canvas over: the worker numbers them in each tree (`placeGrids`, `$slot`), the page's `OffscreenGrid` transfers
+  its canvas (`transferControlToOffscreen`) and reports its width (ResizeObserver), and from then on the worker
+  draws there (`draw.ts` `drawGrid`, shared with the page's own Field and Pixels, loaded in the worker with the
+  first canvas) and sends only `{ columns, rows, offscreen }`. A 1024x512 field animated through the worker left
+  the page's main thread 33% free with gaps up to 164 ms before, 91-93% free with gaps up to 44 ms after.
   Stop: JupyterLite's interrupt only cancels the cells waiting, so index.ts wraps `IKernelClient.interrupt` to call
   `QuiriKernel.interrupt` too. The core's `interrupt` request sets `session.interrupt()` (a run stops before its
   next item, seen when it breathes; `test/stop.test.mjs`). The worker host waits 1.5 s (`STOP_MS`); if the run is

@@ -166,6 +166,15 @@ await b.eval(
   `(async () => { const p = ${P}; p.content.widgets[0].model.sharedModel.setSource(${JSON.stringify(ANIM)}); p.content.activeCellIndex = 0; await window.jupyterapp.commands.execute('notebook:run-cell'); return 1 })()`
 );
 check('an animated app is drawn', await wait(`${APPQ}?.querySelector('canvas')`, 30000));
+// in the worker the field is drawn there: its canvas was handed over (the page can't draw on it any more)
+const handed = await b.eval(
+  `(() => { try { ${APPQ}.querySelector('canvas').getContext('2d'); return false } catch { return true } })()`
+);
+check(
+  worker ? 'the field is drawn in the worker (canvas handed over)' : 'the field is drawn by the page',
+  handed === worker,
+  handed
+);
 const anim = await b.eval(`(async () => {
   const v = () => Number(${APPQ}.querySelector('.qa-stat-value')?.textContent ?? 0);
   const seen = new Set(), heap = [], t0 = performance.now();

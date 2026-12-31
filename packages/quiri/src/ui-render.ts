@@ -6,6 +6,7 @@
 
 import { messageOf } from './errors.js';
 import { decode, outgoing, stub } from './app-remote.js';
+import { drawGrid, gridOf } from './draw.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface RenderHost {
@@ -76,162 +77,93 @@ function makeApp(host: RenderHost) {
     return h('div', { className: 'qa-chart qa-scene', ref });
   };
 
-  // marks drawn over a field or a picture: kind says the shape, label is written above
-  const drawMarks = (c: CanvasRenderingContext2D, marks: any[] | undefined, sx: number, sy: number) => {
-    const u = Math.max(5, Math.min(sx, sy) * 1.6);
-    for (const m of marks ?? []) {
-      const x = (Number(m.x) + 0.5) * sx,
-        y = (Number(m.y) + 0.5) * sy;
-      c.lineWidth = 2;
-      c.strokeStyle = '#1d1f24';
-      c.fillStyle = '#1d1f24';
-      switch (m.kind) {
-        case 'target':
-          c.fillStyle = '#e8853d';
-          c.beginPath();
-          c.moveTo(x, y - u * 1.6);
-          c.lineTo(x + u * 0.8, y + u * 0.6);
-          c.lineTo(x - u * 0.8, y + u * 0.6);
-          c.closePath();
-          c.fill();
-          c.stroke();
-          break;
-        case 'protect':
-          c.fillStyle = '#2ba678';
-          c.fillRect(x - u * 0.7, y - u * 0.4, u * 1.4, u);
-          c.strokeRect(x - u * 0.7, y - u * 0.4, u * 1.4, u);
-          c.beginPath();
-          c.moveTo(x - u, y - u * 0.4);
-          c.lineTo(x, y - u * 1.3);
-          c.lineTo(x + u, y - u * 0.4);
-          c.closePath();
-          c.fill();
-          c.stroke();
-          break;
-        case 'sensor':
-          c.beginPath();
-          c.moveTo(x - u * 0.55, y - u * 0.5);
-          c.lineTo(x + u * 0.55, y - u * 0.5);
-          c.lineTo(x, y + u * 0.4);
-          c.closePath();
-          c.fill();
-          break;
-        case 'source':
-          c.fillStyle = '#ffd23f';
-          c.beginPath();
-          c.arc(x, y, u * 0.55, 0, 7);
-          c.fill();
-          c.stroke();
-          break;
-        case 'guess':
-          c.strokeStyle = '#3d7be0';
-          c.lineWidth = 3;
-          c.beginPath();
-          c.arc(x, y, u, 0, 7);
-          c.stroke();
-          break;
-        case 'truth':
-          c.lineWidth = 3;
-          c.beginPath();
-          c.moveTo(x - u, y - u);
-          c.lineTo(x + u, y + u);
-          c.moveTo(x + u, y - u);
-          c.lineTo(x - u, y + u);
-          c.stroke();
-          break;
-        case 'smoke':
-          c.fillStyle = 'rgba(255,255,255,.8)';
-          c.beginPath();
-          c.arc(x, y, Math.max(1.1, Math.min(sx, sy) * 0.42), 0, 7);
-          c.fill();
-          break;
-        case 'fallen':
-          c.fillStyle = '#8c8c8c';
-          c.fillRect(x - u, y, u * 2, u * 0.5);
-          break;
-        case 'tick': {
-          // a scale mark: a short line at the left of the point, its label to the right of it
-          c.strokeStyle = '#1d1f24';
-          c.beginPath();
-          c.moveTo(x - sx * 0.5, y);
-          c.lineTo(x - sx * 0.5 + u * 1.4, y);
-          c.stroke();
-          if (m.label) {
-            c.font = `600 ${Math.round(Math.max(11, u * 1.1))}px system-ui,sans-serif`;
-            c.textAlign = 'left';
-            c.textBaseline = 'middle';
-            c.lineWidth = 3;
-            c.strokeStyle = 'rgba(255,255,255,.85)';
-            c.strokeText(String(m.label), x - sx * 0.5 + u * 1.8, y);
-            c.fillStyle = '#1d1f24';
-            c.fillText(String(m.label), x - sx * 0.5 + u * 1.8, y);
-            c.textBaseline = 'alphabetic';
-          }
-          continue;
-        }
-        default:
-          c.beginPath();
-          c.arc(x, y, u * 0.4, 0, 7);
-          c.fill();
+  const smallCanvas = (w: number, h: number) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  };
+
+  // In an app whose code runs in the kernel's worker: a field or picture is drawn there, on a canvas handed over
+  // (OffscreenCanvas); the page keeps the element, its size and the taps. o is then { columns, rows, offscreen }.
+  const RemoteCtx = React.createContext(null as null | { canvas: any; resize: any });
+  const canHandOver =
+    typeof HTMLCanvasElement !== 'undefined' &&
+    'transferControlToOffscreen' in HTMLCanvasElement.prototype &&
+    typeof OffscreenCanvas !== 'undefined';
+  const OffscreenGrid = ({ e, tap, kind }: { e: any; tap: (p: { x: number; y: number }) => void; kind: string }) => {
+    const remote = React.useContext(RemoteCtx)!;
+    const ref = React.useRef(null as HTMLCanvasElement | null),
+      down = React.useRef(false),
+      pending = React.useRef(0);
+    const o = e.o;
+    const { cols, rows } = o.offscreen ? { cols: o.columns, rows: o.rows } : gridOf(kind as 'field' | 'pixels', o);
+    React.useEffect(() => {
+      const cv = ref.current;
+      if (!cv) return;
+      const size = () => {
+        const W = cv.clientWidth || 320;
+        return { W, dpr: devicePixelRatio || 1 };
+      };
+      const first = size();
+      remote.canvas(e.$slot, cv.transferControlToOffscreen(), first.W, first.dpr);
+      const ro = new ResizeObserver(() => {
+        const s = size();
+        remote.resize(e.$slot, s.W, s.dpr);
+      });
+      ro.observe(cv);
+      return () => ro.disconnect();
+    }, [e.$slot]);
+    const at = (ev: any) => {
+      const rect = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(cols - 1, Math.floor(((ev.clientX - rect.left) / rect.width) * cols))),
+        y: Math.max(0, Math.min(rows - 1, Math.floor(((ev.clientY - rect.top) / rect.height) * rows)))
+      };
+    };
+    const onDown = (ev: any) => {
+      down.current = kind === 'pixels';
+      try {
+        if (down.current) ev.currentTarget.setPointerCapture(ev.pointerId);
+      } catch {
+        /* fine */
       }
-      if (m.label) {
-        c.font = `600 ${Math.round(Math.max(11, u * 1.1))}px system-ui,sans-serif`;
-        c.textAlign = 'center';
-        c.lineWidth = 3;
-        c.strokeStyle = 'rgba(255,255,255,.85)';
-        c.strokeText(String(m.label), x, y - u * 1.9);
-        c.fillStyle = '#1d1f24';
-        c.fillText(String(m.label), x, y - u * 1.9);
-      }
-    }
+      tap(at(ev));
+    };
+    const onMove = (ev: any) => {
+      if (!down.current || pending.current) return;
+      const p = at(ev);
+      pending.current = requestAnimationFrame(() => {
+        pending.current = 0;
+        tap(p);
+      });
+    };
+    const onUp = () => (down.current = false);
+    return h('canvas', {
+      ref,
+      key: e.$slot,
+      className: kind === 'pixels' ? 'qa-field qa-pixels' : 'qa-field',
+      // the height the worker draws at: the grid's shape at this width
+      style: { aspectRatio: `${cols} / ${rows}`, width: '100%', height: 'auto' },
+      onPointerDown: onDown,
+      onPointerMove: onMove,
+      onPointerUp: onUp,
+      onPointerCancel: onUp
+    });
   };
 
   // a picture (ui.pixels): the program's own colours, drawn smoothly to the width of the page; taps and drags give
   // pixel positions (at most one message a frame while dragging)
   const Pixels = ({ o, tap }: { o: any; tap: (p: { x: number; y: number }) => void }) => {
     const ref = React.useRef(null as HTMLCanvasElement | null),
-      small = React.useRef(null as HTMLCanvasElement | null),
+      keep = React.useRef({}),
       down = React.useRef(false),
       pending = React.useRef(0);
-    const cols = Math.max(1, Math.round(o.columns)),
-      rows = Math.max(1, Math.floor(o.red.length / cols));
+    const { cols, rows } = gridOf('pixels', o);
     React.useEffect(() => {
       const cv = ref.current;
       if (!cv) return;
-      let off = small.current;
-      if (!off || off.width !== cols || off.height !== rows) {
-        off = document.createElement('canvas');
-        off.width = cols;
-        off.height = rows;
-        small.current = off;
-      }
-      const g = off.getContext('2d')!,
-        img = g.createImageData(cols, rows),
-        d = img.data,
-        R = o.red,
-        G = o.green,
-        B = o.blue;
-      for (let i = 0, n = cols * rows; i < n; i++) {
-        d[4 * i] = R[i] * 255;
-        d[4 * i + 1] = G[i] * 255;
-        d[4 * i + 2] = B[i] * 255;
-        d[4 * i + 3] = 255;
-      }
-      g.putImageData(img, 0, 0);
-      const W = cv.clientWidth || 320,
-        H = Math.round((W * rows) / cols),
-        r = Math.min(2, devicePixelRatio || 1);
-      if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) {
-        cv.width = Math.round(W * r);
-        cv.height = Math.round(H * r);
-        cv.style.height = H + 'px';
-      }
-      const c = cv.getContext('2d')!;
-      c.setTransform(r, 0, 0, r, 0, 0);
-      c.imageSmoothingEnabled = true;
-      c.imageSmoothingQuality = 'high';
-      c.drawImage(off, 0, 0, W, H);
-      drawMarks(c, o.marks, W / cols, H / rows);
+      cv.style.height = drawGrid('pixels', o, cv, cv.clientWidth, devicePixelRatio, smallCanvas, keep.current) + 'px';
     });
     const at = (ev: any) => {
       const rect = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
@@ -378,63 +310,14 @@ function makeApp(host: RenderHost) {
   };
 
   // a field (ui.field): numbers as colours over a ground map, drawn on a canvas each time; a tap gives its cell position
-  const GROUND: [number, number, number][] = [
-    [74, 59, 47],
-    [201, 220, 181],
-    [236, 229, 211],
-    [185, 188, 200]
-  ]; // wall, soft, soil, rock
-  const groundAt = (t: number): [number, number, number] => {
-    const x = Math.max(0, Math.min(2, t)),
-      seg = x < 0.5 ? 0 : x < 1 ? 1 : 2,
-      f = seg === 0 ? x / 0.5 : seg === 1 ? (x - 0.5) / 0.5 : x - 1;
-    const a = GROUND[seg],
-      b = GROUND[seg + 1];
-    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-  };
   const Field = ({ o, tap }: { o: any; tap: (p: { x: number; y: number }) => void }) => {
     const ref = React.useRef(null as HTMLCanvasElement | null),
-      small = React.useRef(null as HTMLCanvasElement | null);
-    const cols = Math.max(1, Math.round(o.columns)),
-      rows = Math.max(1, Math.ceil(o.values.length / cols));
+      keep = React.useRef({});
+    const { cols, rows } = gridOf('field', o);
     React.useEffect(() => {
       const cv = ref.current;
       if (!cv) return;
-      let off = small.current;
-      if (!off || off.width !== cols || off.height !== rows) {
-        off = document.createElement('canvas');
-        off.width = cols;
-        off.height = rows;
-        small.current = off;
-      }
-      const g = off.getContext('2d')!,
-        img = g.createImageData(cols, rows),
-        d = img.data,
-        range = Math.abs(Number(o.range)) || 1;
-      for (let i = 0; i < cols * rows; i++) {
-        const base = groundAt(o.ground && o.ground.length === o.values.length ? Number(o.ground[i]) : 1);
-        const v = Math.max(-1, Math.min(1, Number(o.values[i] ?? 0) / range)),
-          a = Math.min(1, Math.abs(v) * 1.15);
-        const w = v >= 0 ? [215, 38, 61] : [27, 108, 168];
-        d[4 * i] = base[0] + (w[0] - base[0]) * a;
-        d[4 * i + 1] = base[1] + (w[1] - base[1]) * a;
-        d[4 * i + 2] = base[2] + (w[2] - base[2]) * a;
-        d[4 * i + 3] = 255;
-      }
-      g.putImageData(img, 0, 0);
-      const W = cv.clientWidth || 320,
-        H = Math.round((W * rows) / cols),
-        r = Math.min(2, devicePixelRatio || 1);
-      if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) {
-        cv.width = Math.round(W * r);
-        cv.height = Math.round(H * r);
-        cv.style.height = H + 'px';
-      }
-      const c = cv.getContext('2d')!;
-      c.setTransform(r, 0, 0, r, 0, 0);
-      c.imageSmoothingEnabled = true;
-      c.drawImage(off, 0, 0, W, H);
-      drawMarks(c, o.marks, W / cols, H / rows);
+      cv.style.height = drawGrid('field', o, cv, cv.clientWidth, devicePixelRatio, smallCanvas, keep.current) + 'px';
     });
     const onDown = (ev: any) => {
       const rect = (ev.currentTarget as HTMLCanvasElement).getBoundingClientRect();
@@ -460,6 +343,7 @@ function makeApp(host: RenderHost) {
   };
 
   const El = ({ e, send }: { e: any; send: (m: unknown) => void }): any => {
+    const remote = React.useContext(RemoteCtx);
     if (e === null || typeof e !== 'object') return h('span', null, String(e));
     const kids = (xs: any[]) => (xs ?? []).map((x, i) => h(El, { key: i, e: x, send }));
     switch (e.$ui) {
@@ -494,9 +378,10 @@ function makeApp(host: RenderHost) {
       case 'scene':
         return h(Scene, { data: e.data });
       case 'field':
-        return h(Field, { o: e.o, tap: (p: { x: number; y: number }) => send(e.f(p)) });
       case 'pixels':
-        return h(Pixels, { o: e.o, tap: (p: { x: number; y: number }) => send(e.f(p)) });
+        if (remote && e.$slot !== undefined)
+          return h(OffscreenGrid, { e, kind: e.$ui, tap: (p: { x: number; y: number }) => send(e.f(p)) });
+        return h(e.$ui === 'field' ? Field : Pixels, { o: e.o, tap: (p: { x: number; y: number }) => send(e.f(p)) });
       case 'table':
         return h(
           'div',
@@ -655,7 +540,7 @@ function makeApp(host: RenderHost) {
   // an app whose code runs in the kernel's worker: its trees come here, the controls' messages go back
   const RemoteApp = ({ app, className }: { app: any; className?: string }) => {
     const [view, setView] = React.useState({ tree: undefined as any, error: null as string | null });
-    const conn = React.useRef(null as { send(m: unknown): void; unmount(): void; drawn(): void } | null);
+    const conn = React.useRef(null as any);
     React.useEffect(() => {
       const storeKey = app.key ? `quiri:${app.key}` : null;
       let kept: string | undefined;
@@ -680,7 +565,7 @@ function makeApp(host: RenderHost) {
         requestAnimationFrame(go);
         setTimeout(go, 100);
       };
-      const c = app.mount(kept, (u: any) => {
+      const c = app.mount(kept, canHandOver, (u: any) => {
         setView((v: any) => ({ tree: u.tree === undefined ? v.tree : decode(u.tree, stub), error: u.error ?? null }));
         ack();
         if (storeKey && u.kept !== undefined)
@@ -697,11 +582,22 @@ function makeApp(host: RenderHost) {
       };
     }, [app]);
     const send = React.useCallback((m: unknown) => conn.current?.send(outgoing(m)), []);
+    const handOver = React.useMemo(
+      () => ({
+        canvas: (slot: number, cv: unknown, w: number, dpr: number) => conn.current?.canvas?.(slot, cv, w, dpr),
+        resize: (slot: number, w: number, dpr: number) => conn.current?.resize?.(slot, w, dpr)
+      }),
+      []
+    );
     return h(
-      'div',
-      { className: `qa-app${className ? ' ' + className : ''}` },
-      view.error ? h('div', { className: 'qa-error', role: 'alert' }, view.error) : null,
-      view.tree !== undefined ? h(El, { e: view.tree, send }) : null
+      RemoteCtx.Provider,
+      { value: canHandOver ? handOver : null },
+      h(
+        'div',
+        { className: `qa-app${className ? ' ' + className : ''}` },
+        view.error ? h('div', { className: 'qa-error', role: 'alert' }, view.error) : null,
+        view.tree !== undefined ? h(El, { e: view.tree, send }) : null
+      )
     );
   };
 
