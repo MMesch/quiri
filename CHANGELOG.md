@@ -63,6 +63,8 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- The kernel indicator no longer blinks after a notebook opens: a `{{ expr }}` in markdown whose value was not
+  known yet kept asking the kernel for it again, several times a second, until the cells had run.
 - A restarted kernel no longer loses the notebook's order: it reopens jupyterlab-reactive's connection itself, so
   the cell graph and the reruns come back, and until the order is known a cell sees every definition that has run
   (no false "defined further down").

@@ -54,17 +54,24 @@ function mark(root: Element): void {
   }
 }
 
+/** set only what changed: a span rewritten with the same text is still a change the page has to draw */
+function put(span: HTMLElement, cls: string, text: string, title: string): void {
+  if (span.className !== cls) span.className = cls;
+  if (span.textContent !== text) span.textContent = text;
+  if (span.title !== title) span.title = title;
+}
+
 function show(span: HTMLElement, a: Answer): void {
   const expr = span.dataset.expr!;
-  if ('text' in a) {
-    span.className = 'quiri-inline';
-    span.textContent = a.text;
-    span.title = `{{ ${expr} }}`;
-  } else {
+  if ('text' in a) put(span, 'quiri-inline', a.text, `{{ ${expr} }}`);
+  else {
     const pending = /unknown name|run the cell/.test(a.error);
-    span.className = 'quiri-inline ' + (pending ? 'quiri-inline-pending' : 'quiri-inline-error');
-    span.textContent = `{{ ${expr} }}`;
-    span.title = pending ? `run the cells above to see this value (${a.error})` : a.error;
+    put(
+      span,
+      'quiri-inline ' + (pending ? 'quiri-inline-pending' : 'quiri-inline-error'),
+      `{{ ${expr} }}`,
+      pending ? `run the cells above to see this value (${a.error})` : a.error
+    );
   }
 }
 
@@ -109,12 +116,15 @@ export const literatePlugin: JupyterFrontEndPlugin<void> = {
       // a markdown cell rendered (or rendered again after an edit): new text to fill
       new MutationObserver(records => {
         if (
-          records.some(r =>
-            [...r.addedNodes].some(n =>
-              n.nodeType === 1
-                ? !(n as Element).classList.contains('quiri-inline')
-                : n.nodeType === 3 && /\{\{/.test(n.nodeValue ?? '')
-            )
+          records.some(
+            r =>
+              // not our own spans' text: a value not known yet shows '{{ expr }}' there, which would start this again
+              !(r.target as Element).closest?.('.quiri-inline') &&
+              [...r.addedNodes].some(n =>
+                n.nodeType === 1
+                  ? !(n as Element).classList.contains('quiri-inline')
+                  : n.nodeType === 3 && /\{\{/.test(n.nodeValue ?? '')
+              )
           )
         )
           soon(panel);
