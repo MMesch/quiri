@@ -85,6 +85,9 @@ export const literatePlugin: JupyterFrontEndPlugin<void> = {
     document.head.appendChild(style);
     const transports = new WeakMap<object, KernelTransport>();
     const timers = new WeakMap<object, number>();
+    // answers kept until code runs (only then can a value change): a cell drawn again when it scrolls into view is
+    // filled from here, without asking the kernel
+    const known = new WeakMap<object, Map<string, Answer>>();
 
     const fill = async (panel: NotebookPanel) => {
       const node = panel.content.node;
@@ -95,14 +98,22 @@ export const literatePlugin: JupyterFrontEndPlugin<void> = {
       node.querySelectorAll('.jp-MarkdownCell .jp-RenderedMarkdown').forEach(mark);
       const spans = [...node.querySelectorAll<HTMLElement>('.jp-MarkdownCell .quiri-inline[data-expr]')];
       if (!spans.length) return;
+      let cache = known.get(panel);
+      if (!cache) known.set(panel, (cache = new Map()));
+      for (const s of spans) {
+        const a = cache.get(s.dataset.expr!);
+        if (a) show(s, a);
+      }
+      const missing = [...new Set(spans.map(s => s.dataset.expr!).filter(e => !cache!.has(e)))];
+      if (!missing.length) return;
       let t = transports.get(kernel);
       if (!t) transports.set(kernel, (t = new KernelTransport(kernel)));
-      const answers = await t
-        .request<Answer[]>('quiri/evaluate', { expressions: spans.map(s => s.dataset.expr) })
-        .catch(() => undefined);
-      answers?.forEach((a, i) => {
-        if (spans[i].isConnected) show(spans[i], a);
-      });
+      const answers = await t.request<Answer[]>('quiri/evaluate', { expressions: missing }).catch(() => undefined);
+      answers?.forEach((a, i) => cache!.set(missing[i], a));
+      for (const s of spans) {
+        const a = cache.get(s.dataset.expr!);
+        if (a && s.isConnected) show(s, a);
+      }
     };
     const soon = (panel: NotebookPanel, ms = 150) => {
       clearTimeout(timers.get(panel));
@@ -136,10 +147,14 @@ export const literatePlugin: JupyterFrontEndPlugin<void> = {
         if (msg.header.msg_type === 'execute_input') ran = true;
         else if (msg.header.msg_type === 'status' && (msg.content as any).execution_state === 'idle' && ran) {
           ran = false;
+          known.get(panel)?.clear(); // values may have changed
           soon(panel, 200);
         }
       });
-      panel.sessionContext.kernelChanged.connect(() => soon(panel, 300));
+      panel.sessionContext.kernelChanged.connect(() => {
+        known.get(panel)?.clear();
+        soon(panel, 300);
+      });
       panel.sessionContext.ready.then(() => soon(panel, 300));
     };
     tracker.widgetAdded.connect((_, panel) => watch(panel));

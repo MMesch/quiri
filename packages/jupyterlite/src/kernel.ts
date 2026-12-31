@@ -97,7 +97,16 @@ export class QuiriKernel extends BaseKernel {
   async handleMessage(msg: KernelMessage.IMessage): Promise<void> {
     // JupyterLite's BaseKernel never answers comm_info_request (it has commInfoRequest, but no case for it), so a
     // client asking which comms are open (jupyterlab-reactive on a kernel change) waits forever: answer it here
-    if (msg.header.msg_type === 'comm_info_request') return this.replyCommInfo(msg);
+    if (msg.header.msg_type === 'comm_info_request')
+      return this.replyQuietly(msg, 'comm_info_reply', () =>
+        this.commInfoRequest(msg.content as KernelMessage.ICommInfoRequestMsg['content'])
+      );
+    // the editor's language requests (values beside lines, problems as you type, {{ }} in markdown) travel as
+    // inspect requests with cursor -1: answered at once, with no busy, so scrolling doesn't light the kernel indicator
+    if (msg.header.msg_type === 'inspect_request' && (msg.content as { cursor_pos?: number }).cursor_pos === -1)
+      return this.replyQuietly(msg, 'inspect_reply', () =>
+        this.inspectRequest(msg.content as KernelMessage.IInspectRequestMsg['content'])
+      );
     if (msg.header.msg_type !== 'debug_request') return super.handleMessage(msg);
     await this.ready;
     // busy and idle around it, as the base kernel does for its own requests: a client's request is done
@@ -127,30 +136,31 @@ export class QuiriKernel extends BaseKernel {
     );
     status('idle');
   }
-  private async replyCommInfo(msg: KernelMessage.IMessage): Promise<void> {
-    const status = (state: 'idle') =>
-      this.send(
-        KernelMessage.createMessage({
-          channel: 'iopub',
-          msgType: 'status',
-          session: msg.header.session,
-          parentHeader: msg.header as never,
-          content: { execution_state: state }
-        })
-      );
-    // no busy: the reply is at once, and a busy/idle pair per request makes the kernel indicator flash when the page
-    // asks often (values beside lines, a stepping debugger); the idle is what ends the request for the page
-    const content = await this.commInfoRequest(msg.content as KernelMessage.ICommInfoRequestMsg['content']);
+  /** answer a request at once on the shell channel, then idle (no busy: nothing runs) */
+  private async replyQuietly(
+    msg: KernelMessage.IMessage,
+    msgType: 'comm_info_reply' | 'inspect_reply',
+    answer: () => Promise<unknown>
+  ): Promise<void> {
+    const content = await answer();
     this.send(
       KernelMessage.createMessage({
         channel: 'shell',
-        msgType: 'comm_info_reply',
+        msgType: msgType as 'inspect_reply',
         session: msg.header.session,
         parentHeader: msg.header as never,
-        content
+        content: content as never
+      } as never)
+    );
+    this.send(
+      KernelMessage.createMessage({
+        channel: 'iopub',
+        msgType: 'status',
+        session: msg.header.session,
+        parentHeader: msg.header as never,
+        content: { execution_state: 'idle' }
       })
     );
-    status('idle');
   }
   private debugEvent(content: Record<string, unknown>, parent?: KernelMessage.IHeader): void {
     this.send(
