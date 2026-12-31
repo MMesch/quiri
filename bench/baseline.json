@@ -1,39 +1,39 @@
 {
  "size": {
-  "compiler core (min)": 153981,
-  "compiler core (gzip)": 50979,
-  "session at start (min)": 348623,
-  "session at start (gzip)": 117627,
-  "session, loaded later (min)": 131956,
-  "session, loaded later (gzip)": 39392,
-  "session, all files (min)": 480579,
-  "session, all files (gzip)": 156441,
+  "compiler core (min)": 154315,
+  "compiler core (gzip)": 51103,
+  "session at start (min)": 350603,
+  "session at start (gzip)": 118412,
+  "session, loaded later (min)": 135613,
+  "session, loaded later (gzip)": 40838,
+  "session, all files (min)": 486216,
+  "session, all files (gzip)": 158770,
   "runtime text (min)": 38213,
   "runtime text (gzip)": 13839,
   "compiled libraries (min)": 73188,
-  "compiled libraries (gzip)": 16589,
-  "jupyterlite kernel at start (min)": 380306,
-  "jupyterlite kernel at start (gzip)": 125160,
-  "jupyterlite kernel, all files (min)": 513181,
-  "jupyterlite kernel, all files (gzip)": 165095,
-  "jupyterlite kernel, loaded later (min)": 132875,
-  "jupyterlite kernel, loaded later (gzip)": 40041
+  "compiled libraries (gzip)": 16592,
+  "jupyterlite kernel at start (min)": 382320,
+  "jupyterlite kernel at start (gzip)": 125827,
+  "jupyterlite kernel, all files (min)": 518804,
+  "jupyterlite kernel, all files (gzip)": 167654,
+  "jupyterlite kernel, loaded later (min)": 136484,
+  "jupyterlite kernel, loaded later (gzip)": 41454
  },
  "speed": {
-  "recursion (fib 27)": 1.235,
-  "fused loop (sum of squares, 1e6)": 1.845,
-  "tail loop (1e7 steps)": 1.003,
-  "match in foldl (1e6 shapes)": 0.667,
-  "record updates (1e6)": 1.022
+  "recursion (fib 27)": 1.234,
+  "fused loop (sum of squares, 1e6)": 1.863,
+  "tail loop (1e7 steps)": 1.002,
+  "match in foldl (1e6 shapes)": 0.68,
+  "record updates (1e6)": 1.016
  },
  "compile": {
-  "compile per item": 0.0379,
-  "parse per item": 0.002,
-  "check per item": 0.0339,
-  "codegen per item": 0.002,
-  "new session": 0.174
+  "compile per item": 0.0396,
+  "parse per item": 0.0016,
+  "check per item": 0.0357,
+  "codegen per item": 0.0022,
+  "new session": 0.151
  },
  "memory": {
-  "new session heap (MB)": 0.65
+  "new session heap (MB)": 0.68
  }
 }

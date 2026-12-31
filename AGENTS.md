@@ -16,7 +16,7 @@ All from the repository root unless noted.
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
 | TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
-| Unit tests (116, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
+| Unit tests (119, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
@@ -185,6 +185,18 @@ the checker refuses them outside the module; `MODULES.geo.hidden` gives `resolve
 names the module's functions) and `Type(..)`. Types a module line doesn't list are `privateTypes`. Import
 lists take a module's types (into `typeNames`) and constructors. Definitions in a file come in order, as
 in a notebook: a helper is defined before its use. The modules notebook shows it with `sorted.qi`.
+
+## quiri packages
+
+`packages.ts` (a dynamic import: loaded only when a module is neither built in nor a file beside the notebook,
+or on `%add`): a package is an npm package with a `quiri.json` (`name`, `version`, `modules`: module ->
+.qi file, `dependencies`). The notebook's own `quiri.json` lists the packages it uses; `%add` adds one for the
+session and saves it there when the host can write files. A package's module is loaded by `loadModuleFile`
+exactly like a file module (its source from the package). Files come from `file:<folder>`, then
+`node_modules/<name>/` (through `readFile`), then `ses.npmCdn` (jsDelivr; tests point it at a local server).
+The CLI's `quiri add` and `quiri new` are in `bin/packages-cli.mjs`; the CLI lets a `file:` package's `.qi`
+and `quiri.json` be read outside the program's folder. PUBLISHING.md is the authors' guide.
+Not done yet: precompiled packages, an index, version resolution between packages.
 
 ## Type system rules worth knowing
 

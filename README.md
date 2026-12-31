@@ -34,7 +34,8 @@ What the language has:
 - **Light type classes**, lazy sequences, automatic differentiation (forward and reverse, unit-aware).
 - **Modules**: a file beside the notebook is a module; its first line, `module geo (Box, make)`, says
   what it offers, and a type listed without its constructors is abstract. `stats.( sd xs / mean xs )`
-  opens a module for one expression.
+  opens a module for one expression. Modules can be published on npm as quiri packages and used with
+  `%add quiri-sorted` in a notebook or `quiri add` in a terminal ([PUBLISHING.md](PUBLISHING.md)).
 - **Libraries** for tables and plots, Arrow and Zarr data, gridded data, Bayesian inference,
   sparse matrices and FEM, optics, 3D views.
 - **Apps** in the Elm style (`ui` module), built to a single page with `quiri build`, with a GPU

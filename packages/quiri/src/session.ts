@@ -892,6 +892,12 @@ export class Session {
     )();
   }
 
+  /** quiri packages added to this session (packages.ts), by npm name */
+  quiriPackages = new Map<string, import('./packages.js').PackageInfo>();
+  /** whether the notebook's quiri.json has been read */
+  projectRead = false;
+  /** where quiri packages are fetched from when not in node_modules (packages.ts NPM_CDN) */
+  npmCdn = 'https://cdn.jsdelivr.net/npm/';
   /** names given by 'import m (...)': library functions, not the notebook's own */
   importedNames = new Set<string>();
   /** where loaded libraries keep their definitions, helpers included: the core's names, then theirs */

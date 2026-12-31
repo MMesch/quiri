@@ -48,7 +48,7 @@ test('an error in a module file names the file and its line', async () => {
 test('a module that does not exist says what there is', async () => {
   const s = await newSession(folder({}));
   const r = await s.execute('import nothing', { log: () => {}, display: () => {} });
-  assert.match(r.evalue, /no module 'nothing' and no file nothing\.qi/);
+  assert.match(r.evalue, /no module 'nothing': no file nothing\.qi/);
 });
 
 const counter = `import ui

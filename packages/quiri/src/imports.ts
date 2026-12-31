@@ -118,16 +118,28 @@ export function moduleLine(
 }
 
 export async function loadModuleFile(ses: Session, it: Extract<Item, { k: 'use' }>): Promise<void> {
-  const file = `${it.module}.qi`;
   let code: string | undefined;
+  let file = `${it.module}.qi`;
   try {
     code = ses.readFile ? await ses.readFile(file) : undefined;
   } catch {
     code = undefined;
   }
+  if (code === undefined) {
+    // a module from a quiri package (quiri.json beside the notebook, or %add): packages.ts, loaded only now
+    const { packageModule } = await import('./packages.js');
+    let found: Awaited<ReturnType<typeof packageModule>>;
+    try {
+      found = await packageModule(ses, it.module);
+    } catch (e) {
+      if (e instanceof QuiriError) throw new QuiriError(e.message, it.at, e.kind);
+      throw e;
+    }
+    if (found) [code, file] = [found.code, found.file];
+  }
   if (code === undefined)
     throw new QuiriError(
-      `there is no module '${it.module}' and no file ${file} next to this program; the library modules are ${Object.keys(
+      `there is no module '${it.module}': no file ${file} next to this program, and no package of this notebook (quiri.json, %add) has it; the library modules are ${Object.keys(
         MODULES
       )
         .filter(m => !FILE_MODULES.has(m))

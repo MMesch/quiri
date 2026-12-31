@@ -30,6 +30,12 @@ The first public version.
   module can make or take apart its values. Import lists take types and constructors
   (`import geo (Shape, make)`), and `stats.( sd xs / mean xs )` opens a module for one expression.
   Libraries take the same module line. See the modules notebook.
+- quiri packages: modules written in quiri and published on npm, with a `quiri.json` that lists them.
+  `%add quiri-sorted` in a notebook or `quiri add quiri-sorted` in a terminal pins one in the quiri.json beside
+  it; `import sorted` then finds it in a folder on disk (`file:`), in `node_modules`, or on the npm CDN.
+  `quiri new sorted` makes a package to publish. See PUBLISHING.md.
+- Tail calls of a function to itself are loops in built apps and `quiri run` too (they could overflow the
+  stack there).
 
 ### Speed and size
 

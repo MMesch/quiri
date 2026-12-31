@@ -4,6 +4,8 @@
 //   quiri run   program.qi            run it; print what it shows
 //   quiri check program.qi            check types, units, proofs and laws; print only problems
 //   quiri build program.qi [-o dir]   make a web page of its app (main := ui.app {…})
+//   quiri add quiri-sorted            add a quiri package from npm to quiri.json here (bin/packages-cli.mjs)
+//   quiri new sorted                  make a quiri package to publish
 //
 // A program imports its own files by name: `import physics` reads physics.qi next to it. Data files
 // (readCsv "penguins.csv") are read from the program's folder too.
@@ -22,6 +24,8 @@ const usage = `quiri: a small typed functional language for data and science
   --general                        compile without whole-program specialisation (as a notebook does)
   --sourcemap                      build: source maps, so the browser's debugger shows the quiri code
   --title "…"                      build: the page's title (otherwise the app's ui.page or first ui.heading)
+  quiri add quiri-sorted[@0.1]     add a quiri package from npm to quiri.json in this folder (or: quiri add ../folder)
+  quiri new sorted                 make a quiri package to publish: sorted/ with its module, an example and a README
 
 A program imports its own files with  import name  (name.qi next to it).`;
 
@@ -29,6 +33,16 @@ const [cmd, file, ...rest] = process.argv.slice(2);
 if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') {
   console.log(usage);
   process.exit(0);
+}
+if (cmd === 'add' || cmd === 'new') {
+  const { add, create } = await import(pathToFileURL(join(here, 'bin/packages-cli.mjs')).href);
+  try {
+    console.log(cmd === 'add' ? await add(file, process.cwd()) : create(file, process.cwd()));
+    process.exit(0);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
 }
 if (!['run', 'check', 'build'].includes(cmd)) {
   console.error(`quiri: unknown command '${cmd}'\n\n${usage}`);
@@ -63,6 +77,9 @@ async function session() {
   const realm = { fn: (ps, body) => new Function(...ps, body), import: url => import(url) };
   const local = p => {
     const f = resolve(dir, p);
+    // quiri sources of a package on disk ("file:../my-lib" in quiri.json) may be elsewhere: they are compiled
+    // into the program, not copied
+    if (relative(dir, f).startsWith('..') && /(\.qi|\/quiri\.json)$/.test(f)) return f;
     if (relative(dir, f).startsWith('..')) throw new Error(`${p}: outside the program's folder`);
     read.add(relative(dir, f));
     return f;

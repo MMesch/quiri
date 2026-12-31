@@ -23,6 +23,12 @@ export async function magic(ses: Session, magicLine: string, rest: string, out: 
       out.log(what ? ses.helpFor(what) : help.HELP, 'stdout');
       break;
     }
+    case '%add': {
+      // %add quiri-sorted@0.1: a quiri package from npm for this notebook (packages.ts)
+      const { addCommand } = await import('./packages.js');
+      out.log(await addCommand(ses, arg), 'stdout');
+      break;
+    }
     case '%find':
       // %find finds functions not imported yet too: every library's types first (they load on import otherwise)
       for (const l of LIBRARY_INDEX) await ses.loadLibraries(l.module);

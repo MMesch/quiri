@@ -22,6 +22,7 @@ Syntax (part of the language, not library functions)
   import geo   geo.make 1   geo.Box 2     your file geo.qi as a module: its names, types and constructors as geo.x
   module geo (Box(..), Shape, make)     (first line of geo.qi) what the file offers; Shape alone is abstract: no constructors outside
   stats.( sd xs / mean xs )             a local open: the module's names, unqualified, inside the parentheses
+  %add quiri-sorted@0.1                 a quiri package from npm (quiri.json beside the notebook); then import its modules
   law name (x : Num) : x * x >= 0       a law: proved, or tested on random values
   proof name (xs : List Num) : a == b   an equation you prove step by step, by cases (induction): see induction.ipynb
   class Shape a =                       a class: methods (one per line) and laws that every instance must pass
