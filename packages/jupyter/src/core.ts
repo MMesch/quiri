@@ -23,7 +23,8 @@ export interface CoreRequest {
     | 'reactive-open'
     | 'reactive-cells'
     | 'reactive-close'
-    | 'debug';
+    | 'debug'
+    | 'interrupt';
   code?: string;
   cursor?: number;
   cellId?: string;
@@ -120,6 +121,10 @@ export function kernelCore(session: Session, lsp: LanguageService, ready: Promis
             preview: cells ? { type: 'preview', cells, labels: session.labels() } : null
           });
         }
+        case 'interrupt':
+          // Stop: answered at once (it comes while a run is going); the run stops before its next item
+          session.interrupt();
+          return send({ id, type: 'reply', status: 'ok' });
         case 'ping':
           await ready;
           return send({ id, type: 'reply', status: 'ok' });

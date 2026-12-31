@@ -2,7 +2,7 @@
 // features come from quiri-jupyter, which works with this kernel and with the one for Jupyter servers.
 import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { PageConfig, URLExt } from '@jupyterlab/coreutils';
-import { IKernelSpecs } from '@jupyterlite/services';
+import { IKernelClient, IKernelSpecs } from '@jupyterlite/services';
 import { QuiriKernel } from './kernel.js';
 
 const PACKAGE = 'jupyterlite-quiri-kernel';
@@ -17,7 +17,17 @@ const plugin: JupyterFrontEndPlugin<void> = {
   id: `${PACKAGE}:kernel`,
   autoStart: true,
   requires: [IKernelSpecs],
-  activate: (app: JupyterFrontEnd, kernelspecs: IKernelSpecs) => {
+  optional: [IKernelClient],
+  activate: (app: JupyterFrontEnd, kernelspecs: IKernelSpecs, client: IKernelClient | null) => {
+    // Stop: JupyterLite's interrupt cancels only the cells waiting; quiri's kernels stop the running one too
+    const running = new Map<string, QuiriKernel>();
+    if (client) {
+      const interrupt = client.interrupt.bind(client);
+      client.interrupt = async (id: string) => {
+        const k = running.get(id);
+        await Promise.all([interrupt(id), k?.interrupt()]);
+      };
+    }
     const contents = app.serviceManager.contents;
     const files = {
       read: async (path: string) => {
@@ -78,7 +88,12 @@ const plugin: JupyterFrontEndPlugin<void> = {
           metadata: { debugger: true },
           resources: { 'logo-32x32': LOGO, 'logo-64x64': LOGO }
         },
-        create: async options => new QuiriKernel({ ...options, assetsUrl, files, host })
+        create: async options => {
+          const k = new QuiriKernel({ ...options, assetsUrl, files, host });
+          running.set(options.id, k);
+          k.disposed.connect(() => running.delete(options.id));
+          return k;
+        }
       });
   }
 };

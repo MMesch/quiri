@@ -536,7 +536,16 @@ export class Session {
   }
 
   execute(code: string, out: Output, info: CellInfo = {}): Promise<ExecuteResult> {
-    const p = this.queue.then(() => (info.cellId && this.base ? this.runCell(code, out, info) : this.run(code, out)));
+    const p = this.queue.then(async () => {
+      this.running = true;
+      this.stopAsked = false; // a Stop counts for the run it came during (and the cells that run with it)
+      try {
+        return await (info.cellId && this.base ? this.runCell(code, out, info) : this.run(code, out));
+      } finally {
+        this.running = false;
+        this.stopAsked = false;
+      }
+    });
     this.queue = p.catch(() => undefined);
     return p;
   }
@@ -657,6 +666,8 @@ export class Session {
       if (this.stats) this.stats.parseMs += performance.now() - t0;
       for (const [it, src, , marks] of items) {
         await this.breathe();
+        if (this.stopAsked)
+          return { status: 'error', ename: 'Interrupted', evalue: 'stopped before line ' + it.at.line, traceback: [] };
         // a recorded run: each top-level item is a place to stop (depth 0)
         if (this.recordingCell && this.recordingCell === this.current)
           (this.rt.st as Recorder).l(this.current, it.at.line, null);
@@ -666,6 +677,15 @@ export class Session {
     } catch (e) {
       return this.error(e, code);
     }
+  }
+
+  /** Stop (the kernel's interrupt): the run stops before its next item. Seen only when the run gives the thread a
+   *  turn (breathe), so a long item holds it: the worker host then restarts its worker instead. */
+  stopAsked = false;
+  /** whether a cell is running now: a Stop between runs is not kept for the next one */
+  running = false;
+  interrupt(): void {
+    if (this.running) this.stopAsked = true;
   }
 
   /** When was the page last given a turn (performance.now()) */

@@ -52,6 +52,9 @@ The first public version.
   animations at full frame rate). Files beside the notebook, the debugger, jupyterlab-reactive and 3D views
   work as before. The kernel "quiri (in page)" runs it in the page instead, and where a worker can't start,
   it runs there by itself; a site can make the page the default (`"quiriHost": "page"` in jupyter-lite.json).
+- Stop works in JupyterLite: a run stops before its next definition or expression. A single long computation
+  stops too: after a second and a half the worker is started again, and the cells that had run are run again,
+  so their names are back.
 
 ### Speed and size
 

@@ -55,6 +55,11 @@ export class QuiriKernel extends BaseKernel {
     return this.host?.kind;
   }
 
+  /** Stop (JupyterLite's interrupt only cancels the cells waiting; index.ts makes it call this too) */
+  async interrupt(): Promise<void> {
+    await this.host?.interrupt();
+  }
+
   dispose(): void {
     if (this.isDisposed) return;
     this.host?.dispose();

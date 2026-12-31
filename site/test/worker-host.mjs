@@ -72,6 +72,36 @@ const frames = await b.eval(`(async () => {
 console.log('long run:', JSON.stringify(frames));
 if (worker) check('the page keeps drawing during a long run (no gap over 250 ms)', frames.worst < 250, frames);
 else check('in the page, a long run holds the page (as expected)', frames.worst >= 250, frames);
+// Stop (JupyterLab's interrupt): a run of many items stops before its next item; one long item makes the worker
+// start again, and the cells that had run are run again, so their names are back
+const stopAfter = (code, ms) =>
+  b.eval(`(async () => {
+    const k = ${K}; const t0 = performance.now(); let ename = null;
+    const f = k.requestExecute({ code: ${JSON.stringify(code)}, store_history: true, stop_on_error: true }, false, { cellId: 'stop' + Math.random() });
+    f.onIOPub = m => { if (m.content.ename) ename = m.content.ename; };
+    setTimeout(() => k.interrupt(), ${ms});
+    const r = await f.done;
+    return { status: r.content.status, ename: r.content.ename ?? ename, ms: Math.round(performance.now() - t0) };
+  })()`);
+const many = Array.from({ length: 60 }, (_, i) => `s${i} := count 40000000 ${i}`).join('\n');
+let st = await stopAfter(many, 500);
+console.log('stop between items:', JSON.stringify(st));
+check(
+  'Stop ends a run of many items before its next item',
+  st.status === 'error' && st.ename === 'Interrupted' && st.ms < 1400,
+  st
+);
+r = await run('a + 1');
+check('after a Stop between items, the names are still there', r.out.includes('6'), r);
+if (worker) {
+  st = await stopAfter('huge := count 9000000000 0', 500);
+  console.log('stop in one long item:', JSON.stringify(st));
+  check('Stop ends one long item (the worker starts again)', st.status === 'error' && st.ms < 4000, st);
+  r = await run('a + 1');
+  check('after a restart, the cells that had run are back (a + 1)', r.status === 'ok' && r.out.includes('6'), r);
+  r = await run('geo.area 3');
+  check('and so is the imported module file', r.status === 'ok' && r.out.includes('27'), r);
+}
 r = await run('big');
 check('the long run finished with its value', /1\.8e\+?17/.test(r.out), r);
 

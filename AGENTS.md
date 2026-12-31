@@ -16,7 +16,7 @@ All from the repository root unless noted.
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
 | TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
-| Unit tests (126, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
+| Unit tests (127, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
@@ -89,7 +89,14 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   `{$h: n}`, which the page turns into a stub whose call sends `{$call: n, args}` back. One tree in flight per app:
   the page says `drawn` after its next frame (or 100 ms), and the worker sends only the newest state meanwhile, so
   a slow page never builds a queue. A `ui.kept` state is stored by the page (the worker has no localStorage).
-  Tests: `site/test/worker-host.mjs PORT [quiri|quiri-page]` (long run, files, completion, an app's buttons and
+  Stop: JupyterLite's interrupt only cancels the cells waiting, so index.ts wraps `IKernelClient.interrupt` to call
+  `QuiriKernel.interrupt` too. The core's `interrupt` request sets `session.interrupt()` (a run stops before its
+  next item, seen when it breathes; `test/stop.test.mjs`). The worker host waits 1.5 s (`STOP_MS`); if the run is
+  still going (one long item), it terminates the worker, answers the run with Interrupted, starts a new worker and
+  runs again, quietly and in the notebook's order, the cells that had run (`history`), after the notebook's cells
+  and jupyterlab-reactive's comm. Breakpoints and open apps don't survive that. The page host can only stop between
+  items. The server kernel has no Stop yet.
+  Tests: `site/test/worker-host.mjs PORT [quiri|quiri-page]` (long run, Stop, files, completion, an app's buttons and
   command, a 60 fps field animation with bounded heap); `mobile-debugger.mjs` and `KERNEL=... smoke.mjs` take
   either kernel.
 - Both kernels speak jupyterlab-reactive's cell graph protocol (comm `jupyterlab_reactive`; `Reactive` in
