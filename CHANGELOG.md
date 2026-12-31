@@ -47,10 +47,11 @@ The first public version.
   debugger was turned on are compiled again so that Into reaches them too. A recording stops at 20,000
   steps (the run goes on). The kernel announces `supportedSteps: ["next", "stepIn", "stepOut"]`.
 
-- In JupyterLite, quiri can run in a Web Worker: the kernel "quiri (worker)" keeps the page free while a cell
-  runs, so it scrolls and draws during a long computation. Files beside the notebook, the debugger,
-  jupyterlab-reactive and 3D views work there; apps are drawn by the kernel "quiri" (in the page) for now.
-  Where a worker can't start, it runs in the page.
+- In JupyterLite, quiri runs in a Web Worker: the page stays free while a cell runs, so it scrolls and draws
+  during a long computation. Apps run in the worker and are drawn by the page (controls, commands and
+  animations at full frame rate). Files beside the notebook, the debugger, jupyterlab-reactive and 3D views
+  work as before. The kernel "quiri (in page)" runs it in the page instead, and where a worker can't start,
+  it runs there by itself; a site can make the page the default (`"quiriHost": "page"` in jupyter-lite.json).
 
 ### Speed and size
 

@@ -81,9 +81,17 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   `static/quiri/worker/`; files go to the page by message, since only it reaches JupyterLab's contents; each
   request carries the notebook's chart width; a large 3D view's data travels with its display and the page
   keeps it under its id). `startHost` falls back to the page when a worker doesn't say hello within 8 s. Two
-  kernelspecs: `quiri` (in the page; apps draw only here for now) and `quiri-worker` ("quiri (worker)": the page
-  stays free during runs; it shows a note in place of apps). Kernel info says which: `quiri_host`. Test:
-  `site/test/worker-host.mjs PORT [quiri-worker|quiri]`; `mobile-debugger.mjs` takes `quiri-worker` too.
+  kernelspecs: `quiri` (the worker) and `quiri-page` ("quiri (in page)"); a site's `jupyter-lite.json` option
+  `"quiriHost": "page"` swaps them (`quiri` in the page, `quiri-worker` beside it). Kernel info says which:
+  `quiri_host`. Apps made in the worker run there (`quiri/src/app-remote.ts` `serveApps`: state, update, view,
+  commands and their timers) and are drawn by the page (`ui-render.ts` `RemoteApp`, found through `REMOTE_APPS` in
+  apps.ts, which the WorkerHost fills from app displays): a view tree travels as data, each function in it as
+  `{$h: n}`, which the page turns into a stub whose call sends `{$call: n, args}` back. One tree in flight per app:
+  the page says `drawn` after its next frame (or 100 ms), and the worker sends only the newest state meanwhile, so
+  a slow page never builds a queue. A `ui.kept` state is stored by the page (the worker has no localStorage).
+  Tests: `site/test/worker-host.mjs PORT [quiri|quiri-page]` (long run, files, completion, an app's buttons and
+  command, a 60 fps field animation with bounded heap); `mobile-debugger.mjs` and `KERNEL=... smoke.mjs` take
+  either kernel.
 - Both kernels speak jupyterlab-reactive's cell graph protocol (comm `jupyterlab_reactive`; `Reactive` in
   `src/replies.ts`): facts per cell from `cellFacts` (names.ts: defines, free names used, effectful when it
   binds with <- or calls a built-in with IO, global for % settings and instances), naming rule `page`,

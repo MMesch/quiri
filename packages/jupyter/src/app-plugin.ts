@@ -6,7 +6,7 @@ import { IRenderMimeRegistry, MimeModel, type IRenderMime } from '@jupyterlab/re
 import { Widget } from '@lumino/widgets';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
-import { APPS, APP_MIME } from 'quiri/lib/apps.js';
+import { APPS, APP_MIME, REMOTE_APPS } from 'quiri/lib/apps.js';
 import { mountApp } from 'quiri/lib/ui-render.js';
 
 const VEGA = 'application/vnd.vegalite.v5+json';
@@ -21,7 +21,7 @@ class AppOutput extends Widget implements IRenderMime.IRenderer {
     this.stop?.();
     this.node.textContent = '';
     const { id } = (model.data[APP_MIME] ?? {}) as { id?: string };
-    const app = id ? APPS.get(id) : undefined;
+    const app = id ? (APPS.get(id) ?? REMOTE_APPS.get(id)) : undefined; // made here, or in the kernel's worker
     if (!app) {
       this.node.innerHTML =
         '<div style="padding:10px 12px;border:1px dashed var(--jp-border-color1);border-radius:8px;color:var(--jp-ui-font-color2);font-size:13px">An app. Run the cell to start it.</div>';

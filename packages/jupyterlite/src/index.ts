@@ -59,11 +59,13 @@ const plugin: JupyterFrontEndPlugin<void> = {
       URLExt.join(PageConfig.getOption('fullLabextensionsUrl'), PACKAGE, 'static', 'quiri') + '/',
       location.href
     ).href;
-    // two ways to run: in this page (apps and 3D views draw here), or in a Web Worker, which keeps the page
-    // free while a cell runs (it runs in the page where a worker can't start)
+    // two ways to run: in a Web Worker, which keeps the page free while a cell runs (the default; it runs in the
+    // page where a worker can't start), or in this page. A site can make "quiri" run in the page: "quiriHost":
+    // "page" in jupyter-lite.json. Changing the kernel starts the session again.
+    const main = PageConfig.getOption('quiriHost') === 'page' ? 'page' : 'worker';
     const kernels: [name: string, display: string, host: 'page' | 'worker'][] = [
-      ['quiri', 'quiri', 'page'],
-      ['quiri-worker', 'quiri (worker)', 'worker']
+      ['quiri', 'quiri', main],
+      main === 'page' ? ['quiri-worker', 'quiri (worker)', 'worker'] : ['quiri-page', 'quiri (in page)', 'page']
     ];
     for (const [name, display_name, host] of kernels)
       kernelspecs.register({

@@ -1,11 +1,12 @@
-// The quiri kernel in a Web Worker (kernel "quiri (worker)"): it says where it runs, runs cells, prints, completes,
-// imports a module file beside the notebook (read through the page), and the page keeps drawing frames while a
-// long cell runs. With KERNEL=quiri the same checks run in the page, where the long run holds the page.
-// Usage: node site/test/worker-host.mjs PORT [quiri-worker|quiri]   (a site from site/test/build-test-site.sh)
+// The quiri kernel in a Web Worker (kernel "quiri", the default): it says where it runs, runs cells, prints,
+// completes, imports a module file beside the notebook (read through the page), the page keeps drawing while a long
+// cell runs, and apps (drawn by the page, run by the worker) answer their controls and animate. With quiri-page
+// ("quiri (in page)") the same checks run in the page, where the long run holds the page.
+// Usage: node site/test/worker-host.mjs PORT [quiri|quiri-page]   (a site from site/test/build-test-site.sh)
 import { browser, sleep } from './cdp.mjs';
 
-const [port, kernel = 'quiri-worker'] = process.argv.slice(2);
-const worker = kernel === 'quiri-worker';
+const [port, kernel = 'quiri'] = process.argv.slice(2);
+const worker = kernel !== 'quiri-page';
 const fails = [];
 const check = (name, ok, detail) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === undefined ? '' : `  [${JSON.stringify(detail)}]`}`);
@@ -28,7 +29,7 @@ await b.eval(
 );
 await wait(`${P}?.sessionContext.session?.kernel`, 120000);
 // the notebook asks for kernel quiri: change to the one under test
-await b.eval(`${P}.sessionContext.changeKernel({ name: '${kernel}' }).then(() => 1)`);
+if (kernel !== 'quiri') await b.eval(`${P}.sessionContext.changeKernel({ name: '${kernel}' }).then(() => 1)`);
 const K = `${P}.sessionContext.session.kernel`;
 check(
   'kernel starts',
@@ -73,6 +74,85 @@ if (worker) check('the page keeps drawing during a long run (no gap over 250 ms)
 else check('in the page, a long run holds the page (as expected)', frames.worst >= 250, frames);
 r = await run('big');
 check('the long run finished with its value', /1\.8e\+?17/.test(r.out), r);
+
+// an app: drawn by the page, its update and view run where the kernel runs
+const APP = `import ui
+type Msg = Add Num | Reset | Roll | Rolled Num
+upd msg s := match msg with
+  | Add k -> ui.only { s with n = s.n + k }
+  | Reset -> ui.only { s with n = 0 }
+  | Roll -> { state = s, cmd = ui.random Rolled }
+  | Rolled r -> ui.only { s with die = 1 + floor (6 * r), rolls = s.rolls + 1 }
+vw s := ui.card "Counter"
+  [ ui.stat "The count" s.n, ui.stat "Rolls" s.rolls,
+    ui.row [ui.button "+1" (Add 1), ui.button "+10" (Add 10), ui.button "Reset" Reset, ui.button "Roll" Roll] ]
+ui.program { init = { n = 0, die = 1, rolls = 0 }, start = ui.none, update = upd, view = vw }`;
+await b.eval(
+  `(async () => { const p = ${P}; p.content.widgets[0].model.sharedModel.setSource(${JSON.stringify(APP)}); p.content.activeCellIndex = 0; await window.jupyterapp.commands.execute('notebook:run-cell'); return 1 })()`
+);
+const APPQ = `${P}.content.widgets[0].node.querySelector('.qa-app')`;
+check('an app is drawn in the output', await wait(APPQ, 30000));
+const stats = () => b.eval(`[...${APPQ}.querySelectorAll('.qa-stat-value')].map(e => e.textContent.trim()).join(',')`);
+const press = label =>
+  b.eval(
+    `(() => { const x = [...${APPQ}.querySelectorAll('button')].find(e => e.textContent.trim() === ${JSON.stringify(label)}); x?.click(); return !!x })()`
+  );
+check(
+  'it starts at its init',
+  await wait(
+    `[...${APPQ}.querySelectorAll('.qa-stat-value')].map(e => e.textContent.trim()).join(',') === '0,0'`,
+    5000
+  ),
+  await stats()
+);
+await press('+10');
+await press('+1');
+check(
+  'buttons update it (update and view run in the kernel)',
+  await wait(`${APPQ}.querySelector('.qa-stat-value')?.textContent.trim() === '11'`, 5000),
+  await stats()
+);
+await press('Roll');
+check(
+  'a command runs and its message comes back (ui.random)',
+  await wait(`[...${APPQ}.querySelectorAll('.qa-stat-value')][1]?.textContent.trim() === '1'`, 5000),
+  await stats()
+);
+await press('Reset');
+check('Reset', await wait(`${APPQ}.querySelector('.qa-stat-value')?.textContent.trim() === '0'`, 5000), await stats());
+
+// an animation: a 160 x 100 field computed each frame, sent to the page and drawn; the page draws at its pace and
+// nothing piles up (one tree at a time)
+const ANIM = `import ui
+import units (second)
+type A = Frame Num<s> | Tap { x : Num, y : Num }
+anim msg s := match msg with
+  | Frame t -> { state = { s with t = t, n = s.n + 1 }, cmd = ui.nextFrame Frame }
+  | Tap p -> ui.only s
+wave s := ui.column [ ui.stat "frames" s.n,
+  ui.field { columns = 160, values = map (\\i -> sin (i / 7 + 3 * s.t / second)) (range 0 16000), range = 1, ground = [], marks = [] } Tap ]
+ui.program { init = { t = 0 * second, n = 0 }, start = ui.nextFrame Frame, update = anim, view = wave }`;
+await b.eval(
+  `(async () => { const p = ${P}; p.content.widgets[0].model.sharedModel.setSource(${JSON.stringify(ANIM)}); p.content.activeCellIndex = 0; await window.jupyterapp.commands.execute('notebook:run-cell'); return 1 })()`
+);
+check('an animated app is drawn', await wait(`${APPQ}?.querySelector('canvas')`, 30000));
+const anim = await b.eval(`(async () => {
+  const v = () => Number(${APPQ}.querySelector('.qa-stat-value')?.textContent ?? 0);
+  const seen = new Set(), heap = [], t0 = performance.now();
+  while (performance.now() - t0 < 4000) {
+    seen.add(v());
+    heap.push([performance.now() - t0, performance.memory.usedJSHeapSize]);
+    await new Promise(r => setTimeout(r, 10));
+  }
+  // the lowest heap of the first and of the last second (after a collection): what stays, not what waits for one
+  const low = (a, b) => Math.min(...heap.filter(([t]) => t >= a && t < b).map(([, h]) => h));
+  return { drawn: seen.size, heapGrowthMB: Math.round((low(3000, 4000) - low(0, 1000)) / 1e6), last: v() };
+})()`);
+console.log('animation:', JSON.stringify(anim));
+check('the animation runs (over 40 frames drawn in 4 s)', anim.drawn > 40, anim);
+// in the page the app's own arrays (16000 numbers a frame) are in the page's heap too
+const limit = worker ? 50 : 100;
+check(`the page heap stays bounded (under ${limit} MB growth in 4 s)`, anim.heapGrowthMB < limit, anim);
 
 b.close();
 if (fails.length) {

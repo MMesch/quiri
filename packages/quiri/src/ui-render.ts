@@ -5,6 +5,7 @@
 // again. update and view are the app's own quiri functions (curried: update msg state).
 
 import { messageOf } from './errors.js';
+import { decode, outgoing, stub } from './app-remote.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface RenderHost {
@@ -651,7 +652,60 @@ function makeApp(host: RenderHost) {
     );
   };
 
-  return function App({ app, className }: { app: any; className?: string }) {
+  // an app whose code runs in the kernel's worker: its trees come here, the controls' messages go back
+  const RemoteApp = ({ app, className }: { app: any; className?: string }) => {
+    const [view, setView] = React.useState({ tree: undefined as any, error: null as string | null });
+    const conn = React.useRef(null as { send(m: unknown): void; unmount(): void; drawn(): void } | null);
+    React.useEffect(() => {
+      const storeKey = app.key ? `quiri:${app.key}` : null;
+      let kept: string | undefined;
+      if (storeKey)
+        try {
+          kept = localStorage.getItem(storeKey) ?? undefined;
+        } catch {
+          /* no storage here */
+        }
+      // the next tree comes once this one is on screen: after the next frame (or 100 ms where frames stop)
+      let acking = false;
+      const ack = () => {
+        if (acking) return;
+        acking = true;
+        let done = false;
+        const go = () => {
+          if (done) return;
+          done = true;
+          acking = false;
+          c.drawn();
+        };
+        requestAnimationFrame(go);
+        setTimeout(go, 100);
+      };
+      const c = app.mount(kept, (u: any) => {
+        setView((v: any) => ({ tree: u.tree === undefined ? v.tree : decode(u.tree, stub), error: u.error ?? null }));
+        ack();
+        if (storeKey && u.kept !== undefined)
+          try {
+            localStorage.setItem(storeKey, u.kept);
+          } catch {
+            /* storage full or off */
+          }
+      });
+      conn.current = c;
+      return () => {
+        conn.current = null;
+        c.unmount();
+      };
+    }, [app]);
+    const send = React.useCallback((m: unknown) => conn.current?.send(outgoing(m)), []);
+    return h(
+      'div',
+      { className: `qa-app${className ? ' ' + className : ''}` },
+      view.error ? h('div', { className: 'qa-error', role: 'alert' }, view.error) : null,
+      view.tree !== undefined ? h(El, { e: view.tree, send }) : null
+    );
+  };
+
+  const LocalApp = function App({ app, className }: { app: any; className?: string }) {
     // the state: the app's init, or (ui.kept) the state kept from the last visit if it still has init's shape
     const storeKey = app.key ? `quiri:${app.key}` : null;
     const first = () => {
@@ -760,6 +814,7 @@ function makeApp(host: RenderHost) {
       tree !== undefined ? h(El, { e: tree, send }) : null
     );
   };
+  return (props: { app: any; className?: string }) => h(props.app?.$remote ? RemoteApp : LocalApp, props);
 }
 
 let cssDone = false;

@@ -2,11 +2,12 @@
 // runs. Bundled on its own by build-assets.mjs into the extension's static/quiri/worker/.
 //
 // Page -> worker: {start: {assetsUrl}}, then core requests (core.ts), each with the notebook's chart width,
-//                 and {rpc, result | error} answers.
-// Worker -> page: core messages, and {rpc, op: 'read' | 'readBytes' | 'write', path, bytes} for files, which
-//                 only the page can reach (JupyterLab's contents).
+//                 {rpc, result | error} answers, and {appOp: 'mount' | 'message' | 'drawn' | 'unmount', ...} for apps.
+// Worker -> page: core messages, {rpc, op: 'read' | 'readBytes' | 'write', path, bytes} for files, which
+//                 only the page can reach (JupyterLab's contents), and {appUpdate} with an app's view tree.
 import type { Output } from 'quiri/lib/session.js';
-import { APP_MIME, SCENES } from 'quiri/lib/apps.js';
+import { APP_MIME, APPS, SCENES } from 'quiri/lib/apps.js';
+import { serveApps } from 'quiri/lib/app-remote.js';
 import type { Core, CoreRequest } from 'quiri-jupyter/lib/core.js';
 import { setup } from './setup.js';
 
@@ -50,15 +51,13 @@ function ask<T>(op: string, path: string, bytes?: Uint8Array): Promise<T> {
   });
 }
 
-// An app is drawn by the page that holds its functions: not yet across the worker's boundary
-const APP_NOTE =
-  '<div style="padding:10px 12px;border:1px dashed #999;border-radius:8px;font-size:13px">' +
-  'An interactive quiri app. Apps are drawn by the kernel <b>quiri</b> (in the page) for now; this kernel ' +
-  '(<b>quiri (worker)</b>) shows the other outputs. Change the kernel to see the app.</div>';
+// apps run here (their state, update, view and commands) and are drawn by the page (app-remote.ts)
+const apps = serveApps(u => scope.postMessage({ appUpdate: u }));
 function forPage(data: Record<string, unknown>): Record<string, unknown> {
-  if (APP_MIME in data) {
-    const { [APP_MIME]: _a, ...rest } = data;
-    return { 'text/plain': 'An interactive quiri app', ...rest, 'text/html': APP_NOTE };
+  const app = data[APP_MIME] as { id?: string } | undefined;
+  if (app?.id) {
+    const key = (APPS.get(app.id) as { key?: string } | undefined)?.key; // the page keeps a ui.kept state
+    return { ...data, [APP_MIME]: { ...app, remote: true, ...(key ? { key } : {}) } };
   }
   // a large 3D view is kept by id where it was made: its data goes along, and the page keeps it under that id
   const sc = data[SCENE_MIME] as { id?: string } | undefined;
@@ -75,6 +74,13 @@ scope.onmessage = (e: MessageEvent) => {
     waiting.delete(m.rpc);
     if (m.error !== undefined) w?.fail(new Error(m.error));
     else w?.ok(m.result);
+    return;
+  }
+  if (m?.appOp) {
+    if (m.appOp === 'mount') apps.mount(String(m.app), Number(m.mount), m.kept);
+    else if (m.appOp === 'message') apps.message(Number(m.mount), m.msg);
+    else if (m.appOp === 'drawn') apps.drawn(Number(m.mount));
+    else if (m.appOp === 'unmount') apps.unmount(Number(m.mount));
     return;
   }
   if (m?.start) {

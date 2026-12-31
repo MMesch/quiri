@@ -1,7 +1,7 @@
 // jupyterlab-mobile's debugger with a kernel, in a phone viewport with touch events: Step, a breakpoint by
 // tapping a line number, run, stop, values beside lines, step over, the Variables drawer, continue; stepping
 // through a cell (with the debugger on, a cell's run button starts it paused on its first line); then at desktop size, values beside lines without a debug session (if the kernel offers them).
-// Usage: node site/test/mobile-debugger.mjs PORT [quiri|quiri-worker|xpython] [NOTEBOOK]
+// Usage: node site/test/mobile-debugger.mjs PORT [quiri|quiri-page|xpython] [NOTEBOOK]
 // (a JupyterLite >= 0.10 site with jupyterlab-mobile; site/test/build-test-site.sh builds one, given jupyterlab-mobile's labextension)
 import { browser, sleep } from './cdp.mjs';
 
@@ -24,7 +24,7 @@ const K = {
     stop: 'b = a + 41',
     next: 'c = b * 2'
   }
-}[kernel === 'quiri-worker' ? 'quiri' : kernel];
+}[kernel.startsWith('quiri') ? 'quiri' : kernel];
 const fails = [];
 const check = (name, ok, detail) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === undefined ? '' : `  [${JSON.stringify(detail)}]`}`);

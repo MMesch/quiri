@@ -3,8 +3,24 @@
 export const APP_MIME = 'application/vnd.quiri.app+json';
 // The maps live on globalThis: the kernel that registers an app and the renderer that draws it can come
 // from different bundles (two JupyterLab extensions), each with its own copy of this module.
-const shared = globalThis as unknown as { __quiriApps?: Map<string, unknown>; __quiriScenes?: Map<string, unknown> };
+const shared = globalThis as unknown as {
+  __quiriApps?: Map<string, unknown>;
+  __quiriScenes?: Map<string, unknown>;
+  __quiriRemoteApps?: Map<string, RemoteApp>;
+};
 export const APPS: Map<string, unknown> = (shared.__quiriApps ??= new Map());
+
+/** An app made in another thread (the kernel in a Web Worker): the page draws it through this link
+ *  (app-remote.ts has the other side). `mount` starts it with the state kept from the last visit (ui.kept). */
+export interface RemoteApp {
+  $remote: true;
+  key?: string;
+  mount(
+    kept: string | undefined,
+    update: (u: { tree?: unknown; error?: string | null; kept?: string }) => void
+  ): { send(msg: unknown): void; unmount(): void; drawn(): void };
+}
+export const REMOTE_APPS: Map<string, RemoteApp> = (shared.__quiriRemoteApps ??= new Map());
 let n = 0;
 export function registerApp(app: unknown): string {
   const id = `app${++n}-${Date.now().toString(36)}`;

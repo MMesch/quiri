@@ -13,7 +13,7 @@ export interface IQuiriKernelOptions extends IKernel.IOptions {
   /** the extension's static/quiri/ folder (with npm/ and worker/) */
   assetsUrl: string;
   files?: IFiles;
-  /** where the session runs: a worker (falls back to the page where none can start) or the page */
+  /** where the session runs: a worker (falls back to the page where none can start; the default) or the page */
   host?: HostKind;
 }
 
@@ -43,7 +43,7 @@ export class QuiriKernel extends BaseKernel {
       readBytes: async path => (await f?.readBytes?.(where(path))) ?? (await f?.readBytes?.(path)),
       write: f?.write ? (path, bytes) => f.write!(where(path), bytes) : undefined
     };
-    this.host = await startHost(options.host ?? 'page', options.assetsUrl, files);
+    this.host = await startHost(options.host ?? 'worker', options.assetsUrl, files);
   }
 
   get ready(): Promise<void> {

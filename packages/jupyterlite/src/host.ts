@@ -1,7 +1,7 @@
 // Where the kernel's session runs: in this page (PageHost: compiled code in a hidden same-origin page, realm.ts)
 // or in a Web Worker (WorkerHost, worker.ts), which keeps the page free while a cell runs. Both take core
 // requests (quiri-jupyter's core.ts) and give back its messages, so the kernel (kernel.ts) is the same for both.
-import { SCENES } from 'quiri/lib/apps.js';
+import { APP_MIME, REMOTE_APPS, SCENES } from 'quiri/lib/apps.js';
 import type { CoreMessage, CoreRequest } from 'quiri-jupyter/lib/core.js';
 // the compiler comes with setup.js: the page host loads it when it starts (the worker has its own copy)
 import type { IFiles } from './setup.js';
@@ -70,6 +70,9 @@ export class WorkerHost implements Host {
   private worker: Worker;
   private ids = 0;
   private pending = new Map<number, { on?: (m: CoreMessage) => void; done: (m: CoreMessage) => void }>();
+  /** apps drawn here whose code runs in the worker: each mount's listener */
+  private mounts = new Map<number, (u: { tree?: unknown; error?: string | null; kept?: string }) => void>();
+  private mountIds = 0;
 
   constructor(
     assetsUrl: string,
@@ -95,6 +98,7 @@ export class WorkerHost implements Host {
 
   private async onMessage(m: any): Promise<void> {
     if (m?.rpc) return this.answer(m);
+    if (m?.appUpdate) return this.mounts.get(m.appUpdate.mount)?.(m.appUpdate);
     if (typeof m?.id !== 'number') return;
     const p = this.pending.get(m.id);
     if (!p) return;
@@ -110,8 +114,31 @@ export class WorkerHost implements Host {
         SCENES.set(sc.id, sc.$scene);
         delete sc.$scene;
       }
+      // an app made in the worker: the renderer finds this link under its id
+      const app = (m.data as Record<string, any>)?.[APP_MIME];
+      if (app?.remote && app.id) REMOTE_APPS.set(app.id, this.remoteApp(app.id, app.key));
     }
     p.on?.(m);
+  }
+
+  private remoteApp(id: string, key?: string): import('quiri/lib/apps.js').RemoteApp {
+    return {
+      $remote: true,
+      key,
+      mount: (kept, update) => {
+        const mount = ++this.mountIds;
+        this.mounts.set(mount, update);
+        this.worker.postMessage({ appOp: 'mount', app: id, mount, kept });
+        return {
+          send: msg => this.worker.postMessage({ appOp: 'message', mount, msg }),
+          drawn: () => this.worker.postMessage({ appOp: 'drawn', mount }),
+          unmount: () => {
+            this.mounts.delete(mount);
+            this.worker.postMessage({ appOp: 'unmount', mount });
+          }
+        };
+      }
+    };
   }
 
   /** files: only the page reaches JupyterLab's contents */
