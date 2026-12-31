@@ -1,4 +1,4 @@
-// jupyterlab-mobile's debugger with a kernel, in a phone viewport with touch events: Debug, a breakpoint by
+// jupyterlab-mobile's debugger with a kernel, in a phone viewport with touch events: Step, a breakpoint by
 // tapping a line number, run, stop, values beside lines, step over, the Variables drawer, continue; stepping
 // through a cell (with the debugger on, a cell's run button starts it paused on its first line); then at desktop size, values beside lines without a debug session (if the kernel offers them).
 // Usage: node site/test/mobile-debugger.mjs PORT [quiri|xpython] [NOTEBOOK]
@@ -51,6 +51,11 @@ const tap = async selector => {
   return !!r;
 };
 const action = a => `#jpm-cellbar button[data-action="${a}"]`;
+// while stopped, the step controls are on the paused cell: its own ▶ is Next, the rest beside it
+const PAUSED = '.jp-NotebookPanel:not(.lm-mod-hidden) .jp-Cell.jpm-mod-paused';
+const step = a => `${PAUSED} .jpm-dbg-steps button[data-action="${a}"]`;
+const NEXT = `${PAUSED} .jpm-cellbtn-run`;
+const there = sel => b.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const has = async a => b.eval(`!!document.querySelector('${action(a)}')`);
 const current = () =>
   b.eval(
@@ -77,12 +82,12 @@ check('mobile layout', await b.eval(`document.body.classList.contains('jp-mod-mo
 await b.eval(
   `(() => { const p = ${P}; const c = p.content.widgets; c[0].model.sharedModel.setSource(${JSON.stringify(K.setup)}); c[1].model.sharedModel.setSource(${JSON.stringify(K.cell)}); document.querySelectorAll('.Toastify__toast').forEach(t => t.closest('.Toastify')?.remove()); return 1 })()`
 );
-check('Debug button for a kernel that can debug', await has('debug'));
+check('Step button for a kernel that can debug', await has('debug'));
 await runCell(0);
 await wait(`${P}.content.widgets[0].model.executionCount`);
 await tap(action('debug'));
 check(
-  'Debug turns the debugger on (line numbers)',
+  'Step turns the debugger on (line numbers)',
   await wait(`${P}.content.widgets[1].node.querySelector('.jpm-dbg-gutter')`)
 );
 const pt = await b.eval(
@@ -98,9 +103,13 @@ const stopped = await wait(
   `document.querySelector('.jp-NotebookPanel:not(.lm-mod-hidden) .jpm-dbg-current')?.textContent.trim().startsWith(${JSON.stringify(K.stop)})`
 );
 check('run stops at the breakpoint (current line)', stopped, await current());
+check('step controls on the paused cell (Next, Continue)', (await there(NEXT)) && (await there(step('dbg-continue'))));
+// quiri announces supportedSteps: ['next'] (a replay steps item by item: Into would be Next, Out Continue);
+// a kernel that announces nothing gets every step
+const inOut = (await there(step('dbg-in'))) || (await there(step('dbg-out')));
 check(
-  'step bar replaces the notebook bar',
-  (await has('dbg-continue')) && (await has('dbg-over')) && !(await has('debug'))
+  kernel === 'quiri' ? 'only the steps the kernel has (no Into, no Out)' : 'Into and Out shown',
+  kernel === 'quiri' ? !inOut : inOut
 );
 await sleep(1200);
 const v1 = await values(1);
@@ -110,18 +119,21 @@ check(
   v1
 );
 await b.screenshot('/tmp/shots/mobile-debugger-' + kernel + '.png');
-await tap(action('dbg-over'));
+await tap(NEXT);
 check(
-  'step over moves to line 3',
+  'Next moves to line 3',
   await wait(
     `document.querySelector('.jp-NotebookPanel:not(.lm-mod-hidden) .jpm-dbg-current')?.textContent.trim().startsWith(${JSON.stringify(K.next)})`
   ),
   await current()
 );
-const varsAction = (
-  await b.eval(`[...document.querySelectorAll('#jpm-cellbar button[data-action]')].map(e => e.dataset.action)`)
-).find(a => /var/.test(a));
-if (varsAction) await tap(action(varsAction));
+await sleep(800);
+const soFar = await b.eval(
+  `document.querySelector('${PAUSED} .jpm-dbg-locals')?.innerText.replace(/\\s+/g, ' ').slice(0, 200) ?? ''`
+);
+check('Variables so far, below the paused cell, shows b = 42', /b\b.{0,20}42/.test(soFar), soFar);
+const varsAction = '.jpm-dbg-locals-all';
+await tap(`${PAUSED} ${varsAction}`);
 await sleep(1500);
 const drawer = await b.eval(
   `document.querySelector('.jpm-sheet, .jpm-dbg-drawer')?.innerText.replace(/\\s+/g, ' ').slice(0, 300) ?? ''`
@@ -133,11 +145,8 @@ await b.eval(
 );
 await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
 await sleep(500);
-await tap(action('dbg-continue'));
-check(
-  'continue ends the stop (notebook bar back)',
-  await wait(`!document.querySelector('${action('dbg-continue')}') && document.querySelector('${action('debug')}')`)
-);
+await tap(step('dbg-continue'));
+check('Continue ends the stop', await wait(`!document.querySelector('${PAUSED}')`));
 check('the cell finished', await wait(`${P}.content.widgets[1].model.executionCount`));
 // stepping through: the cell's own button starts it paused on its first line, then the breakpoint still holds
 const count = await b.eval(`${P}.content.widgets[1].model.executionCount`);
@@ -149,20 +158,18 @@ check(
   ),
   await current()
 );
-await tap(action('dbg-continue'));
+await tap(step('dbg-continue'));
 check(
-  'step through: continue goes on to the breakpoint',
+  'step through: Continue goes on to the breakpoint',
   await wait(
     `document.querySelector('.jp-NotebookPanel:not(.lm-mod-hidden) .jpm-dbg-current')?.textContent.trim().startsWith(${JSON.stringify(K.stop)})`
   ),
   await current()
 );
-await tap(action('dbg-continue'));
+await tap(step('dbg-continue'));
 check(
   'step through: the cell finished',
-  await wait(
-    `${P}.content.widgets[1].model.executionCount > ${count} && !document.querySelector('${action('dbg-continue')}')`
-  )
+  await wait(`${P}.content.widgets[1].model.executionCount > ${count} && !document.querySelector('${PAUSED}')`)
 );
 await tap(action('debug'));
 await sleep(1000);

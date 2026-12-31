@@ -1,9 +1,9 @@
 // JupyterLab support for quiri, for any quiri kernel (Jupyter server or JupyterLite): the language in the
-// editor, problems as you type, the stepper, {{ }} in markdown, and the renderers for apps and 3D scenes.
+// editor, problems as you type, values beside lines, {{ }} in markdown, and the renderers for apps and 3D scenes.
 import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
 import { IEditorLanguageRegistry } from '@jupyterlab/codemirror';
 import { quiriLanguage } from 'quiri/lib/editor.js';
-import { stepperPlugin } from './stepper.js';
+import { linesPlugin } from './lines.js';
 import { literatePlugin } from './literate.js';
 import { diagnosticsPlugin } from './diagnostics.js';
 import { appPlugin } from './app-plugin.js';
@@ -26,4 +26,4 @@ const language: JupyterFrontEndPlugin<void> = {
   }
 };
 
-export default [language, diagnosticsPlugin, literatePlugin, stepperPlugin, appPlugin, scenePlugin];
+export default [language, diagnosticsPlugin, literatePlugin, linesPlugin, appPlugin, scenePlugin];

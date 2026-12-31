@@ -40,7 +40,10 @@ const CAPABILITIES = {
   exceptionBreakpointFilters: [],
   // jupyterlab-mobile's custom request: a value beside each line, after a run and at stops
   supportsInlineValues: true,
-  inlineValuesOptions: { afterRun: true, atStop: true }
+  inlineValuesOptions: { afterRun: true, atStop: true },
+  // jupyterlab-mobile's capability: the steps this kernel really has. A stop is a replay that moves item by
+  // item, so Into would be Next and Out would be Continue: show Next (and Continue) only
+  supportedSteps: ['next']
 };
 
 interface Stop {

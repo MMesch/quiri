@@ -179,3 +179,17 @@ test('running the import of a file module again keeps its names, and reads the f
   await go('a', 'import geo');
   assert.match(await go('b', 'geo.twice 5'), /^15/);
 });
+
+test('a long cell gives the page a turn between its items', async () => {
+  const s = await newSession();
+  await s.execute('slow n := foldl (\\a x -> a + x * x) 0 (range 0 n)', { log() {}, display() {} });
+  let fired = false;
+  let firedBeforeEnd = false;
+  setTimeout(() => (fired = true), 0);
+  const items = ['a := slow 20000001', 'b := slow 20000002', 'c := slow 20000003'];
+  // the timer, set before the cell, must run before the cell ends: the session yielded between items
+  const run = s.execute(items.join('\n'), { log() {}, display() {} });
+  const done = run.then(() => (firedBeforeEnd = fired));
+  await done;
+  assert.ok(firedBeforeEnd);
+});

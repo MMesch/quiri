@@ -21,8 +21,7 @@
   "files": [
     "lib/**/*.js",
     "lib/**/*.d.ts",
-    "style/*.css",
-    "schema/*.json"
+    "style/*.css"
   ],
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -63,8 +62,7 @@
         "bundled": true,
         "singleton": true
       }
-    },
-    "schemaDir": "schema"
+    }
   },
   "exports": {
     ".": "./lib/index.js",

@@ -1078,7 +1078,7 @@ test('a % line at the top of a cell keeps the lines below it where they are', as
   assert.match(r.traceback.join('\n'), /3 \| g := nope/);
 });
 
-test('line by line: values beside lines, one step at a time, and what flows into a |>', async () => {
+test('line by line: values beside lines, and what flows into a |>', async () => {
   const { LanguageService } = await import('../lib/lsp.js');
   const s = await newSession();
   const o = { log: () => {}, display: () => {} };
@@ -1097,19 +1097,6 @@ test('line by line: values beside lines, one step at a time, and what flows into
     ]
   );
   assert.match(hints[2].full, /^a {2}b\n1 {2}x\n2 {2}y$/);
-  const step = i =>
-    lsp.handle({ jsonrpc: '2.0', id: 2, method: 'quiri/step', params: { cellId: 'c1', code, index: i } });
-  const s1 = await step(1);
-  assert.equal(s1.count, 5);
-  assert.equal(s1.line, 2);
-  assert.equal(s1.value.short, '[30, 40, 50]');
-  const s4 = await step(4);
-  assert.match(s4.error, /unknown name 'nope'/);
-  assert.equal(s4.line, 5);
-  assert.equal(
-    lsp.handle({ jsonrpc: '2.0', id: 3, method: 'quiri/lineValues', params: { cellIds: ['c1'] } }).c1.length,
-    4
-  ); // a step changes nothing
   assert.match(s.inspectAt(code, code.indexOf('|> map')), /what flows into this \|> : List Num\n\[3, 4, 5\]/);
   assert.match(s.inspectAt('g y := y |> map (it * 2)', 9), /known only when the code runs/);
 });

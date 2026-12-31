@@ -66,7 +66,6 @@ export interface Backend {
   complete(before: string, full?: string): { start: number; matches: string[]; details?: Record<string, string> };
   evaluateInline(exprs: string[]): ({ text: string } | { error: string })[];
   lineValues(cellIds: string[]): Record<string, LineValue[]>;
-  step(cellId: string, code: string, index: number): Promise<StepResult>;
 }
 /** A definition's value, shown beside its line: short there, in full when tapped (lines count from 1). */
 export interface LineValue {
@@ -77,16 +76,6 @@ export interface LineValue {
   short: string;
   full: string;
   type: string;
-}
-/** One step through a cell: item index (from 0) of count, its lines, what it printed, its value, or its error. */
-export interface StepResult {
-  index: number;
-  count: number;
-  line: number;
-  endLine: number;
-  outputs: string[];
-  value?: LineValue;
-  error?: string;
 }
 
 export function offsetAt(text: string, p: Position): number {
@@ -140,11 +129,9 @@ export class LanguageService {
       // not part of LSP: values for {{ expr }} in markdown cells (literate output)
       case 'quiri/evaluate':
         return this.b.evaluateInline(p.expressions ?? []);
-      // not part of LSP: the values beside each definition's line, and running a cell one item at a time
+      // not part of LSP: the values beside each definition's line
       case 'quiri/lineValues':
         return this.b.lineValues(p.cellIds ?? []);
-      case 'quiri/step':
-        return this.b.step(p.cellId, p.code, p.index ?? 0);
       default:
         throw new Error(`quiri language service: no method '${msg.method}'`);
     }

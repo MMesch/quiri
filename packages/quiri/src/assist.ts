@@ -1,6 +1,6 @@
-// Editor support: completion, help, hover, inline values, diagnostics and the stepper.
+// Editor support: completion, help, hover, inline values and diagnostics.
 // These are Session methods kept in their own file; the session delegates to the ones others call.
-import type { LineValue, StepResult } from './lsp.js';
+import type { LineValue } from './lsp.js';
 import { Checker } from './check.js';
 import { genItem } from './codegen.js';
 import { showExpr, showType } from './verify.js';
@@ -11,10 +11,10 @@ import { helpTexts } from './helptexts.js';
 
 import { MODULES, qualified, resolveExpr, resolveModules } from './modules.js';
 import { traceable, traceLines } from './why.js';
-import { QuiriError, lex, parseItem, splitItems, type Expr, type Item, type Tok } from './syntax.js';
+import { lex, parseItem, splitItems, type Expr, type Item, type Tok } from './syntax.js';
 import { atOf, messageOf } from './errors.js';
 import { generalize, instantiate, unify, Printer, prune, unitsMode, lin, type Scheme, type Type } from './types.js';
-import { SILENT, recordLabels, type Output, type Session } from './session.js';
+import { recordLabels, type Session } from './session.js';
 
 /** a library function's help text, once the help texts are in (helptexts.ts) */
 const docOf = (n: string): string | undefined => helpTexts()?.docs.docOf(n);
@@ -766,7 +766,7 @@ export function lineValues(ses: Session, cellIds: string[]): Record<string, Line
   return out;
 }
 
-/** The items of a cell as the stepper sees them (% lines left out): each one's lines and the names it defines.
+/** The items of a cell as the debugger sees them (% lines left out): each one's lines and the names it defines.
  *  Empty when the cell does not parse. For the debugger (stops and steps are items). */
 export function itemSpans(code: string): { line: number; endLine: number; defines: string[] }[] {
   const out: { line: number; endLine: number; defines: string[] }[] = [];
@@ -788,90 +788,6 @@ export function itemSpans(code: string): { line: number; endLine: number; define
     return [];
   }
   return out;
-}
-
-/** One step through a cell: its items before index run quietly from the state the cell starts from, then item
- *  index with its output caught; afterwards the session is as it was (a step changes nothing; running the
- *  cell does). Code that only computes gives the same values as a run; a step that would draw random numbers
- *  or read a file repeats that each time. */
-export function step(ses: Session, cellId: string, code: string, index: number): Promise<StepResult> {
-  const p = ses.queue.then(async () => {
-    const items: [Item, string, number, 0 | 1 | 2][] = [];
-    try {
-      for (const [line0, text] of splitItems(code)) {
-        if (text.trimStart().startsWith('%')) continue;
-        const marks = questionMarks(text);
-        const src = marks ? withoutQuestion(text) : text;
-        items.push([parseItem(src, line0), src, line0, marks]);
-      }
-    } catch (e) {
-      const err = e as QuiriError;
-      return {
-        index,
-        count: 0,
-        line: err.at?.line ?? 1,
-        endLine: err.at?.line ?? 1,
-        outputs: [],
-        error: err.message
-      };
-    }
-    const count = items.length;
-    if (index >= count) return { index, count, line: 0, endLine: 0, outputs: [] };
-    const snap = ses.capture(),
-      env = { ...ses.env },
-      hints = ses.lineHints.get(cellId);
-    const saved = { current: ses.current, out: ses.out };
-    if (ses.base && ses.cells.has(cellId)) ses.restore(ses.stateFor(cellId));
-    ses.current = cellId;
-    ses.lineHints.set(cellId, new Map());
-    const [it, src, , marks] = items[index];
-    const line0 = it.at.line,
-      endLine =
-        line0 +
-        src
-          .replace(/^\s*\n/, '')
-          .replace(/\s+$/, '')
-          .split('\n').length -
-        1;
-    const outputs: string[] = [];
-    const catcher: Output = {
-      log: (t: string) => {
-        outputs.push(t.replace(/\n$/, ''));
-      },
-      display: (b: Record<string, unknown>) => {
-        outputs.push(String(b['text/plain'] ?? b['text/html'] ?? ''));
-      }
-    } as unknown as Output;
-    try {
-      for (let i = 0; i < index; i++) await ses.item(items[i][0], SILENT, false, items[i][1]);
-      await ses.item(it, catcher, marks > 0, src, marks === 2);
-      if (it.k === 'expr') {
-        /* its value was displayed into outputs */
-      }
-      const value = ses.lineHints.get(cellId)?.get(it.at.line);
-      return { index, count, line: line0, endLine, outputs, value };
-    } catch (e) {
-      const r = ses.error(e, code);
-      return {
-        index,
-        count,
-        line: (e as QuiriError)?.at?.line ?? line0,
-        endLine,
-        outputs,
-        error: (r as { evalue?: string }).evalue
-      };
-    } finally {
-      ses.restore(snap);
-      for (const k of Object.keys(ses.env)) if (!(k in env)) delete ses.env[k];
-      Object.assign(ses.env, env);
-      if (hints) ses.lineHints.set(cellId, hints);
-      else ses.lineHints.delete(cellId);
-      ses.current = saved.current;
-      ses.out = saved.out;
-    }
-  });
-  ses.queue = p.catch(() => undefined);
-  return p;
 }
 
 /** A cell's code, as last run. */

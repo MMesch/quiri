@@ -36,6 +36,12 @@ The first public version.
   `quiri new sorted` makes a package to publish. See PUBLISHING.md.
 - Tail calls of a function to itself are loops in built apps and `quiri run` too (they could overflow the
   stack there).
+- A long cell gives the page a turn between its items (once it has held the thread for 50 ms), so outputs
+  appear as they come and the page answers in the meantime.
+- quiri's own stepper (the "Step through this cell" button and its bar) is gone: stepping is the debugger's,
+  jupyterlab-mobile's Step on phones and JupyterLab's debugger on desktop. The kernel tells jupyterlab-mobile
+  which steps it has (`supportedSteps: ["next"]`), so a phone shows Next and Continue, not an Into and Out
+  that would do the same.
 
 ### Speed and size
 

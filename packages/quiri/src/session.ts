@@ -1,7 +1,7 @@
 // A quiri session: cells are split into items, and each item is parsed, type-checked, compiled to
 // JS and run in turn (so a value loaded by one item has its type pinned before the next one is
 // checked: staged types). The realm is where code runs: the kernel's hidden page, or Node.
-import type { LineValue, StepResult } from './lsp.js';
+import type { LineValue } from './lsp.js';
 import { Checker, exprTypes, type ItemResult } from './check.js';
 import { genItem, jsName, type GenEnv, type Spec } from './codegen.js';
 import { freeVars } from './inline.js';
@@ -61,6 +61,19 @@ export const MODULE_RUNTIMES: Record<string, string[]> = {
 };
 /** A built-in whose JavaScript reads one of these runtimes as it is defined (not when called): defined at import. */
 const READS_LATER_RUNTIME = /^\$rt\.(g|b|t|ui|gpu|sp)\b/;
+
+/** One macrotask's wait: lets the page draw and handle input before going on. */
+const yieldTask = (): Promise<void> =>
+  typeof MessageChannel === 'function'
+    ? new Promise(r => {
+        const c = new MessageChannel();
+        c.port1.onmessage = () => {
+          c.port1.close();
+          r();
+        };
+        c.port2.postMessage(0);
+      })
+    : new Promise(r => setTimeout(r, 0));
 
 export interface Realm {
   /** new Function(params..., body) in the realm */
@@ -593,11 +606,26 @@ export class Session {
         items.push([parseItem(src, line0), src, line0, marks]);
       }
       if (this.stats) this.stats.parseMs += performance.now() - t0;
-      for (const [it, src, , marks] of items) await this.item(it, out, marks > 0, src, marks === 2);
+      for (const [it, src, , marks] of items) {
+        await this.breathe();
+        await this.item(it, out, marks > 0, src, marks === 2);
+      }
       return { status: 'ok' };
     } catch (e) {
       return this.error(e, code);
     }
+  }
+
+  /** When was the page last given a turn (performance.now()) */
+  private lastBreath = 0;
+  /** Between items (and so between cells): when the run has held the thread for more than 50 ms, give the
+   *  page a turn, so it can draw outputs and answer the user. A macrotask: MessageChannel, not setTimeout,
+   *  which browsers clamp to 4 ms once nested. Costs nothing measurable at that rate. */
+  async breathe(): Promise<void> {
+    const now = performance.now();
+    if (now - this.lastBreath < 50) return;
+    if (this.lastBreath) await yieldTask();
+    this.lastBreath = performance.now();
   }
 
   error(e: unknown, code: string): ExecuteResult {
@@ -1035,10 +1063,6 @@ export class Session {
 
   lineValues(cellIds: string[]): Record<string, LineValue[]> {
     return assist.lineValues(this, cellIds);
-  }
-
-  step(cellId: string, code: string, index: number): Promise<StepResult> {
-    return assist.step(this, cellId, code, index);
   }
 
   cellCode(id: string): string | undefined {
