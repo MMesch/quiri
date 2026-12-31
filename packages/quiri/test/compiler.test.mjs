@@ -63,6 +63,22 @@ test('effects: typed, handled by resuming and aborting clauses, unhandled is an 
   assert.match(c, /ERROR unknown name|ERROR unhandled effect Fail/);
 });
 
+test('effects: a signature without effects takes functions with any; <> takes pure functions only', async () => {
+  const [a, b, c, d, e] = await results([
+    'effect Fail = Fail : Str -> a\nsafeDiv a b := if b == 0 then Fail "zero" else a / b\nsquare x := x * x',
+    'chain : (b -> c) -> (a -> b) -> a -> c\nchain f g x := f (g x)',
+    'pureChain : (b -> <> c) -> (a -> <> b) -> a -> c\npureChain f g x := f (g x)\npureChain square square 3',
+    'pureChain square (safeDiv 100) 4',
+    'r := { a = 1 }\nr.b'
+  ]);
+  assert.match(a, /safeDiv : Num -> Num -> <Fail> Num/);
+  assert.match(b, /chain : \(\w -> <e> \w\) -> \(\w -> <e> \w\) -> \w -> <e> \w/);
+  assert.match(c, /pureChain : \(\w -> <> \w\) -> \(\w -> <> \w\) -> \w -> \w/);
+  assert.match(c, /\b81\b/);
+  assert.match(d, /ERROR argument of 'pureChain': this may do Fail, which the type here does not allow/);
+  assert.match(e, /ERROR record has no field 'b'/); // records keep their own message
+});
+
 test('errors: positions and suggestions', async () => {
   const [a, b, c] = await results(['1 + "a"', 'r := { length_mm = 1 }\nr.lenght_mm', 'xs := [{ a = 1 }]\nxs.a']);
   assert.match(a, /ERROR right of '\+': expected Num, found Str/);

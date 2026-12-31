@@ -87,7 +87,7 @@ Read it down the list:
 | `orNone (…)` | `<World>` | `Opt Num` |
 | both | none | `Opt Num` |
 
-Each handler takes its own effect out of the set and leaves the others alone. The sets are always open: `fall` says `<Fail, World>`, and it could still be used inside code that also prints. That is why handler types carry a name like `e`: `orNone : (\-> <Fail | e> a) -> <e> Opt a` says that whatever else the computation does, the result still does. A name appears only when it connects two places; `<Fail>` alone already means "at least `Fail`". Only when the set is empty (or holds just `IO`, which the notebook itself handles) can a cell run:
+Each handler takes its own effect out of the set and leaves the others alone. The sets are always open: `fall` says `<Fail, World>`, and it could still be used inside code that also prints. That is why handler types carry a name like `e`: `orNone : (\-> <Fail | e> a) -> <e> Opt a` says that whatever else the computation does, the result still does. A name appears only when it connects two places; `<Fail>` alone already means "at least `Fail`". The one closed set is `<>`, written by hand: `(a -> <> b)` takes only functions with no effects at all. Only when the set is empty (or holds just `IO`, which the notebook itself handles) can a cell run:
 """)
 n.code(r"""
 earth (orNone (fall 10))

@@ -9,6 +9,7 @@ import {
   BOOL,
   DIMLESS,
   EMPTY,
+  PURE,
   JS,
   NUM,
   Printer,
@@ -269,6 +270,14 @@ export class Checker {
           `${what}: this grid is still in its file. Read it first with  name <- load grid  (select and pick before load, to read less)`,
           at
         );
+      if (e.missing && /^[A-Z]/.test(e.missing.label)) {
+        // effect rows share the machinery of records, but their labels are effects (capitalized): a function that
+        // does an effect where the type rules it out, such as one given where <> asks for no effects at all
+        this.err(
+          `${what}: this may do ${e.missing.label}, which the type here does not allow (a function written with <>, such as a -> <> b, may have no effects at all)`,
+          at
+        );
+      }
       if (e.missing) {
         const hint = suggest(e.missing.label, e.missing.present);
         this.err(
@@ -387,7 +396,10 @@ export class Checker {
           return idxSum('size', parts, a.c);
         }
         case 'tfun': {
-          let eff: Type = a.eff?.tail ? v(a.eff.tail, true) : fresh(true); // effect rows are open
+          // effect rows are open (<Fail> is Fail and maybe more), except <>: no effects at all, which makes a parameter
+          // take pure functions only
+          const pure = !!a.eff && !a.eff.labels.length && !a.eff.tail;
+          let eff: Type = pure ? PURE : a.eff?.tail ? v(a.eff.tail, true) : fresh(true);
           for (const l of [...(a.eff?.labels ?? [])].reverse()) {
             if (l !== 'IO' && !this.effects.has(l)) this.err(`unknown effect '${l}'`);
             eff = { t: 'ext', label: l, type: con(l), rest: eff };

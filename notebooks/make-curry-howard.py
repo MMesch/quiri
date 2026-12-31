@@ -53,8 +53,17 @@ chain : (b -> c) -> (a -> b) -> a -> c
 chain f g x := f (g x)
 """)
 n.md(r"""
-Below each definition the compiler prints the type it checked, which is the statement proved. In `chain`'s type, `<e>` says that the functions given to it may have effects (the [effects](effects.ipynb) notebook explains them); for logic it can be read past. The letters may also come out renamed: `a`, `b` and `c` are only names.
+Below each definition the compiler prints the type it checked, which is the statement proved. The letters may come out renamed: `a`, `b` and `c` are only names.
 
+`chain`'s printed type also has an `<e>` that the signature doesn't. In quiri a function's type says which **effects** calling it may have, such as failing or printing (the [effects](effects.ipynb) notebook explains them). An arrow written without effects, as in `chain`'s signature, means "with any effects": `chain` will take a function that may fail as readily as one that can't. It does nothing itself, but it calls `f` and `g`, so calling `chain` does whatever they do. `<e>` names that unknown set of effects, as `a` names an unknown type, and the printed type shows it passing through: if `f` and `g` may do *e*, so may `chain f g x`.
+
+For logic the pure reading is the one that matters: a proof that may fail halfway proves nothing. To accept only functions with **no effects at all**, write `<>` after the arrow. Given a function that may fail, `pureChain` is refused:
+""")
+n.code(r"""
+pureChain : (b -> <> c) -> (a -> <> b) -> a -> c
+pureChain f g x := f (g x)
+""")
+n.md(r"""
 **Using** an implication is calling the function. The rule logicians call *modus ponens* ("from a, and a implies b, conclude b") is function application:
 """)
 n.code(r"""

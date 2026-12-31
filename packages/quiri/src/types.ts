@@ -102,7 +102,7 @@ export type Type =
   | { t: 'fun'; from: Type; eff: Type; to: Type }
   | { t: 'rec'; row: Type }
   | { t: 'ext'; label: string; type: Type; rest: Type }
-  | { t: 'empty' };
+  | { t: 'empty'; written?: true };
 
 /** exists: unknown sizes that each use of the scheme makes fresh (vec : List a -> Vec ?k a) */
 export interface Scheme {
@@ -126,6 +126,8 @@ export const fresh = (row = false, lacks?: Set<string>): Type => ({
 export const con = (name: string, ...args: Type[]): Type => ({ t: 'con', name, args });
 export const fun = (from: Type, to: Type, eff: Type = fresh(true)): Type => ({ t: 'fun', from, eff, to });
 export const EMPTY: Type = { t: 'empty' };
+/** no effects at all, written <> in a signature: the same as EMPTY, but shown (inferred empty rows are not) */
+export const PURE: Type = { t: 'empty', written: true };
 export const NUM = con('Num'),
   STR = con('Str'),
   BOOL = con('Bool'),
@@ -579,6 +581,8 @@ export class Printer {
   private inParams = new Set<TVar>();
   private n = { t: 0, r: 0, e: 0, u: 0, n: 0 };
   private skolems = new Map<string, string>();
+  /** inside a parameter's type while printing (there, no effects at all is shown as <>) */
+  private paramDepth = 0;
   /** allUnits: show unit variables even before a program uses units (for messages about units) */
   constructor(private allUnits = false) {}
 
@@ -705,7 +709,10 @@ export class Printer {
         const eff = this.eff(t.eff),
           from = prune(t.from);
         const unit = from.t === 'con' && from.name === 'Unit' && !from.args.length; // \-> <E> a: a computation for later
-        const s = `${unit ? '\\' : `${this.type(t.from, 1)} `}->${eff ? ` ${eff}` : ''} ${this.type(t.to, 0)}`;
+        this.paramDepth++;
+        const fromText = unit ? '\\' : `${this.type(t.from, 1)} `;
+        this.paramDepth--;
+        const s = `${fromText}->${eff ? ` ${eff}` : ''} ${this.type(t.to, 0)}`;
         return prec > 0 ? `(${s})` : s;
       }
       case 'rec': {
@@ -797,6 +804,9 @@ export class Printer {
     if (tail.t === 'var' && (this.counts.get(tail.v) ?? 0) > 1) tl = this.name(tail.v, 'e');
     // an effect variable never inside a parameter's type can be any effect, the same as none: count n acc, whose
     // recursion ties its two arrows together, is Num -> Num -> Num, not Num -> <e> Num -> <e> Num
+    // a function given as an argument that may have no effects at all (written <> in a signature): without the <>
+    // it would read as one whose effects don't matter
+    if (!labels.length && tail.t === 'empty' && tail.written && this.paramDepth > 0) return '<>';
     if (!labels.length) return tl && tail.t === 'var' && this.inParams.has(tail.v) ? `<${tl}>` : '';
     return `<${labels.join(', ')}${tl ? ` | ${tl}` : ''}>`;
   }

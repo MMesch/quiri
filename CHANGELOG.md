@@ -63,6 +63,10 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- `<>` after an arrow means no effects at all: `pureChain : (b -> <> c) -> (a -> <> b) -> a -> c` takes only pure
+  functions (an arrow written without effects still means any effects, shown as `<e>` where they pass through). Giving
+  it one that may fail says so: `this may do Fail, which the type here does not allow`, not the record message it got
+  before. Curry–Howard explains where `chain`'s `<e>` comes from and shows `pureChain`.
 - In a cell paused in the debugger, quiri's own values beside lines stay hidden: at the first stop they showed the values
   of the last full run (lines below the pause included) until jupyterlab-mobile's first value came, then vanished.
 - Stepping through a cell whose names other cells use works again: those cells (re-run by the notebook as soon as the
