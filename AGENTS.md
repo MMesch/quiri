@@ -164,7 +164,9 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 ## Architecture (packages/quiri/src)
 
 - `syntax.ts` lexer and parser → AST; `types.ts` types, unification helpers.
-- `check.ts` type checker: HM inference, row records, effects, index types (units and sizes),
+- `check.ts` type checker: HM inference, row records, effects (an arrow written without a row is pure, `<Fail>` exactly
+  Fail; a function's own closed rows are opened where it is used or called, `openOwn`/`openRow` in types.ts, so pure and
+  exact functions still combine with more effects; rows inside parameters stay closed), index types (units and sizes),
   refinements via `solver.ts`/`verify.ts`, type classes, exhaustiveness.
 - `codegen.ts` JS code generation, including the GPU planner (`gpuCall`/`gpuPlan`/`gpuPlanOf`).
 - `inline.ts` whole-program specialisation for built apps (`spec`).

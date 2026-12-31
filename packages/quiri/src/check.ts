@@ -9,7 +9,8 @@ import {
   BOOL,
   DIMLESS,
   EMPTY,
-  PURE,
+  openRow,
+  openOwn,
   JS,
   NUM,
   Printer,
@@ -274,7 +275,7 @@ export class Checker {
         // effect rows share the machinery of records, but their labels are effects (capitalized): a function that
         // does an effect where the type rules it out, such as one given where <> asks for no effects at all
         this.err(
-          `${what}: this may do ${e.missing.label}, which the type here does not allow (a function written with <>, such as a -> <> b, may have no effects at all)`,
+          `${what}: this may do ${e.missing.label}, which the type here does not allow. An arrow without effects means none: write <${e.missing.label}> after the arrow to allow it, or <e> where a function passes on the effects of a function it is given, as in (a -> <e> b) -> a -> <e> b`,
           at
         );
       }
@@ -396,10 +397,9 @@ export class Checker {
           return idxSum('size', parts, a.c);
         }
         case 'tfun': {
-          // effect rows are open (<Fail> is Fail and maybe more), except <>: no effects at all, which makes a parameter
-          // take pure functions only
-          const pure = !!a.eff && !a.eff.labels.length && !a.eff.tail;
-          let eff: Type = pure ? PURE : a.eff?.tail ? v(a.eff.tail, true) : fresh(true);
+          // an arrow says its effects: none written (or <>) is none at all, <Fail> exactly Fail, <Fail | e> Fail and
+          // whatever e is (effects passing through from a function given as an argument)
+          let eff: Type = a.eff?.tail ? v(a.eff.tail, true) : EMPTY;
           for (const l of [...(a.eff?.labels ?? [])].reverse()) {
             if (l !== 'IO' && !this.effects.has(l)) this.err(`unknown effect '${l}'`);
             eff = { t: 'ext', label: l, type: con(l), rest: eff };
@@ -533,7 +533,7 @@ export class Checker {
         return UNIT;
       case 'var': {
         const s = scope.get(e.name);
-        if (s) return instantiate(s);
+        if (s) return openOwn(instantiate(s));
         const vop = this.valueOps.get(e.name);
         if (vop) {
           // reading a value operation asks the nearest handler
@@ -552,7 +552,7 @@ export class Checker {
         if (b.kind === 'module') this.err(`'${e.name}' is a JavaScript module: use ${e.name}.member`, e.at);
         const ti = instantiate(b.scheme);
         if (b.method) this.pendingInst.push({ e, t: followPath(ti, b.method.path), m: b.method });
-        return ti;
+        return openOwn(ti);
       }
       case 'con': {
         if (
@@ -655,7 +655,7 @@ export class Checker {
         }
         if (tf.t === 'fun') {
           this.unifyAt(tf.from, ta, e.arg.at, `argument of ${describe(e.fn)}`);
-          this.unifyAt(eff, tf.eff, e.at, 'effect');
+          this.unifyAt(eff, openRow(tf.eff), e.at, 'effect');
           return tf.to;
         }
         if (e.fn.k === 'num' || (e.fn.k === 'app' && headNum(e.fn)))
@@ -1216,7 +1216,7 @@ export class Checker {
           } as Expr
         ];
       });
-      this.unifyAt(eff, tf.eff, e.at, 'effect');
+      this.unifyAt(eff, openRow(tf.eff), e.at, 'effect');
       return tf.to;
     }
     if (this.isGridFn(e.fn, 'gridOf', scope)) {

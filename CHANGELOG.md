@@ -63,10 +63,14 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
-- `<>` after an arrow means no effects at all: `pureChain : (b -> <> c) -> (a -> <> b) -> a -> c` takes only pure
-  functions (an arrow written without effects still means any effects, shown as `<e>` where they pass through). Giving
-  it one that may fail says so: `this may do Fail, which the type here does not allow`, not the record message it got
-  before. Curry–Howard explains where `chain`'s `<e>` comes from and shows `pureChain`.
+- **An arrow written without effects now means none.** `chain : (b -> c) -> (a -> b) -> a -> c` takes pure functions
+  only and prints as written; to pass effects through, write `<e>` (`(a -> <e> b) -> a -> <e> b`, as `map` does). A
+  signature is a promise for its own function too: `half : Num -> Num` over a body that may fail is an error asking for
+  `<Fail>`. A function with exactly `<Fail>` still combines with code that does more (its own closed rows are opened
+  where it is used). This closes a hole: built-ins such as `vgen`, `over`, the chart layers and the UI callbacks
+  took functions that may fail and dropped the effect from the type (a crash when the code ran); `vgen` and `over` now
+  pass effects through, the others take pure functions only. `<>` still means pure. Giving a pure-only parameter a
+  function that may fail says so, with the fix.
 - In a cell paused in the debugger, quiri's own values beside lines stay hidden: at the first stop they showed the values
   of the last full run (lines below the pause included) until jupyterlab-mobile's first value came, then vanished.
 - Stepping through a cell whose names other cells use works again: those cells (re-run by the notebook as soon as the

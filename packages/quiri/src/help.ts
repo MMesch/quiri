@@ -37,7 +37,8 @@ Records: { x = 1, y = 2 }, r.x, { r with x = 5 } (change), { r with new z = 3 },
 Tables: a list of records; rs.name is its column (map .name rs), so stats.median planets.moons
 Rows: .x is \\r -> r.x (map .name rs); parentheses passed as a function make one: filter (.z > 0 && .sigma > 0) sne,
   each (print (.name ++ ": " ++ show .moons)) rs, map ({ it with new f = .a * 2 }) rs   (it: the whole row)
-Effects in types: Str -> <IO> Unit prints; <Fail | e>: Fail and whatever e stands for (the effects of a function passed in);
+Effects in types: Str -> <IO> Unit prints; an arrow with no <...> has no effects (a parameter (a -> b) takes pure
+  functions only); <Fail | e>: Fail and whatever e stands for (the effects of a function passed in, as in map);
   \\-> <E> a: a computation for later (Unit -> <E> a); effects combine as a set: <Fail, World>; %type shows them
 
 Core (always there): numbers (sqrt exp log pow abs min max floor round sin cos … pi fmt), lists (map filter foldl

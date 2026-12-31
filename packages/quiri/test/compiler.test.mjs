@@ -63,20 +63,30 @@ test('effects: typed, handled by resuming and aborting clauses, unhandled is an 
   assert.match(c, /ERROR unknown name|ERROR unhandled effect Fail/);
 });
 
-test('effects: a signature without effects takes functions with any; <> takes pure functions only', async () => {
-  const [a, b, c, d, e] = await results([
+test('effects: an arrow without effects is pure; <e> passes effects through; signatures are promises', async () => {
+  const [a, b, c, d, e, f, g, h] = await results([
     'effect Fail = Fail : Str -> a\nsafeDiv a b := if b == 0 then Fail "zero" else a / b\nsquare x := x * x',
-    'chain : (b -> c) -> (a -> b) -> a -> c\nchain f g x := f (g x)',
-    'pureChain : (b -> <> c) -> (a -> <> b) -> a -> c\npureChain f g x := f (g x)\npureChain square square 3',
-    'pureChain square (safeDiv 100) 4',
+    'chain : (b -> c) -> (a -> b) -> a -> c\nchain f g x := f (g x)\nchain square square 3',
+    'chain square (safeDiv 100) 4',
+    'chainAny : (b -> <e> c) -> (a -> <e> b) -> a -> <e> c\nchainAny f g x := f (g x)\nattempt := handler\n  | return x -> Some x\n  | Fail m -> None\nattempt (\\-> chainAny square (safeDiv 100) 4)',
+    'half : Num -> Num\nhalf x := if x % 2 == 0 then x / 2 else Fail "odd"',
+    'halfOk : Num -> <Fail> Num\nhalfOk x := if x % 2 == 0 then x / 2 else Fail "odd"\neffect World = Gravity : Num\nweigh : Num -> <World> Num\nweigh m := m * Gravity\nboth x := chainAny weigh halfOk x',
+    'pureChain : (b -> <> c) -> (a -> <> b) -> a -> c\npureChain f g x := f (g x)',
     'r := { a = 1 }\nr.b'
   ]);
   assert.match(a, /safeDiv : Num -> Num -> <Fail> Num/);
-  assert.match(b, /chain : \(\w -> <e> \w\) -> \(\w -> <e> \w\) -> \w -> <e> \w/);
-  assert.match(c, /pureChain : \(\w -> <> \w\) -> \(\w -> <> \w\) -> \w -> \w/);
-  assert.match(c, /\b81\b/);
-  assert.match(d, /ERROR argument of 'pureChain': this may do Fail, which the type here does not allow/);
-  assert.match(e, /ERROR record has no field 'b'/); // records keep their own message
+  assert.match(b, /chain : \(\w -> \w\) -> \(\w -> \w\) -> \w -> \w\b/); // as written: pure functions only
+  assert.match(b, /\b81\b/);
+  assert.match(
+    c,
+    /ERROR argument of 'chain': this may do Fail, which the type here does not allow\. An arrow without effects means none: write <Fail>/
+  );
+  assert.match(d, /chainAny : \(\w -> <e> \w\) -> \(\w -> <e> \w\) -> \w -> <e> \w/);
+  assert.match(d, /Some 625/);
+  assert.match(e, /ERROR .*this may do Fail, which the type here does not allow/); // the signature promised no effects
+  assert.match(f, /both : Num -> <World, Fail> Num|both : Num -> <Fail, World> Num/); // exact rows still combine
+  assert.match(g, /pureChain : \(\w -> \w\) -> \(\w -> \w\) -> \w -> \w\b/); // <> is the same as nothing written
+  assert.match(h, /ERROR record has no field 'b'/); // records keep their own message
 });
 
 test('errors: positions and suggestions', async () => {

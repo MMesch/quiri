@@ -179,7 +179,7 @@ export const BUILTINS: [string, string, string][] = [
     'o=>s=>{const xs=o.list(s);if(!xs.length)throw new Error("view: the optic focuses on nothing here");return xs[0]}'
   ],
   ['set', 'Optic k s a -> a -> s -> s', 'o=>v=>s=>o.over(s,()=>v)'],
-  ['over', 'Optic k s a -> (a -> a) -> s -> s', 'o=>f=>s=>o.over(s,x=>f(x))'],
+  ['over', 'Optic k s a -> (a -> <e> a) -> s -> <e> s', 'o=>f=>s=>o.over(s,x=>f(x))'],
   ['listOf', 'Optic k s a -> s -> List a', 'o=>s=>o.list(s)'],
   ['every', 'Optic Many (List a) a', '$rt.optic(xs=>xs,(xs,g)=>xs.map(x=>g(x)))'],
   ['some', 'Optic Many (Opt a) a', '$rt.optic(o=>o.$==="Some"?[o._0]:[],(o,g)=>o.$==="Some"?$rt.Some(g(o._0)):o)'],
@@ -251,7 +251,11 @@ export const BUILTINS: [string, string, string][] = [
   ['vlength', 'Vec n a -> Num where it >= 0', 'v=>v.length'],
   // sizes in types: a vector whose size the checker knows from a number (vfill 24000 0 : Vec 24000 Num)
   ['vfill', 'Size n -> a -> Vec n a', 'n=>x=>new Array(n).fill(x)'],
-  ['vgen', 'Size n -> (Num -> a) -> Vec n a', 'n=>f=>{const r=new Array(n);for(let i=0;i<n;i++)r[i]=f(i);return r}'],
+  [
+    'vgen',
+    'Size n -> (Num -> <e> a) -> <e> Vec n a',
+    'n=>f=>{const r=new Array(n);for(let i=0;i<n;i++)r[i]=f(i);return r}'
+  ],
   ['vsize', 'Vec n a -> Size n', 'v=>v.length'],
   ['vmap', '(a -> <e> b) -> Vec n a -> <e> Vec n b', 'f=>v=>v.map(x=>f(x))'],
   [
