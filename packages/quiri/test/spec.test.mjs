@@ -58,11 +58,13 @@ squares n := range 0 n |> map (\\i -> i + 1) |> sum`);
 test('definitions called with every argument go straight to their uncurried form', async () => {
   const { s } = await same(`add3 a b c := a + b + c
 fact n acc := if n <= 1 then acc else fact (n - 1) (acc * n)
+total a n := if n == 0 then 0 else a + total a (n - 1)
 pair { x, y } z := x + y + z
 twice f x := f (f x)
 { a = add3 1 2 3, b = map (add3 1 2) [10, 20], c = fact 10 1, d = pair { x = 1, y = 2 } 3, e = twice (add3 1 1) 0,
-  g = zipWith (\\a b -> a * b) [1, 2] [3, 4] }`);
-  assert.match(s.env.fact.u.toString(), /fact\$u\(\$ar|fact\$u\(\(n-1\)/);
+  g = zipWith (\\a b -> a * b) [1, 2] [3, 4], t = total 2 5 }`);
+  assert.match(s.env.total.u.toString(), /total\$u\(a,\(n-1\)\)|total\$u\(a,/);
+  assert.match(s.env.fact.u.toString(), /for\(;;\)/); // tail calls of itself: a loop
 });
 
 test('a lambda inside a fused loop sees the right names', async () => {
@@ -206,4 +208,11 @@ test('gpu.run in a notebook: steps defined in earlier cells, a single vector or 
   }
   assert.deepEqual(s.env.warm, s.env.byHand);
   assert.ok(globalThis.$quirigpu.last && globalThis.$quirigpu.last.plan.state === null); // it was planned for the GPU
+});
+
+test('a function that calls itself in tail position runs as a loop in a built app too: no stack overflow', async () => {
+  await same(`countdown n := if n == 0 then 0 else countdown (n - 1)
+steps acc n := if n == 0 then acc else steps (acc + 1) (n - 1)
+countdown 100000
+steps 0 200000`);
 });

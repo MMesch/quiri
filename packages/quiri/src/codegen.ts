@@ -1902,6 +1902,11 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
   switch (it.k) {
     case 'def': {
       const simple = it.params.every(p => p.k === 'pvar' || p.k === 'pwild');
+      // a function that calls itself in tail position: a loop, in built apps too (no stack overflow)
+      if (simple && it.params.length >= 1) {
+        const loop = tailLoop(it, c);
+        if (loop) return loop;
+      }
       if (c.spec && it.params.length >= 2 && simple) {
         // a built app: the definition's own function takes all its parameters at once (self$u); the curried one,
         // which partial applications and builtins use, calls it. Calls with every argument go straight to .u
@@ -1920,10 +1925,6 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
           body: `${destructure(env)}const ${self}$u=(${ps.join(',')})=>${wrap(body)};const ${self}=${cur};${self}.u=${self}$u;${k === 2 ? `${self}.u2=${self}$u;` : ''}return ${self}`,
           env
         };
-      }
-      if (!c.spec && simple && it.params.length >= 1) {
-        const loop = tailLoop(it, c);
-        if (loop) return loop;
       }
       if (!c.spec && simple && it.params.length >= 2) {
         // one uncurried body (self$u) and a curried function calling it, as a built app's definitions; calls

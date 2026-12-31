@@ -16,7 +16,7 @@ All from the repository root unless noted.
 | Full build (vendor, core, JupyterLab extension + kernel server, JupyterLite kernel) | `npm run build` (= `bash build.sh`) |
 | TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
-| Unit tests (115, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
+| Unit tests (116, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
@@ -228,8 +228,8 @@ pipeline is visible (`sum (map f (zip xs ys))`, not a `let` for the zip). stats 
 faster than its old JavaScript this way (variance 28 -> 8 ms, correlation 59 -> 37 ms on 1e6 values).
 
 A function that calls itself in tail position (the branches of if and match, the body of let) compiles
-to a loop outside built apps (codegen `tailLoop`): no stack overflow, and functions made in a round keep
-that round's values.
+to a loop (codegen `tailLoop`), in notebooks, `quiri run` and built apps alike: no stack overflow, and
+functions made in a round keep that round's values.
 
 Which libraries stay JavaScript, and why (checked 2026-12-30):
 - tables: reflection over field names (`r[l]`, grouping by any key, record merging); the checker types
