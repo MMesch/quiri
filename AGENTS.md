@@ -309,7 +309,7 @@ What made compiled quiri fast (all outside built apps too):
 - `build-vendor.mjs` needs network access to npm (simple-statistics, apache-arrow).
 - The preview host of the site allows 512 files; the build removes unneeded files (among them the 90
   per-plugin settings schemas: JupyterLite reads only `all.json` and `all_federated.json`) and fails above
-  512 (currently 425; 440 with both extensions). Module runtimes, libraries and help texts are files of their own in the kernel.
+  512 (currently 428; 443 with both extensions). Module runtimes, libraries and help texts are files of their own in the kernel.
 - The companion extensions jupyterlab-mobile and jupyterlab-reactive are not in this repository, built or
   otherwise: `site/fetch-extensions.sh` downloads their wheels from PyPI into `site/_build/ext` (skipped while
   they are not published) and `site/build.sh` includes them; `SITE_EXTENSIONS="path ..."` adds local
