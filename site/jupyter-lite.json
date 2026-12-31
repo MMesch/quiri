@@ -10,6 +10,9 @@
         "wrapCode": false,
         "tapToInspect": false,
         "autorun": true
+      },
+      "@jupyterlab/notebook-extension:tracker": {
+        "windowingMode": "defer"
       }
     }
   }

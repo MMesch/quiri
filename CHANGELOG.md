@@ -63,6 +63,10 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- The site's notebooks scroll smoothly: they build every cell once, in idle moments after opening (JupyterLab's
+  windowing mode `defer`), instead of rendering cells again each time they come on screen (`contentVisibility`).
+  At phone speed a fast scroll through intro went from about 15 to 60 frames a second, and the page no longer grows
+  under the finger as cells get their real size; the first heading shows about 0.5 s later.
 - `%type`, `%js` and `%why` cells take part in reactivity: running `%type stats.mean` first runs the cell that
   imports `stats` (it said the name was not defined before), and they run again when what they show changes.
 - Scrolling no longer lights the kernel indicator: markdown drawn again as it scrolls into view takes its `{{ }}`
