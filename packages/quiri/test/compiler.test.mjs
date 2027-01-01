@@ -106,7 +106,7 @@ test('Combine: ++ and empty for text, lists and instances; laws proved for any t
     '[1] ++ [2, 3]',
     'concatAll xs := foldl (\\acc x -> acc ++ x) empty xs\nconcatAll [[1], [2]]',
     'type Path = Path (List Str)\ninstance Combine Path =\n  concatenate (Path a) (Path b) := Path (a ++ b)\n  empty := Path []\nconcatAll [Path ["x"], Path ["y"]]',
-    'type Bad = Bad (List Str)\ninstance Combine Bad =\n  concatenate (Bad a) (Bad b) := Bad (a ++ b ++ [\"x\"])\n  empty := Bad []',
+    'type Bad = Bad (List Str)\ninstance Combine Bad =\n  concatenate (Bad a) (Bad b) := Bad (a ++ b ++ ["x"])\n  empty := Bad []',
     'law catAssoc (x y z : a) : (x ++ y) ++ z == x ++ (y ++ z)',
     'double x := x + x\nlaw doubleSum (x y : a) : double (x + y) == double x + double y',
     '1 ++ 2'
