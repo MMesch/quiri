@@ -25,10 +25,10 @@ The Lorenz system is three equations for a point moving in space, a simple model
 n.code("""
 lorenz p := { x = 10 * (p.y - p.x), y = p.x * (28 - p.z) - p.y, z = p.x * p.y - 8 / 3 * p.z }
 step dt p :=
-  let k1 = lorenz p in
-  let k2 = lorenz (p + dt / 2 * k1) in
-  let k3 = lorenz (p + dt / 2 * k2) in
-  let k4 = lorenz (p + dt * k3) in
+  k1 := lorenz p
+  k2 := lorenz (p + dt / 2 * k1)
+  k3 := lorenz (p + dt / 2 * k2)
+  k4 := lorenz (p + dt * k3)
   p + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
 path := scanl (\\p _ -> step 0.01 p) { x = 1, y = 1, z = 1 } (range 0 6000)
 scene [path3 .x .y .z path] |> titled "The Lorenz attractor" "6000 steps of Runge–Kutta from (1, 1, 1)"
@@ -95,9 +95,9 @@ update msg s := match msg with
   | Colours c -> { s with colours = c }
 
 view s :=
-  let shown = stars |> filter (.dist <= s.radius && (s.cls == "all" || .class == s.cls)) in
-  let layer = if s.colours == "class" then points3By .x .y .z .class shown else points3Colored .x .y .z .ci shown in
-  let brightest = shown |> filter (.dist > 0) |> sortBy .absmag |> map (.name) |> head |> withDefault "none" in
+  shown := stars |> filter (.dist <= s.radius && (s.cls == "all" || .class == s.cls))
+  layer := if s.colours == "class" then points3By .x .y .z .class shown else points3Colored .x .y .z .ci shown
+  brightest := shown |> filter (.dist > 0) |> sortBy .absmag |> map (.name) |> head |> withDefault "none"
   ui.page "Stars near the Sun"
     [ ui.slider "Within (parsecs)" 2 20 s.radius Radius,
       ui.choose "Spectral class" classes s.cls Class,
@@ -182,9 +182,9 @@ pickTissue msg s := match msg with
   | Level l -> { s with level = l }
 
 brainView s :=
-  let g = gridFor s.tissue in
-  let surf = isosurface s.level g in
-  let inside = length (filter (it >= s.level) (values g)) * voxel in
+  g := gridFor s.tissue
+  surf := isosurface s.level g
+  inside := length (filter (it >= s.level) (values g)) * voxel
   ui.page "Brain MRI"
     [ ui.choose "Tissue" tissues s.tissue Pick,
       ui.slider "Level" 10 250 s.level Level ]

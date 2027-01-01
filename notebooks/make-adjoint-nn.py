@@ -97,12 +97,12 @@ It starts at the output with δ = prediction − target, the slope of the loss, 
 n.code(r"""
 backward layers steps top :=
   zip layers steps |> reverse |> foldl (\s p ->
-    let g = if p.fst.last then s.delta else zip s.delta p.snd.z |> map (.fst * (1 - tanh .snd ^ 2)) in
+    g := if p.fst.last then s.delta else zip s.delta p.snd.z |> map (.fst * (1 - tanh .snd ^ 2))
     { delta = timesT p.fst.w g, grads = [{ w = g |> map (\gi -> p.snd.input |> map (gi * it)), b = g }] ++ s.grads })
   { delta = top, grads = [] }
 
 backprop ps :=
-  let layers = unpack shapes ps in
+  layers := unpack shapes ps
   let one x = let steps = run layers [x] in backward layers steps [first (last steps).out - target x] in
   xs |> map (\x -> flatten (one x).grads) |> foldl plus (range 0 count |> map (\-> 0))
 """)
@@ -125,11 +125,11 @@ With the gradient, the network can learn. **Adam** is the usual optimiser: it st
 """)
 n.code(r"""
 adam grad lossOf s it :=
-  let g = grad s.p in
-  let m = zip s.m g |> map (0.9 * .fst + 0.1 * .snd) in
-  let v = zip s.v g |> map (0.999 * .fst + 0.001 * .snd ^ 2) in
-  let c1 = 1 - 0.9 ^ (it + 1) in
-  let c2 = 1 - 0.999 ^ (it + 1) in
+  g := grad s.p
+  m := zip s.m g |> map (0.9 * .fst + 0.1 * .snd)
+  v := zip s.v g |> map (0.999 * .fst + 0.001 * .snd ^ 2)
+  c1 := 1 - 0.9 ^ (it + 1)
+  c2 := 1 - 0.999 ^ (it + 1)
   { p = zip s.p (zip m v) |> map (\q -> q.fst - 0.01 * (q.snd.fst / c1) / (sqrt (q.snd.snd / c2) + 0.00000001)),
     m = m, v = v, history = if it % 25 == 0 then s.history ++ [{ step = it, loss = lossOf s.p }] else s.history }
 fresh ps := { p = ps, m = scale 0 ps, v = scale 0 ps, history = [] }
@@ -179,13 +179,13 @@ and the middle term, the transpose of the network's slope applied to a vector, i
 """)
 n.code(r"""
 odeGradient ps :=
-  let layers = unpack odeShapes ps in
-  let hs = trajectory layers 100 (first observed) in
-  let start = { lam = minus (last hs) (last observed), grad = ps |> map (\-> 0) } in
-  let back = range 0 100 |> reverse |> foldl (\s k ->
-    let h = hs[k] in
-    let b = backward layers (run layers h) (scale dt s.lam) in
-    { lam = plus (plus s.lam b.delta) (minus h (observed[k])), grad = plus s.grad (flatten b.grads) }) start in
+  layers := unpack odeShapes ps
+  hs := trajectory layers 100 (first observed)
+  start := { lam = minus (last hs) (last observed), grad = ps |> map (\-> 0) }
+  back := range 0 100 |> reverse |> foldl (\s k ->
+    h := hs[k]
+    b := backward layers (run layers h) (scale dt s.lam)
+    { lam = plus (plus s.lam b.delta) (minus h (observed[k])), grad = plus s.grad (flatten b.grads) }) start
   back.grad
 
 { largestDifference = zip (odeGradient odeStart) (gradient odeLoss odeStart) |> map (abs (.fst - .snd)) |> maximum }

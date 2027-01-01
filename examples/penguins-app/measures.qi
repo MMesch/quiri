@@ -15,6 +15,6 @@ unit name := if name == "Body mass" then "kg" else "mm"
 -- the straight line that fits y against x best (least squares): y = a + b x
 fit xs ys :=
   if length xs > 1 && length ys == length xs then
-    let b = correlation xs ys * sd ys / sd xs in
+    b := correlation xs ys * sd ys / sd xs
     Some { a = mean ys - b * mean xs, b = b, r = correlation xs ys }
   else None

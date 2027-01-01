@@ -11,6 +11,9 @@ Syntax (part of the language, not library functions)
   \\x -> x + 1   \\{ x, y } -> x * y   \\-> work ()   functions; \\-> e ignores its argument: a computation run later, with (), or map (\\-> 0) xs
   map (it * 2) xs   filter (.mass > 1) rows   short functions: it is the value, .mass its field
   if c then a else b    match o with | Some x -> x | None -> 0    let x = 1 in x + 1
+  f x :=            a block: local names on indented lines, then the result
+    s := x + 1
+    s * s
   type Shape = Circle Num | Rect Num Num        effect State = Get : Num | Put : Num -> Unit   (an effect and its operations)
   orNone := handler | return x -> Some x | Fail m -> None    a handler: a function (\\-> <Fail | e> a) -> <e> Opt a
   counter := handler (s = 0) | Get -> resume s | Put n -> resume () with s = n    a handler that keeps state
@@ -111,7 +114,7 @@ export const KEYWORD_HELP: Record<string, string> = {
   else: 'part of if c then a else b',
   match: 'match e with | pattern -> result | …: the first pattern that fits',
   with: 'part of match e with …, { r with x = 1 } (a record with x changed), or resume v with s = e',
-  let: 'let x = e in body: a local name',
+  let: 'let x = e in body: a local name, in one line; over several lines write x := e on its own line, then the body below it',
   have: 'have x > 0 in body: a fact the solver proves (or checks once when the code runs) and then knows in body',
   in: 'part of let x = e in body (and have fact in body)',
   handler: 'handler | return x -> … | op x -> … resume v: a function that handles an effect',

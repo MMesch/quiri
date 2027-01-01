@@ -54,8 +54,8 @@ luckyCard s ps := match head (drop s.lucky ps) with
 axis name := name ++ " (" ++ measures.unit name ++ ")"
 
 stats s ps :=
-  let xs = map (measures.pick s.x) ps in
-  let ys = map (measures.pick s.y) ps in
+  xs := map (measures.pick s.x) ps
+  ys := map (measures.pick s.y) ps
   match measures.fit xs ys with
   | Some f -> [ ui.stat "Penguins" (length ps),
                 ui.stat "Mean body mass (kg)" (mean (map (.body_mass_g / 1000) ps)),
@@ -64,15 +64,15 @@ stats s ps :=
   | None   -> [ ui.stat "Penguins" (length ps), ui.note "Too few penguins to fit a line: widen the filters." ]
 
 scatter s ps :=
-  let xs = map (measures.pick s.x) ps in
-  let ys = map (measures.pick s.y) ps in
-  let dots = chart.pointsBy (measures.pick s.x) (measures.pick s.y) (.species) ps in
+  xs := map (measures.pick s.x) ps
+  ys := map (measures.pick s.y) ps
+  dots := chart.pointsBy (measures.pick s.x) (measures.pick s.y) (.species) ps
   match measures.fit xs ys with
   | Some f -> chart.plot [dots, chart.curve (f.a + f.b * it) (minimum xs) (maximum xs)]
   | None   -> chart.plot [dots]
 
 view s :=
-  let ps = chosen s in
+  ps := chosen s
   ui.page "Palmer penguins"
     [ ui.choose "Island" ["All", "Biscoe", "Dream", "Torgersen"] s.island Island,
       ui.choose "Species" speciesNames s.species Species,

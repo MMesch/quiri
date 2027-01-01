@@ -129,10 +129,10 @@ rates s := let c = christoffel s.r in {
   up = 0 - 2 * c.prp * s.ur * s.up }
 
 rk4 h s :=
-  let k1 = rates s in
-  let k2 = rates (s + (h / 2) * k1) in
-  let k3 = rates (s + (h / 2) * k2) in
-  let k4 = rates (s + h * k3) in
+  k1 := rates s
+  k2 := rates (s + (h / 2) * k1)
+  k3 := rates (s + (h / 2) * k2)
+  k4 := rates (s + h * k3)
   s + (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
 
 after k f x := if k == 0 then x else after (k - 1) f (f x)
@@ -172,8 +172,8 @@ As a law, for random orbits: after 200 steps, E and L have not moved by more tha
 """)
 n.code("""
 law noether (r1 : 7 < Num < 15) (r2 : 16 < Num < 40) :
-  let s0 = startAt r2 (orbitL r1 r2) in
-  let s1 = after 200 (rk4 0.5) s0 in
+  s0 := startAt r2 (orbitL r1 r2)
+  s1 := after 200 (rk4 0.5) s0
   abs (energy s1 - energy s0) < 0.000001 && abs (angular s1 - angular s0) < 0.00001
 """)
 n.md("""
@@ -202,10 +202,10 @@ n.code("""
 periapses ss := zipWith (\\a b -> if a.ur < 0 && b.ur >= 0 then [a.phi + (b.phi - a.phi) * (0 - a.ur) / (b.ur - a.ur)] else []) ss (drop 1 ss) |> concat
 
 precession r1 r2 :=
-  let a = (r1 + r2) / 2 in
-  let e = (r2 - r1) / (r2 + r1) in
-  let h = 2 * pi * a ^ 1.5 / 3000 in
-  let ps = iterate (rk4 h) (startAt r2 (orbitL r1 r2)) |> prefix 5200 |> periapses in
+  a := (r1 + r2) / 2
+  e := (r2 - r1) / (r2 + r1)
+  h := 2 * pi * a ^ 1.5 / 3000
+  ps := iterate (rk4 h) (startAt r2 (orbitL r1 r2)) |> prefix 5200 |> periapses
   match ps with
   | [p1, p2, ..rest] -> { a = a, measured = p2 - p1 - 2 * pi, formula = 6 * pi / (a * (1 - e ^ 2)) }
   | _ -> { a = a, measured = 0, formula = 0 }
@@ -258,7 +258,7 @@ What do the two measurements say about γ? A Bayesian model: γ is unknown, anyt
 """)
 n.code("""
 model := \\->
-  let gamma = Sample (uniform (-1) 3) in
+  gamma := Sample (uniform (-1) 3)
   eclipse |> each (observe (normal (deflection gamma) .sigma) .deflection);
   gamma
 
@@ -297,8 +297,8 @@ The window keeps the last 30 ms before the peak, where the signal stands clearly
 """)
 n.code("""
 chirpFit := let xs = map (.t) track in
-  let ys = map (.f ^ (-8 / 3)) track in
-  let k = correlation xs ys * sd ys / sd xs in
+  ys := map (.f ^ (-8 / 3)) track
+  k := correlation xs ys * sd ys / sd xs
   { slope = k, merger = mean xs - mean ys / k }
 chirpMass := speedOfLight ^ 3 / gravitation * (abs chirpFit.slope / (256 / 5 * pi ^ (8 / 3))) ^ (3 / 5)
 { chirpMass = chirpMass as solarMass, merger = chirpFit.merger as ms }

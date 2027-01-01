@@ -94,10 +94,10 @@ roomAt x y :=
 
 -- ---------------------------------------------------------------- the world the step needs
 worldOf open q :=
-  let solid = cellsOf (\x y z -> if solidAt open x y z then 1 else 0) in
-  let air = vmap (\s -> 1 - s) solid in
-  let keep sh = vzip (\a n -> a * n) air (mulSparse sh air) in
-  let back sh = vzip (\a n -> a * (1 - n)) air (mulSparse sh air) in
+  solid := cellsOf (\x y z -> if solidAt open x y z then 1 else 0)
+  air := vmap (\s -> 1 - s) solid
+  keep sh := vzip (\a n -> a * n) air (mulSparse sh air)
+  back sh := vzip (\a n -> a * (1 - n)) air (mulSparse sh air)
   { om = 1 / 0.54, q = q, air = air, solid = solid, kind = kind, vinX = noBlow, vinY = blowY, vinZ = noBlow,
     k1 = keep s1, k2 = keep s2, k3 = keep s3, k4 = keep s4, k5 = keep s5, k6 = keep s6, k7 = keep s7, k8 = keep s8, k9 = keep s9, k10 = keep s10, k11 = keep s11, k12 = keep s12, k13 = keep s13, k14 = keep s14, k15 = keep s15, k16 = keep s16, k17 = keep s17, k18 = keep s18,
     b1 = back s1, b2 = back s2, b3 = back s3, b4 = back s4, b5 = back s5, b6 = back s6, b7 = back s7, b8 = back s8, b9 = back s9, b10 = back s10, b11 = back s11, b12 = back s12, b13 = back s13, b14 = back s14, b15 = back s15, b16 = back s16, b17 = back s17, b18 = back s18 }
@@ -122,43 +122,43 @@ carried c u kPlus sPlus kMinus sMinus :=
     c (neighbour kPlus (mulSparse sPlus c) c) (neighbour kMinus (mulSparse sMinus c) c) u
 
 step w f :=
-  let r1 = matchSize like f.f0 + f.f1 + f.f2 + f.f3 + f.f4 + f.f5 + f.f6 in
-  let r2 = matchSize like f.f7 + f.f8 + f.f9 + f.f10 + f.f11 + f.f12 in
-  let r3 = matchSize like f.f13 + f.f14 + f.f15 + f.f16 + f.f17 + f.f18 in
-  let mx1 = matchSize like f.f1 - f.f2 + f.f7 - f.f8 + f.f9 - f.f10 in
-  let mx2 = matchSize like f.f11 - f.f12 + f.f13 - f.f14 in
-  let my1 = matchSize like f.f3 - f.f4 + f.f7 - f.f8 - f.f9 + f.f10 in
-  let my2 = matchSize like f.f15 - f.f16 + f.f17 - f.f18 in
-  let mz1 = matchSize like f.f5 - f.f6 + f.f11 - f.f12 - f.f13 + f.f14 in
-  let mz2 = matchSize like f.f15 - f.f16 - f.f17 + f.f18 in
-  let ux = speedOf w.q mx1 mx2 r1 r2 r3 w.kind w.vinX in
-  let uy = speedOf w.q my1 my2 r1 r2 r3 w.kind w.vinY in
-  let uz = speedOf w.q mz1 mz2 r1 r2 r3 w.kind w.vinZ in
+  r1 := matchSize like f.f0 + f.f1 + f.f2 + f.f3 + f.f4 + f.f5 + f.f6
+  r2 := matchSize like f.f7 + f.f8 + f.f9 + f.f10 + f.f11 + f.f12
+  r3 := matchSize like f.f13 + f.f14 + f.f15 + f.f16 + f.f17 + f.f18
+  mx1 := matchSize like f.f1 - f.f2 + f.f7 - f.f8 + f.f9 - f.f10
+  mx2 := matchSize like f.f11 - f.f12 + f.f13 - f.f14
+  my1 := matchSize like f.f3 - f.f4 + f.f7 - f.f8 - f.f9 + f.f10
+  my2 := matchSize like f.f15 - f.f16 + f.f17 - f.f18
+  mz1 := matchSize like f.f5 - f.f6 + f.f11 - f.f12 - f.f13 + f.f14
+  mz2 := matchSize like f.f15 - f.f16 - f.f17 + f.f18
+  ux := speedOf w.q mx1 mx2 r1 r2 r3 w.kind w.vinX
+  uy := speedOf w.q my1 my2 r1 r2 r3 w.kind w.vinY
+  uz := speedOf w.q mz1 mz2 r1 r2 r3 w.kind w.vinZ
   -- the density: at an exhaust, the outside air's
-  let rhoE = vzip (\r k -> if k > 1.5 then 1 else r) (matchSize like r1 + r2 + r3) w.kind in
-  let usq = vzip3 (\a b c -> a * a + b * b + c * c) ux uy uz in
-  let p0 = collide w.om (1 / 3) 0 0 0 f.f0 rhoE ux uy uz usq w.kind in
-  let p1 = collide w.om (1 / 18) 1 0 0 f.f1 rhoE ux uy uz usq w.kind in
-  let p2 = collide w.om (1 / 18) (0 - 1) 0 0 f.f2 rhoE ux uy uz usq w.kind in
-  let p3 = collide w.om (1 / 18) 0 1 0 f.f3 rhoE ux uy uz usq w.kind in
-  let p4 = collide w.om (1 / 18) 0 (0 - 1) 0 f.f4 rhoE ux uy uz usq w.kind in
-  let p5 = collide w.om (1 / 18) 0 0 1 f.f5 rhoE ux uy uz usq w.kind in
-  let p6 = collide w.om (1 / 18) 0 0 (0 - 1) f.f6 rhoE ux uy uz usq w.kind in
-  let p7 = collide w.om (1 / 36) 1 1 0 f.f7 rhoE ux uy uz usq w.kind in
-  let p8 = collide w.om (1 / 36) (0 - 1) (0 - 1) 0 f.f8 rhoE ux uy uz usq w.kind in
-  let p9 = collide w.om (1 / 36) 1 (0 - 1) 0 f.f9 rhoE ux uy uz usq w.kind in
-  let p10 = collide w.om (1 / 36) (0 - 1) 1 0 f.f10 rhoE ux uy uz usq w.kind in
-  let p11 = collide w.om (1 / 36) 1 0 1 f.f11 rhoE ux uy uz usq w.kind in
-  let p12 = collide w.om (1 / 36) (0 - 1) 0 (0 - 1) f.f12 rhoE ux uy uz usq w.kind in
-  let p13 = collide w.om (1 / 36) 1 0 (0 - 1) f.f13 rhoE ux uy uz usq w.kind in
-  let p14 = collide w.om (1 / 36) (0 - 1) 0 1 f.f14 rhoE ux uy uz usq w.kind in
-  let p15 = collide w.om (1 / 36) 0 1 1 f.f15 rhoE ux uy uz usq w.kind in
-  let p16 = collide w.om (1 / 36) 0 (0 - 1) (0 - 1) f.f16 rhoE ux uy uz usq w.kind in
-  let p17 = collide w.om (1 / 36) 0 1 (0 - 1) f.f17 rhoE ux uy uz usq w.kind in
-  let p18 = collide w.om (1 / 36) 0 (0 - 1) 1 f.f18 rhoE ux uy uz usq w.kind in
-  let ax = carried f.c ux w.k2 s2 w.k1 s1 in
-  let ay = carried f.c uy w.k4 s4 w.k3 s3 in
-  let az = carried f.c uz w.k6 s6 w.k5 s5 in
+  rhoE := vzip (\r k -> if k > 1.5 then 1 else r) (matchSize like r1 + r2 + r3) w.kind
+  usq := vzip3 (\a b c -> a * a + b * b + c * c) ux uy uz
+  p0 := collide w.om (1 / 3) 0 0 0 f.f0 rhoE ux uy uz usq w.kind
+  p1 := collide w.om (1 / 18) 1 0 0 f.f1 rhoE ux uy uz usq w.kind
+  p2 := collide w.om (1 / 18) (0 - 1) 0 0 f.f2 rhoE ux uy uz usq w.kind
+  p3 := collide w.om (1 / 18) 0 1 0 f.f3 rhoE ux uy uz usq w.kind
+  p4 := collide w.om (1 / 18) 0 (0 - 1) 0 f.f4 rhoE ux uy uz usq w.kind
+  p5 := collide w.om (1 / 18) 0 0 1 f.f5 rhoE ux uy uz usq w.kind
+  p6 := collide w.om (1 / 18) 0 0 (0 - 1) f.f6 rhoE ux uy uz usq w.kind
+  p7 := collide w.om (1 / 36) 1 1 0 f.f7 rhoE ux uy uz usq w.kind
+  p8 := collide w.om (1 / 36) (0 - 1) (0 - 1) 0 f.f8 rhoE ux uy uz usq w.kind
+  p9 := collide w.om (1 / 36) 1 (0 - 1) 0 f.f9 rhoE ux uy uz usq w.kind
+  p10 := collide w.om (1 / 36) (0 - 1) 1 0 f.f10 rhoE ux uy uz usq w.kind
+  p11 := collide w.om (1 / 36) 1 0 1 f.f11 rhoE ux uy uz usq w.kind
+  p12 := collide w.om (1 / 36) (0 - 1) 0 (0 - 1) f.f12 rhoE ux uy uz usq w.kind
+  p13 := collide w.om (1 / 36) 1 0 (0 - 1) f.f13 rhoE ux uy uz usq w.kind
+  p14 := collide w.om (1 / 36) (0 - 1) 0 1 f.f14 rhoE ux uy uz usq w.kind
+  p15 := collide w.om (1 / 36) 0 1 1 f.f15 rhoE ux uy uz usq w.kind
+  p16 := collide w.om (1 / 36) 0 (0 - 1) (0 - 1) f.f16 rhoE ux uy uz usq w.kind
+  p17 := collide w.om (1 / 36) 0 1 (0 - 1) f.f17 rhoE ux uy uz usq w.kind
+  p18 := collide w.om (1 / 36) 0 (0 - 1) 1 f.f18 rhoE ux uy uz usq w.kind
+  ax := carried f.c ux w.k2 s2 w.k1 s1
+  ay := carried f.c uy w.k4 s4 w.k3 s3
+  az := carried f.c uz w.k6 s6 w.k5 s5
   {
     f0 = vzip (\a v -> a * v) w.air p0,
     f1 = arrive w.k1 w.b1 s1 p1 p2,
@@ -186,14 +186,14 @@ stale := { f0 = vfill cells (1 / 3), f1 = vfill cells (1 / 18), f2 = vfill cells
 
 -- where a wall was and now there is air (a door opened): still, stale air, to start with
 refill was now f :=
-  let fill wt v = vzip3 (\a b x -> if a > 0.5 && b < 0.5 then wt else x) was now v in
+  fill wt v := vzip3 (\a b x -> if a > 0.5 && b < 0.5 then wt else x) was now v
   { f0 = fill (1 / 3) f.f0, f1 = fill (1 / 18) f.f1, f2 = fill (1 / 18) f.f2, f3 = fill (1 / 18) f.f3, f4 = fill (1 / 18) f.f4, f5 = fill (1 / 18) f.f5, f6 = fill (1 / 18) f.f6, f7 = fill (1 / 36) f.f7, f8 = fill (1 / 36) f.f8, f9 = fill (1 / 36) f.f9, f10 = fill (1 / 36) f.f10, f11 = fill (1 / 36) f.f11, f12 = fill (1 / 36) f.f12, f13 = fill (1 / 36) f.f13, f14 = fill (1 / 36) f.f14, f15 = fill (1 / 36) f.f15, f16 = fill (1 / 36) f.f16, f17 = fill (1 / 36) f.f17, f18 = fill (1 / 36) f.f18, c = vzip3 (\a b x -> if a > 0.5 && b < 0.5 then 0 else x) was now f.c }
 
 -- ---------------------------------------------------------------- what the app shows
 -- the speed of the air, here on the CPU, for the smoke
 speeds f :=
-  let r = matchSize like f.f0 + f.f1 + f.f2 + f.f3 + f.f4 + f.f5 + f.f6 + f.f7 + f.f8 + f.f9 + f.f10 + f.f11 + f.f12 + f.f13 + f.f14 + f.f15 + f.f16 + f.f17 + f.f18 in
-  let over m = vzip (\a b -> a / max b 0.0001) m r in
+  r := matchSize like f.f0 + f.f1 + f.f2 + f.f3 + f.f4 + f.f5 + f.f6 + f.f7 + f.f8 + f.f9 + f.f10 + f.f11 + f.f12 + f.f13 + f.f14 + f.f15 + f.f16 + f.f17 + f.f18
+  over m := vzip (\a b -> a / max b 0.0001) m r
   { x = over (matchSize like f.f1 - f.f2 + f.f7 - f.f8 + f.f9 - f.f10 + f.f11 - f.f12 + f.f13 - f.f14),
     y = over (matchSize like f.f3 - f.f4 + f.f7 - f.f8 - f.f9 + f.f10 + f.f15 - f.f16 + f.f17 - f.f18),
     z = over (matchSize like f.f5 - f.f6 + f.f11 - f.f12 - f.f13 + f.f14 + f.f15 - f.f16 - f.f17 + f.f18) }
@@ -221,18 +221,18 @@ ventCells := range 0 cells |> filter (\i -> nth (vlist kind) i == 1)
 carry u s dots :=
   let moved = dots |> map (\d -> let i = at (floor d.x) (floor d.y) (floor d.z) in
       { x = d.x + nth (vlist u.x) i * s.perFrame, y = d.y + nth (vlist u.y) i * s.perFrame, z = d.z + nth (vlist u.z) i * s.perFrame, age = d.age + 1 }) in
-  let kept = moved |> filter (\d -> d.age < 1500 && nth (vlist s.world.solid) (at (floor d.x) (floor d.y) (floor d.z)) < 0.5
-      && nth (vlist kind) (at (floor d.x) (floor d.y) (floor d.z)) < 1.5) in
-  let every = max 1 (round (3 / s.perFrame)) in
-  let fresh = if s.frames % every == 0 then ventCells |> filter (\i -> (i + s.frames) % 2 == 0) |> map (\i ->
-      let p = seedAt i in { x = p.x + 0.3 * sin (s.frames * 1.7 + i), y = p.y, z = p.z - 0.2, age = 0 }) else [] in
+  kept := moved |> filter (\d -> d.age < 1500 && nth (vlist s.world.solid) (at (floor d.x) (floor d.y) (floor d.z)) < 0.5
+      && nth (vlist kind) (at (floor d.x) (floor d.y) (floor d.z)) < 1.5)
+  every := max 1 (round (3 / s.perFrame))
+  fresh := if s.frames % every == 0 then ventCells |> filter (\i -> (i + s.frames) % 2 == 0) |> map (\i ->
+      let p = seedAt i in { x = p.x + 0.3 * sin (s.frames * 1.7 + i), y = p.y, z = p.z - 0.2, age = 0 }) else []
   take 1600 (append fresh kept)
 
 stepped s f :=
-  let total = sum (vlist f.f0) in
+  total := sum (vlist f.f0)
   if total != total then { start with unstable = true, perFrame = s.perFrame, processor = s.processor, gen = s.gen + 1 }
   else
-    let u = speeds f in
+    u := speeds f
     { s with flow = f, steps = s.steps + s.perFrame, frames = s.frames + 1,
       shares = if s.frames % 6 == 0 then range 1 8 |> map (\k -> shareIn k s.world f.c) else s.shares,
       dots = if s.smoke then carry u s s.dots else [] }
@@ -260,8 +260,8 @@ volume s := let fresh = s.look == "Fresh air" in
 
 -- a slice across the apartment, at one height, seen from above
 slice s :=
-  let z = s.height in
-  let at2 j = j + cols * rows * z in
+  z := s.height
+  at2 j := j + cols * rows * z
   let solid = vlist s.world.solid in let c = vlist s.flow.c in let k = vlist kind in
   let shade f g h = range 0 (cols * rows) |> map (\j -> let i = at2 j in
       if solid[i] > 0.5 then 0.82 else if k[i] > 1.5 then f else if k[i] > 0.5 then g else h (c[i])) in

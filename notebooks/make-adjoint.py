@@ -60,10 +60,10 @@ At the end, dJ/dκ = (T<sub>3</sub> − 60) · s<sub>3</sub>. In code, one line 
 """)
 n.code(r"""
 forwards kappa :=
-  let ts = cooling kappa in
-  let s1 = 0 - (ts[0] - room) in
-  let s2 = (1 - kappa) * s1 - (ts[1] - room) in
-  let s3 = (1 - kappa) * s2 - (ts[2] - room) in
+  ts := cooling kappa
+  s1 := 0 - (ts[0] - room)
+  s2 := (1 - kappa) * s1 - (ts[1] - room)
+  s3 := (1 - kappa) * s2 - (ts[2] - room)
   (ts[3] - reading) * s3
 forwards 0.1
 """)
@@ -80,10 +80,10 @@ dJ/dκ = λ<sub>1</sub> · (−(T<sub>0</sub> − 20)) + λ<sub>2</sub> · (−(
 """)
 n.code(r"""
 backwards kappa :=
-  let ts = cooling kappa in
-  let l3 = ts[3] - reading in
-  let l2 = (1 - kappa) * l3 in
-  let l1 = (1 - kappa) * l2 in
+  ts := cooling kappa
+  l3 := ts[3] - reading
+  l2 := (1 - kappa) * l3
+  l1 := (1 - kappa) * l2
   l1 * (0 - (ts[0] - room)) + l2 * (0 - (ts[1] - room)) + l3 * (0 - (ts[2] - room))
 { forwards = forwards 0.1, backwards = backwards 0.1, quirisDerivative = derivative misfit 0.1 }
 """)
@@ -117,11 +117,11 @@ One backward run gives all 30 slopes. Here it is beside quiri's `gradient`:
 """)
 n.code(r"""
 adjointGradient kappas :=
-  let ts = temps kappas in
-  let back = range 0 31 |> reverse |> foldl (\s k ->
-    let residual = ts[k] - readings[k] in
+  ts := temps kappas
+  back := range 0 31 |> reverse |> foldl (\s k ->
+    residual := ts[k] - readings[k]
     if k == 30 then { lam = residual, slopes = [] }
-    else { lam = (1 - kappas[k]) * s.lam + residual, slopes = [s.lam * (0 - (ts[k] - room))] ++ s.slopes }) { lam = 0, slopes = [] } in
+    else { lam = (1 - kappas[k]) * s.lam + residual, slopes = [s.lam * (0 - (ts[k] - room))] ++ s.slopes }) { lam = 0, slopes = [] }
   back.slopes
 
 byHand := adjointGradient everyMinute
@@ -174,7 +174,7 @@ source := spike 10
 receiver := spike 50
 
 fields q :=
-  let d = vmap (\c -> r * r * c) q in
+  d := vmap (\c -> r * r * c) q
   range 1 steps |> scanl (\s k -> { prev = s.cur, cur = 2 * s.cur - s.prev + times d (mulSparse lapl s.cur) + ricker k * source }) { prev = zero, cur = zero }
     |> map .cur
 record q := fields q |> map (dot receiver)
@@ -215,9 +215,9 @@ the product, cell by cell and summed over time, of the backward wavefield with t
 """)
 n.code(r"""
 adjoint q :=
-  let d = vmap (\c -> r * r * c) q in
-  let us = fields q in
-  let residual = zip (us |> map (dot receiver)) observed |> map (.fst - .snd) in
+  d := vmap (\c -> r * r * c) q
+  us := fields q
+  residual := zip (us |> map (dot receiver)) observed |> map (.fst - .snd)
   range 0 (length us) |> reverse |> foldl (\s k ->
     { grad = s.grad + times s.l1 (r * r * mulSparse lapl (us[k])),
       l1 = 2 * s.l1 - s.l2 + mulSparse lapl (times d s.l1) + residual[k] * receiver,
@@ -277,20 +277,20 @@ A survey is a set of sources, a **mask** that is 1 at the seismometers and 0 els
 n.code(r"""
 steps2 := 170
 fields2 q src :=
-  let d = vmap (\c -> r * r * c) q in
+  d := vmap (\c -> r * r * c) q
   range 1 steps2 |> scanl (\s k -> { prev = s.cur, cur = 2 * s.cur - s.prev + times d (mulSparse lapl2 s.cur) + vmap (\x -> ricker k * x) src }) { prev = zero2, cur = zero2 }
     |> map .cur
 survey srcs mask window := { sources = srcs, mask = mask, window = window, data = srcs |> map (\src -> fields2 truth src |> map (times mask)) }
 
 misfitAndGradient sv q :=
-  let d = vmap (\c -> r * r * c) q in
+  d := vmap (\c -> r * r * c) q
   let one src obs =
-    let us = fields2 q src in
-    let residual = zip (range 0 (length us)) (zip us obs) |> map (\p -> if sv.window p.fst then times sv.mask p.snd.fst - p.snd.snd else zero2) in
-    let back = range 0 (length us) |> reverse |> foldl (\s k ->
+    us := fields2 q src
+    residual := zip (range 0 (length us)) (zip us obs) |> map (\p -> if sv.window p.fst then times sv.mask p.snd.fst - p.snd.snd else zero2)
+    back := range 0 (length us) |> reverse |> foldl (\s k ->
       { grad = s.grad + times s.l1 (r * r * mulSparse lapl2 (us[k])),
         l1 = 2 * s.l1 - s.l2 + mulSparse lapl2 (times d s.l1) + residual[k],
-        l2 = s.l1 }) { grad = zero2, l1 = zero2, l2 = zero2 } in
+        l2 = s.l1 }) { grad = zero2, l1 = zero2, l2 = zero2 }
     { misfit = residual |> map (\v -> dot v v / 2) |> sum, grad = back.grad } in
   zip sv.sources sv.data |> map (\p -> one p.fst p.snd)
     |> foldl (\a b -> { misfit = a.misfit + b.misfit, grad = a.grad + b.grad }) { misfit = 0, grad = zero2 }
@@ -332,14 +332,14 @@ n.code(r"""
 between := onGrid (\x y -> if x > 8 && x < 32 then 1 else 0)
 smooth v := v + 0.2 * mulSparse lapl2 v
 improve sv s it :=
-  let mg = misfitAndGradient sv s.q in
-  let g = smooth (smooth (smooth (times between mg.grad))) in
-  let big = vlist g |> map abs |> maximum in
-  let p = vmap (\x -> 0 - 0.1 * x / big) g in
-  let trial = misfitOnly sv (s.q + p) in
-  let slope = dot mg.grad p in
-  let a = 0 - slope / (2 * (trial - mg.misfit - slope)) in
-  let step = if a > 0 && a < 3 then a else 0.5 in
+  mg := misfitAndGradient sv s.q
+  g := smooth (smooth (smooth (times between mg.grad)))
+  big := vlist g |> map abs |> maximum
+  p := vmap (\x -> 0 - 0.1 * x / big) g
+  trial := misfitOnly sv (s.q + p)
+  slope := dot mg.grad p
+  a := 0 - slope / (2 * (trial - mg.misfit - slope))
+  step := if a > 0 && a < 3 then a else 0.5
   { q = s.q + vmap (\x -> step * x) p, history = s.history ++ [{ round = it, misfit = mg.misfit }] }
 result := range 0 15 |> foldl (improve full) { q = uniform, history = [] }
 plot [line .round .misfit result.history] |> logY |> titled "Misfit" "summed over the four sources" |> xLabel "round" |> yLabel "J"
@@ -388,13 +388,13 @@ The adjoint of one step u<sub>k+1</sub> = u<sub>k</sub> + Δt f(u<sub>k</sub>) i
 n.code(r"""
 plus a b := zip a b |> map (.fst + .snd)
 adjointLorenz u0 :=
-  let us = runL 120 u0 in
+  us := runL 120 u0
   range 0 121 |> reverse |> foldl (\lam k ->
-    let u = us[k] in
+    u := us[k]
     let x = u[0] in let y = u[1] in let z = u[2] in
     let a = lam[0] in let b = lam[1] in let c = lam[2] in
-    let back = [a + dtl * (0 - 10 * a + (28 - z) * b + y * c), b + dtl * (10 * a - b + x * c), c + dtl * (0 - x * b - 8 / 3 * c)] in
-    let residual = if observedAt k then zip u (observations[k]) |> map (.fst - .snd) else [0, 0, 0] in
+    back := [a + dtl * (0 - 10 * a + (28 - z) * b + y * c), b + dtl * (10 * a - b + x * c), c + dtl * (0 - x * b - 8 / 3 * c)]
+    residual := if observedAt k then zip u (observations[k]) |> map (.fst - .snd) else [0, 0, 0]
     plus back residual) [0, 0, 0]
 
 firstGuess := [2, -0.5, 22]
@@ -441,13 +441,13 @@ The adjoint has two variables per day, λ<sub>S</sub> and λ<sub>I</sub>. Workin
 """)
 n.code(r"""
 adjointEpidemic bs :=
-  let sts = states bs in
-  let back = range 0 days |> reverse |> foldl (\acc k ->
-    let st = sts[k] in
-    let b = bs[k] in
-    let w = 0 - acc.ls + acc.li + weight * (b * st.s * st.i - reported[k]) in
-    { ls = acc.ls + b * st.i * w, li = (1 - gamma) * acc.li + b * st.s * w, grad = [st.s * st.i * w] ++ acc.grad }) { ls = 0, li = 0, grad = [] } in
-  let penalty k = 2000 * ((if k > 0 then bs[k] - bs[k - 1] else 0) - (if k < days - 1 then bs[k + 1] - bs[k] else 0)) in
+  sts := states bs
+  back := range 0 days |> reverse |> foldl (\acc k ->
+    st := sts[k]
+    b := bs[k]
+    w := 0 - acc.ls + acc.li + weight * (b * st.s * st.i - reported[k])
+    { ls = acc.ls + b * st.i * w, li = (1 - gamma) * acc.li + b * st.s * w, grad = [st.s * st.i * w] ++ acc.grad }) { ls = 0, li = 0, grad = [] }
+  penalty k := 2000 * ((if k > 0 then bs[k] - bs[k - 1] else 0) - (if k < days - 1 then bs[k + 1] - bs[k] else 0))
   zip (range 0 days) back.grad |> map (\p -> p.snd + penalty p.fst)
 
 flatStart := range 0 days |> map (\-> 0.2)

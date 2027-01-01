@@ -10,15 +10,15 @@ mean xs := sum xs / length xs
 -- the middle value
 median : (xs : List Num<u> where length xs > 0) -> Num<u>
 median xs :=
-  let s = sortBy (\x -> x) xs in
-  let n = length xs in
-  let m = floor (n / 2) in
+  s := sortBy (\x -> x) xs
+  n := length xs
+  m := floor (n / 2)
   if n % 2 == 1 then s[m] else (s[m - 1] + s[m]) / 2
 
 -- the sample variance
 variance : (xs : List Num<u> where length xs > 1) -> Num<u^2> >= 0
 variance xs :=
-  let m = mean xs in
+  m := mean xs
   sum (map (\x -> (x - m) ^ 2) xs) / (length xs - 1)
 
 -- the sample standard deviation
@@ -28,18 +28,18 @@ sd xs := sqrt (variance xs)
 -- the value below which a share q of the values lie (0 the smallest, 1 the largest)
 quantile : (q : 0 <= Num <= 1) -> (xs : List Num<u> where length xs > 0) -> Num<u>
 quantile q xs :=
-  let s = sortBy (\x -> x) xs in
-  let i = q * (length xs - 1) in
-  let lo = floor i in
-  let hi = ceil i in
+  s := sortBy (\x -> x) xs
+  i := q * (length xs - 1)
+  lo := floor i
+  hi := ceil i
   s[lo] + (s[hi] - s[lo]) * (i - lo)
 
 -- the Pearson correlation of two lists of the same length
 correlation : (xs : List Num<u>) -> (ys : List Num<v> where length ys == length xs && length xs > 1) -> -1 <= Num <= 1
 correlation xs ys :=
-  let mx = mean xs in
-  let my = mean ys in
-  let sxy = sum (map (\p -> (p.fst - mx) * (p.snd - my)) (zip xs ys)) in
-  let sxx = sum (map (\x -> (x - mx) ^ 2) xs) in
-  let syy = sum (map (\y -> (y - my) ^ 2) ys) in
+  mx := mean xs
+  my := mean ys
+  sxy := sum (map (\p -> (p.fst - mx) * (p.snd - my)) (zip xs ys))
+  sxx := sum (map (\x -> (x - mx) ^ 2) xs)
+  syy := sum (map (\y -> (y - my) ^ 2) ys)
   max (0 - 1) (min 1 (sxy / sqrt (sxx * syy)))

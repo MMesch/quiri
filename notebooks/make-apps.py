@@ -93,7 +93,7 @@ chosen s := penguins |> filter (matches s.island .island && matches s.species .s
 
 fit xs ys :=
   if length xs > 1 && length ys == length xs then
-    let b = correlation xs ys * sd ys / sd xs in
+    b := correlation xs ys * sd ys / sd xs
     Some { a = mean ys - b * mean xs, b = b, r = correlation xs ys }
   else None
 """)
@@ -102,17 +102,17 @@ The view: controls at the side (on a phone they fold under a "Controls" bar), nu
 """)
 n.code("""
 explore s :=
-  let ps = chosen s in
-  let xs = map (pick s.x) ps in
-  let ys = map (pick s.y) ps in
-  let dots = chart.pointsBy (pick s.x) (pick s.y) (.species) ps in
-  let numbers = match fit xs ys with
+  ps := chosen s
+  xs := map (pick s.x) ps
+  ys := map (pick s.y) ps
+  dots := chart.pointsBy (pick s.x) (pick s.y) (.species) ps
+  numbers := match fit xs ys with
     | Some f -> [ ui.stat "Penguins" (length ps), ui.stat "Correlation" (fmt 2 f.r),
                   ui.stat ("Slope (" ++ unitOf s.y ++ " per " ++ unitOf s.x ++ ")") (fmt 2 f.b) ]
-    | None   -> [ ui.stat "Penguins" (length ps), ui.note "Too few penguins to fit a line." ] in
-  let lines = match fit xs ys with
+    | None   -> [ ui.stat "Penguins" (length ps), ui.note "Too few penguins to fit a line." ]
+  lines := match fit xs ys with
     | Some f -> [dots, chart.curve (f.a + f.b * it) (minimum xs) (maximum xs)]
-    | None   -> [dots] in
+    | None   -> [dots]
   ui.page "Palmer penguins"
     [ ui.choose "Island" ["All", "Biscoe", "Dream", "Torgersen"] s.island Island,
       ui.choose "Species" ["All", "Adelie", "Chinstrap", "Gentoo"] s.species Species,

@@ -75,14 +75,14 @@ n.code("""
 %proofs
 logHistogram : (lo : Num > 0) -> (hi : Num > lo) -> (n : Num >= 1) -> List Num -> List { mass : Num, events : Num, perGeV : Num }
 logHistogram lo hi n xs :=
-  let width = log (hi / lo) / n in
-  let index x = if x > lo then floor (log (x / lo) / width) else -1 in
+  width := log (hi / lo) / n
+  index x := if x > lo then floor (log (x / lo) / width) else -1
   xs
     |> map index
     |> filter (it >= 0 && it < n)
     |> groupBy (it)
     |> map (
-         let a = lo * exp (.key * width) in
+         a := lo * exp (.key * width)
          { mass = a * exp (width / 2), events = length .rows, perGeV = length .rows / (a * (exp width - 1)) })
     |> sortBy .mass
 """)
@@ -118,7 +118,7 @@ n.code("""
 %proofs
 linearHistogram : (lo : Num) -> (hi : Num > lo) -> (n : Num >= 1) -> List Num -> List { mass : Num, events : Num, err : Num }
 linearHistogram lo hi n xs :=
-  let width = (hi - lo) / n in
+  width := (hi - lo) / n
   xs
     |> filter (it >= lo && it < hi)
     |> groupBy (floor ((it - lo) / width))
@@ -157,7 +157,7 @@ n.code("""
 breitWigner : Num -> Num -> Num -> Num >= 0
 breitWigner mz width m :=
   if mz > 0 && width > 0 then
-    let d = m ^ 2 - mz ^ 2 in
+    d := m ^ 2 - mz ^ 2
     (mz * width) ^ 2 / (d ^ 2 + (mz * width) ^ 2)
   else 0
 """)
@@ -208,7 +208,7 @@ n.code("""
 %proofs
 boost : (beta : -1 < Num < 1) -> { e : Num, px : Num, py : Num, pz : Num } -> { e : Num, px : Num, py : Num, pz : Num }
 boost beta p :=
-  let gamma = 1 / sqrt ((1 - beta) * (1 + beta)) in
+  gamma := 1 / sqrt ((1 - beta) * (1 + beta))
   { p with e = gamma * (p.e - beta * p.pz), pz = gamma * (p.pz - beta * p.e) }
 """)
 n.md("""
@@ -216,7 +216,7 @@ The invariance itself is a law about all velocities and all four-vectors. Floati
 """)
 n.code("""
 law massIsInvariant (beta : -1 < Num < 1) (p : { e : Num, px : Num, py : Num, pz : Num }) :
-  let gamma2 = 1 / ((1 - beta) * (1 + beta)) in
+  gamma2 := 1 / ((1 - beta) * (1 + beta))
   abs (dot (boost beta p) (boost beta p) - dot p p) <= 1e-9 * gamma2 * (1 + p.e ^ 2 + p.px ^ 2 + p.py ^ 2 + p.pz ^ 2)
 
 law gammaAtLeastOne (beta : -1 < Num < 1) :

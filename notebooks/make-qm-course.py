@@ -156,8 +156,8 @@ n.code("""
 start := wave (normalize (packet (0.8 * nm) (0.15 * nm) + packet (-0.3 * nm) (0.2 * nm)))
 tiltedStates := eigen tilted
 history := linspace 0 (60 * femtosecond) 61 |> flatMap (\\t ->
-  let a = evolve oscillatorStates start t in
-  let b = evolve tiltedStates start t in
+  a := evolve oscillatorStates start t
+  b := evolve tiltedStates start t
   [ { fs = t / femtosecond, value = expectAt parity a, what = "⟨P⟩, symmetric" },
     { fs = t / femtosecond, value = expectAt parity b, what = "⟨P⟩, tilted" },
     { fs = t / femtosecond, value = expectAt oscillator a / eV, what = "⟨H⟩ (eV), symmetric" },
@@ -183,10 +183,10 @@ For any state, the spreads in position and momentum satisfy σ_x σ_p ≥ ħ/2 (
 n.code("""
 position := onGrid (\\x -> x)
 spread psi :=
-  let p = vmap (it ^ 2) psi in
-  let mean = dot p position in
-  let sx = sqrt (dot p (vmap ((it - mean) ^ 2) position)) in
-  let sp = sqrt (abs (2 * electronMass * expect kinetic psi)) in
+  p := vmap (it ^ 2) psi
+  mean := dot p position
+  sx := sqrt (dot p (vmap ((it - mean) ^ 2) position))
+  sp := sqrt (abs (2 * electronMass * expect kinetic psi))
   sx * sp / hbar
 oscillatorStates |> take 6 |> map (spread .vector)
 """)
@@ -276,9 +276,9 @@ incoming := normalizeWave (onGrid (exp (0 - ((it + 1.3 * nm) / (0.45 * nm)) ^ 2 
 meanEnergy := expectAt (hamiltonian barrier) incoming / eV
 
 frame t :=
-  let w = evolve barrierStates incoming (t * femtosecond) in
-  let d = density w in
-  let rows = vlist points |> zipWith (\\p q -> { x = q.x / nm, density = p / (dx / nm) }) (vlist d) in
+  w := evolve barrierStates incoming (t * femtosecond)
+  d := density w
+  rows := vlist points |> zipWith (\\p q -> { x = q.x / nm, density = p / (dx / nm) }) (vlist d)
   { rows = rows, through = sum (rows |> filter (.x > 0.75) |> map (.density * dx / nm)) }
 
 type Step = At Num
@@ -286,7 +286,7 @@ tunnel := ui.app {
   init = 0,
   update = \\msg t -> match msg with | At v -> v,
   view = \\t ->
-    let f = frame t in
+    f := frame t
     ui.column [
       ui.slider "time (fs)" 0 9 t At,
       ui.grid [ui.stat "average energy (eV)" meanEnergy, ui.stat "through the barrier" (fmt 3 f.through)],

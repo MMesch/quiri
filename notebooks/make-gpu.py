@@ -126,11 +126,11 @@ The step is a definition with an earlier argument already given (`ripple damp`):
 """)
 n.code(r"""
 damp := matchSize like (vec (range 0 cells |> map (\i ->
-  let e = min (min (xOf i) (side - 1 - xOf i)) (min (yOf i) (side - 1 - yOf i)) in
+  e := min (min (xOf i) (side - 1 - xOf i)) (min (yOf i) (side - 1 - yOf i))
   if e > 12 then 1 else 0.96 + 0.04 * e / 12)))
 
 ripple keep w :=
-  let speed = vzip (\k v -> k * v) keep (w.speed + 0.25 * mulSparse lap w.height) in
+  speed := vzip (\k v -> k * v) keep (w.speed + 0.25 * mulSparse lap w.height)
   { speed = speed, height = vzip (\k h -> k * h) keep (w.height + speed) }
 
 -- two stones dropped at once

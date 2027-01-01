@@ -405,8 +405,8 @@ Right triangles with whole-number sides up to 20, written as the question itself
 """)
 n.code(r"""
 triangles n := concat (solutions (failAsEmpty (let a = Pick (range 1 n) in
-  let b = Pick (range a n) in
-  let c = Pick (range b n) in
+  b := Pick (range a n)
+  c := Pick (range b n)
   guard (a ^ 2 + b ^ 2 == c ^ 2);
   { a = a, b = b, c = c })))
 

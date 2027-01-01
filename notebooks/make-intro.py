@@ -47,6 +47,16 @@ hyp a b := sqrt (square a + square b)
 hyp 3 4
 """)
 md("""
+A longer definition gets a block: its own names on indented lines, written like the notebook's, and the result on the last line. Those names are local, seen only inside: how far something falls in `t` seconds.
+""")
+code("""
+fallen t :=
+  g := 9.81
+  half := g / 2
+  half * t ^ 2
+fallen 3
+""")
+md("""
 `|>` passes a value into the next function, so a computation reads top to bottom. `(it ^ 2 > 20)` is a short function: `it` is the value it is given. Written out, it is `\\n -> n ^ 2 > 20`, an anonymous function with a named parameter.
 """)
 code("""

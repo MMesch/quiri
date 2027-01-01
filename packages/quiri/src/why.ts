@@ -45,7 +45,13 @@ export class Provenance {
   step(name: string): string | undefined {
     const o = this.origins.get(name);
     if (!o) return undefined;
-    return `${o.kind === 'bind' ? '<-' : ':='} ${shorten(o.src.replace(/^[^]*?(:=|<-)\s*/, ''), 90)}`;
+    const rest = o.src.replace(/^[^]*?(:=|<-)/, '');
+    // a block (locals on their own lines, then the result): the locals, then what it gives
+    const lines = /^[ \t]*\n/.test(rest)
+      ? rest.trim().split('\n').map(l => l.trim()).filter(Boolean)
+      : [rest.trim()];
+    const text = lines.length > 1 && /:=/.test(lines[0]) ? `${lines.slice(0, -1).join(', ')}, then ${lines[lines.length - 1]}` : lines.join(' ');
+    return `${o.kind === 'bind' ? '<-' : ':='} ${shorten(text, 90)}`;
   }
 
   /** The whole tree, as text; show(v) gives a short form of a value. */

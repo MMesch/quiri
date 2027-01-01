@@ -50,17 +50,17 @@ integrated exactly by Gauss quadrature at 2 × 2 × 2 points (ξ = ±1/√3). Th
 n.code(r"""
 gaussPoints := let g = 1 / sqrt 3 in corners |> map ({ x = .x * g, y = .y * g, z = .z * g })
 brickStiffness mat h :=
-  let l = lame mat in
-  let jac = h.x * h.y * h.z / 8 in
-  let dirs = [0, 1, 2] in
+  l := lame mat
+  jac := h.x * h.y * h.z / 8
+  dirs := [0, 1, 2]
   range 0 8 |> flatMap (\i -> dirs |> flatMap (\p -> range 0 8 |> flatMap (\j -> dirs |> map (\q ->
-    let ci = corners[i] in
-    let cj = corners[j] in
-    let k = gaussPoints |> map (\g ->
-      let gi = grad h ci g in
-      let gj = grad h cj g in
+    ci := corners[i]
+    cj := corners[j]
+    k := gaussPoints |> map (\g ->
+      gi := grad h ci g
+      gj := grad h cj g
       (l.lambda * along gi p * along gj q + l.mu * along gi q * along gj p
-        + (if p == q then l.mu * (gi.x * gj.x + gi.y * gj.y + gi.z * gj.z) else 0 * l.mu)) * jac) |> sum in
+        + (if p == q then l.mu * (gi.x * gj.x + gi.y * gj.y + gi.z * gj.z) else 0 * l.mu)) * jac) |> sum
     { i = i, p = p, j = j, q = q, value = k }))))
 """)
 n.code(r"""
@@ -88,11 +88,11 @@ n.md(r"""
 """)
 n.code(r"""
 assembleWith mat m held :=
-  let k = brickStiffness mat m.h in
-  let n = 3 * (m.nx + 1) * (m.ny + 1) * (m.nz + 1) in
-  let entries = bricksOf m |> flatMap (\e -> k |> map ({ row = 3 * cornerNode m e (nth corners .i) + .p, col = 3 * cornerNode m e (nth corners .j) + .q, value = .value })) in
-  let free = entries |> filter (not (held .row) && not (held .col)) in
-  let ones = range 0 n |> filter held |> map ({ row = it, col = it, value = 1 * newton / meter }) in
+  k := brickStiffness mat m.h
+  n := 3 * (m.nx + 1) * (m.ny + 1) * (m.nz + 1)
+  entries := bricksOf m |> flatMap (\e -> k |> map ({ row = 3 * cornerNode m e (nth corners .i) + .p, col = 3 * cornerNode m e (nth corners .j) + .q, value = .value }))
+  free := entries |> filter (not (held .row) && not (held .col))
+  ones := range 0 n |> filter held |> map ({ row = it, col = it, value = 1 * newton / meter })
   sparse n (append free ones)
 assemble m := assembleWith steel m (floor (it / 3) % (m.nx + 1) == 0)
 """)
@@ -104,7 +104,7 @@ share m nd := (if nd.iy == 0 || nd.iy == m.ny then 1 else 2) * (if nd.iz == 0 ||
 endNodes m := nodesOf m |> filter (.ix == m.nx)
 loads m f := let ns = nodesOf m in
   vec (range 0 (3 * length ns) |> map (\d ->
-    let nd = nth ns (floor (d / 3)) in
+    nd := nth ns (floor (d / 3))
     if nd.ix == m.nx then share m nd * along (f nd) (d % 3) else 0 * newton))
 """)
 n.md(r"""
@@ -163,7 +163,7 @@ How much does each cross-section turn? For the nodes at one x, the angle that be
 """)
 n.code(r"""
 angleAt m u ix := let us = vlist u in
-  let ns = nodesOf m |> filter (.ix == ix) in
+  ns := nodesOf m |> filter (.ix == ix)
   sum (ns |> map (.y * us[3 * .id + 2] - .z * us[3 * .id + 1])) / sum (ns |> map (.y ^ 2 + .z ^ 2))
 saintVenant := torque / ((lame steel).mu * 0.1406 * bar.width ^ 4)
 middle := (angleAt fine twisted 30 - angleAt fine twisted 10) / (20 * fine.h.x)
@@ -185,11 +185,11 @@ The strain in a brick, from its corners' displacements, at its centre: ε_pq = �
 n.code(r"""
 centre := { x = 0, y = 0, z = 0 }
 vonMises m u e := let us = vlist u in
-  let l = lame steel in
-  let disp c p = us[3 * cornerNode m e c + p] in
+  l := lame steel
+  disp c p := us[3 * cornerNode m e c + p]
   let strain p q = corners |> map (let g = grad m.h it centre in (along g q * disp it p + along g p * disp it q) / 2) |> sum in
-  let tr = strain 0 0 + strain 1 1 + strain 2 2 in
-  let s p q = 2 * l.mu * strain p q + (if p == q then l.lambda * tr else 0 * l.lambda) in
+  tr := strain 0 0 + strain 1 1 + strain 2 2
+  s p q := 2 * l.mu * strain p q + (if p == q then l.lambda * tr else 0 * l.lambda)
   sqrt (((s 0 0 - s 1 1) ^ 2 + (s 1 1 - s 2 2) ^ 2 + (s 2 2 - s 0 0) ^ 2) / 2 + 3 * (s 0 1 ^ 2 + s 1 2 ^ 2 + s 2 0 ^ 2))
 """)
 n.md(r"""
@@ -201,10 +201,10 @@ onSurface m e f := let i = along e f.axis in let top = if f.axis == 0 then m.nx 
   (f.side == -1 && i == 0) || (f.side == 1 && i == top - 1)
 faceCorners f := corners |> filter (along it f.axis == f.side)
 picture m u scale :=
-  let us = vlist u in
-  let ns = nodesOf m in
-  let quads = bricksOf m |> flatMap (\e -> faces |> filter (onSurface m e) |> map (\f -> { e = e, f = f })) in
-  let stress = quads |> map (vonMises m u .e / (10 ^ 6 * pascal)) in
+  us := vlist u
+  ns := nodesOf m
+  quads := bricksOf m |> flatMap (\e -> faces |> filter (onSurface m e) |> map (\f -> { e = e, f = f }))
+  stress := quads |> map (vonMises m u .e / (10 ^ 6 * pascal))
   let place c e = let nd = ns[cornerNode m e c] in let k = nd.id in
     { x = (nd.x + scale * us[3 * k]) / meter, y = (nd.y + scale * us[3 * k + 1]) / meter, z = (nd.z + scale * us[3 * k + 2]) / meter } in
   let order f = let cs = faceCorners f in
@@ -228,8 +228,8 @@ n.code(r"""
 type Show = Case Str | Scale Num
 
 barView s :=
-  let u = if s.load == "bending" then bent else twisted in
-  let pic = picture fine u s.scale in
+  u := if s.load == "bending" then bent else twisted
+  pic := picture fine u s.scale
   ui.page "A steel bar, 1 m"
     [ ui.choose "Load" ["bending", "torsion"] s.load Case,
       ui.slider "Magnified" 1 200 s.scale Scale ]
@@ -307,11 +307,11 @@ dt := 0.004 * second
 receivers := groundNodes |> filter (.iy == 0 && .iz == quake.nz)
 times v w := vzip (\a b -> a * b) v w
 step s k :=
-  let t = k * dt in
-  let force = (10 ^ 9 * newton * ricker (4 * hertz) (0.3 * second) t) * atSource in
-  let accel = vzip (\f mm -> f / mm) (force - mulSparse groundK s.cur) mass in
-  let next = times sponge (2 * s.cur - times sponge s.prev + dt ^ 2 * accel) in
-  let us = vlist next in
+  t := k * dt
+  force := (10 ^ 9 * newton * ricker (4 * hertz) (0.3 * second) t) * atSource
+  accel := vzip (\f mm -> f / mm) (force - mulSparse groundK s.cur) mass
+  next := times sponge (2 * s.cur - times sponge s.prev + dt ^ 2 * accel)
+  us := vlist next
   { prev = s.cur, cur = next,
     trace = append s.trace [receivers |> map ({ x = .x, t = t, uz = us[3 * .id + 2] })],
     frames = if k % 25 == 0 then append s.frames [{ t = t, u = next }] else s.frames }
@@ -336,7 +336,7 @@ A number to check: when each seismometer from 0.6 to 1.8 km from the source saw 
 """)
 n.code(r"""
 peaks := receivers |> filter (.x - sourceX >= 600 * meter && .x - sourceX <= 1800 * meter) |> map (\nd ->
-  let col = run.trace |> map (it[nd.ix]) in
+  col := run.trace |> map (it[nd.ix])
   { x = nd.x, t = (first (sortBy (0 - abs .uz / mm) col)).t })
 fitSlope ps := correlation (map .x ps) (map .t ps) * sd (map .t ps) / sd (map .x ps)
 { measured = 1 / fitSlope peaks, rayleigh = xi * (speeds rock).s }
@@ -351,9 +351,9 @@ The slice seen from the front, moved by its displacements (magnified) and colour
 n.code(r"""
 peak := run.frames |> map (\f -> maximum (map abs (vlist f.u))) |> maximum
 wavePicture f magnify :=
-  let us = vlist f.u in
-  let front = groundNodes |> filter (.iy == 0) in
-  let k = magnify * 100 * meter / peak in
+  us := vlist f.u
+  front := groundNodes |> filter (.iy == 0)
+  k := magnify * 100 * meter / peak
   { points = front |> map ({ x = (.x + k * us[3 * .id]) / km, y = 0, z = (.z + k * us[3 * .id + 2]) / km }),
     triangles = range 0 quake.nz |> flatMap (\j -> range 0 quake.nx |> flatMap (let a = it + (quake.nx + 1) * j in [{ a = a, b = a + 1, c = a + quake.nx + 2 }, { a = a, b = a + quake.nx + 2, c = a + quake.nx + 1 }])),
     values = front |> map (us[3 * .id + 2] / mm) }
@@ -366,7 +366,7 @@ n.code(r"""
 type Frame = At Num | Magnify Num
 
 waveView s :=
-  let f = run.frames[s.frame] in
+  f := run.frames[s.frame]
   ui.page "Seismic waves"
     [ ui.slider "Time (tenths of a second)" 0 (length run.frames - 1) s.frame At,
       ui.slider "Magnified" 0.2 3 s.magnify Magnify ]

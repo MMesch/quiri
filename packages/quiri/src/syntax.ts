@@ -379,9 +379,79 @@ function rightmost(e: Expr): Expr {
 /** types whose first arguments are sizes */
 const SIZED: Record<string, number> = { Vec: 1, Matrix: 2, Size: 1 };
 
+/** Local definitions written as lines of a block, the same way as in a notebook:
+ *    hyp p q :=
+ *      s := p * p + q * q
+ *      sqrt s
+ *  become let s = p * p + q * q in sqrt s. A line is such a definition when it starts with a name (or a pattern)
+ *  and := , and sits indented under a line that holds := or ends in = : -> in then else ( ; its value ends where the
+ *  next line at its own indentation starts, and that line is what comes after. (Under a `Shape is Shaped =` or a
+ *  class, indented definitions stay what they are.) */
+const OPEN = new Set(['(', '[', '{']),
+  CLOSE = new Set([')', ']', '}']),
+  BLOCK_AFTER = new Set([':=', '=', ':', '->', 'in', 'then', 'else', '(']),
+  HOLDS_DEFS = new Set(['class', 'instance', 'type', 'effect', 'handler']);
+export function blockLets(t: Tok[]): Tok[] {
+  if (!t.some((x, i) => x.v === ':=' && i > 0 && t[i - 1].at.line !== t[0].at.line)) return t; // the usual case
+  const first = (i: number) => i > 0 && t[i].k !== 'eof' && t[i].at.line > t[i - 1].at.line;
+  const before = new Map<number, Tok[]>(),
+    swap = new Map<number, Tok>();
+  for (let i = 1; i < t.length; i++) {
+    if (!first(i) || t[i].at.col <= t[0].at.col) continue;
+    const col = t[i].at.col;
+    // := on this line, outside brackets
+    let eq = -1;
+    for (let j = i, d = 0; j < t.length && t[j].at.line === t[i].at.line && t[j].k !== 'eof'; j++) {
+      if (t[j].k === 'op' && OPEN.has(t[j].v)) d++;
+      else if (t[j].k === 'op' && CLOSE.has(t[j].v)) d--;
+      else if (d === 0 && t[j].v === ':=') {
+        eq = j;
+        break;
+      }
+    }
+    if (eq < 0) continue;
+    // the line above it, one indentation level out
+    let up = i - 1;
+    while (up > 0 && !(first(up) && t[up].at.col < col)) up--;
+    let hasDef = false,
+      owns = false, // a line that holds definitions of its own: Shape is Shaped =, class, instance, type, effect
+      j = up;
+    for (; j + 1 < t.length && t[j + 1].k !== 'eof' && t[j + 1].at.line === t[up].at.line; j++) {
+      hasDef ||= t[j].v === ':=';
+      owns ||= (t[j].v === 'is' && t[j].k === 'id') || (t[j].k === 'kw' && HOLDS_DEFS.has(t[j].v));
+    }
+    if (owns || (!hasDef && t[j].v !== ':=' && !BLOCK_AFTER.has(t[j].v))) continue;
+    // where its value ends: the next line at this indentation (or further out), or a bracket closing around it
+    let end = eq + 1;
+    for (let d = 0; end < t.length; end++) {
+      const x = t[end];
+      if (x.k === 'eof' || (d === 0 && first(end) && x.at.col <= col)) break;
+      if (x.k === 'op' && OPEN.has(x.v)) d++;
+      else if (x.k === 'op' && CLOSE.has(x.v) && --d < 0) break;
+    }
+    const x = t[end];
+    if (!(x && x.k !== 'eof' && first(end) && x.at.col === col))
+      throw new QuiriError(
+        `after ${t[i].v} := … comes what the block gives: a line below it, at the same indentation as ${t[i].v}`,
+        t[i].at
+      );
+    const virt = (v: string, k: TokKind, at: Tok): Tok => ({ k, v, at: at.at, s: at.s, e: at.s });
+    (before.get(i) ?? before.set(i, []).get(i)!).push(virt('let', 'kw', t[i]));
+    swap.set(eq, { ...t[eq], v: '=' });
+    (before.get(end) ?? before.set(end, []).get(end)!).unshift(virt('in', 'kw', t[end]));
+  }
+  if (!swap.size) return t;
+  const out: Tok[] = [];
+  t.forEach((x, i) => out.push(...(before.get(i) ?? []), swap.get(i) ?? x));
+  return out;
+}
+
 export class Parser {
   private i = 0;
-  constructor(private t: Tok[]) {}
+  private t: Tok[];
+  constructor(t: Tok[]) {
+    this.t = blockLets(t);
+  }
 
   private get p(): Tok {
     return this.t[this.i];

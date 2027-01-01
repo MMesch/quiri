@@ -296,6 +296,10 @@ Not done yet: precompiled packages, an index, version resolution between package
   `substring`, `entry`, `row` or `column` by the indexed type, in place, wrapped in `let $ixN = …` unless the target is
   a plain name; `indexText` keeps what `$ixN` stands for, for messages, and `showExpr` prints `nth xs i` as `xs[i]`.
   Codegen and the verifier never see `index`. Bounds checks run through `$rt.ix`/`$rt.cut`.
+- Blocks (`f x :=` then indented `s := …` lines, then the result) are a token pass before parsing, `blockLets`
+  (syntax.ts): `s := v` becomes `let s = v` with a virtual `in` where the next line at the same indentation starts.
+  Only under a line holding `:=` or ending in `= : -> in then else (`, never under `X is C =`, class, instance, type
+  or effect heads, whose indented lines are their own definitions. Codegen, checker and verifier only see `let`.
 - Bounds on types (`0 < Num <= 1`, `Num > 0`) are parsed in `typeInner` (`boundBefore`, `boundAfter`) into the same
   `tref` as `where it …`; `boundedType` (types.ts) prints facts back in this form. `Num<m>` needs the `<` attached.
   Chained comparisons (`a < b <= c`) become `a < b && b <= c` in the parser (the middle cloned).

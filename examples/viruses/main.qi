@@ -84,10 +84,10 @@ spool := [29, 23, 17, 11] |> flatMap (\r -> range 0 230 |> map (\i -> let t = i 
   let a = i * 0.9 + r in v3 (r * squeeze * cos a) y (r * squeeze * sin a)))
 sheathRings := range 0 24 |> map (\k -> at (v3 0 (0 - 58 + 3.8 * k) 0) up 1)
 legs := range 0 6 |> flatMap (\k -> let a = k * pi / 3 + 0.3 in
-  let base = v3 (20 * cos a) (0 - 66) (20 * sin a) in
-  let d1 = unit (v3 (0.78 * cos a) (0 - 0.3) (0.78 * sin a)) in
-  let knee = plus base (times 78 d1) in
-  let d2 = unit (v3 (0.45 * cos a) (0 - 0.9) (0.45 * sin a)) in
+  base := v3 (20 * cos a) (0 - 66) (20 * sin a)
+  d1 := unit (v3 (0.78 * cos a) (0 - 0.3) (0.78 * sin a))
+  knee := plus base (times 78 d1)
+  d2 := unit (v3 (0.45 * cos a) (0 - 0.9) (0.45 * sin a))
   [at base d1 1, at knee d2 1])
 shortFibres := range 0 6 |> map (\k -> let a = k * pi / 3 in at (v3 (14 * cos a) (0 - 70) (14 * sin a)) (unit (v3 (0 - 0.4 * cos a) (0 - 1) (0 - 0.4 * sin a))) 1)
 whiskers := range 0 6 |> map (\k -> let a = k * pi / 3 + 0.5 in at (v3 (8 * cos a) 31 (8 * sin a)) (unit (v3 (cos a) 0.35 (sin a))) 1)
@@ -150,7 +150,7 @@ influenza := {
 covR := 42
 covPoints := spread 26
 spikes := range 0 26 |> map (\i -> let d = covPoints[i] in
-  let tilt = unit (plus d (v3 (0.35 * (noise i - 0.5)) (0.35 * (noise (i + 50) - 0.5)) (0.35 * (noise (i + 90) - 0.5)))) in
+  tilt := unit (plus d (v3 (0.35 * (noise i - 0.5)) (0.35 * (noise (i + 50) - 0.5)) (0.35 * (noise (i + 90) - 0.5))))
   at (times covR d) tilt 1)
 mDots := spread 340 |> map (\d -> at (times (covR + 0.6) d) d 1)
 eDots := range 0 6 |> map (\i -> let d = unit (plus (nth (spread 6) i) (v3 0.2 0.4 0.1)) in at (times (covR + 0.4) d) d 1)

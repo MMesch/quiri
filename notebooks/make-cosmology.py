@@ -84,13 +84,13 @@ Two facts here are beyond the solver: that every distance is positive (each is a
 """)
 n.code("""
 fitOffset ds :=
-  let rows = zipWith (\\s d -> { w = 1 / s.sigma ^ 2, r = s.mu - 5 * log10 d }) sorted ds in
-  let offset = sum (map (.w * .r) rows) / sum rows.w in
+  rows := zipWith (\\s d -> { w = 1 / s.sigma ^ 2, r = s.mu - 5 * log10 d }) sorted ds
+  offset := sum (map (.w * .r) rows) / sum rows.w
   { offset, chi2 = sum (map (.w * (.r - offset) ^ 2) rows) }
 
 fitFlat : (om : 0 < Num <= 1) -> { offset : Num, chi2 : Num }
 fitFlat om :=
-  let chi = flat om (comoving redshifts) in
+  chi := flat om (comoving redshifts)
   fitOffset (zipWith (\\s c -> (1 + s.z) * c) sorted (drop 1 chi))
 """)
 n.md("""
@@ -126,8 +126,8 @@ empty z := 5 * log10 (z * (1 + z / 2))
 
 modelCurve : (om : 0 < Num <= 1) -> List { z : Num, dmu : Num }
 modelCurve om :=
-  let grid = linspace 0 1.5 151 in
-  let chi = flat om (comoving grid) in
+  grid := linspace 0 1.5 151
+  chi := flat om (comoving grid)
   zipWith (\\z c -> { z, dmu = 5 * log10 ((1 + z) * c) - empty z }) (linspace 0.01 1.5 150) (drop 1 chi)
 
 binned offset :=
@@ -171,11 +171,11 @@ The fit returns `None` for a universe without a Big Bang, checking E² at every 
 """)
 n.code("""
 fitCurved om ol :=
-  let mids = zipWith (\\a b -> (a + b) / 2) redshifts (drop 1 redshifts) in
+  mids := zipWith (\\a b -> (a + b) / 2) redshifts (drop 1 redshifts)
   if all (rateSquared om ol it > 0) (append redshifts mids) then
-    let chi = zipWith (\\a b -> (b - a) / 6 * (1 / rate om ol a + 4 / rate om ol ((a + b) / 2) + 1 / rate om ol b)) redshifts (drop 1 redshifts)
-      |> scanl (+) 0 in
-    let ds = zipWith (\\s c -> (1 + s.z) * curved (1 - om - ol) c) sorted (drop 1 chi) in
+    chi := zipWith (\\a b -> (b - a) / 6 * (1 / rate om ol a + 4 / rate om ol ((a + b) / 2) + 1 / rate om ol b)) redshifts (drop 1 redshifts)
+      |> scanl (+) 0
+    ds := zipWith (\\s c -> (1 + s.z) * curved (1 - om - ol) c) sorted (drop 1 chi)
     if all (it > 0) ds then Some (fitOffset ds) else None
   else None
 

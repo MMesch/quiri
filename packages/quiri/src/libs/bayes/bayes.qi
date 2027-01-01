@@ -22,11 +22,11 @@ unwrap o := match o with
 
 -- run results with log weights, made into probabilities that add up to 1
 finish what items :=
-  let mx = maximum (map .lw items) in
+  mx := maximum (map .lw items)
   if mx == minusInfinity then stop (what ++ ": every run was ruled out by the observations (all weights are 0)")
   else
-    let ws = map (\r -> exp (r.lw - mx)) items in
-    let tot = sum ws in
+    ws := map (\r -> exp (r.lw - mx)) items
+    tot := sum ws
     zipWith (\r w -> { p = w / tot, value = r.value }) items ws
 
 equally n vs := map (\v -> { p = 1 / n, value = v }) vs
@@ -38,12 +38,12 @@ advanceTo ws tot t i c last :=
 systematic ws tot u n last j i c acc :=
   if j >= n then acc
   else
-    let at = advanceTo ws tot (u + j / n) i c last in
+    at := advanceTo ws tot (u + j / n) i c last
     systematic ws tot u n last (j + 1) at.i at.c (append acc [at.i])
 
 resampled n ws :=
-  let tot = sum ws in
-  let u = random () / n in
+  tot := sum ws
+  u := random () / n
   systematic ws tot u n (length ws - 1) 0 0 (ws[0] / tot) []
 
 -- ---------------------------------------------------------------- handlers shared by the methods
@@ -60,9 +60,9 @@ weighing := handler (lw = 0)
 tracing old site nv := handler (pos = 0, tr = [], freshLp = 0)
   | return r -> { tr = tr, freshLp = freshLp, done = r.done, value = r.value, fac = r.fac }
   | Sample d ->
-    let keep = pos != site && pos < length old && primal (density d (reveal (old[pos]).value)) > minusInfinity in
-    let v = if pos == site then reveal nv else if keep then reveal (old[pos]).value else draw d in
-    let l = primal (density d v) in
+    keep := pos != site && pos < length old && primal (density d (reveal (old[pos]).value)) > minusInfinity
+    v := if pos == site then reveal nv else if keep then reveal (old[pos]).value else draw d
+    l := primal (density d v)
     resume v with pos = pos + 1, tr = append tr [{ dist = hide d, value = hide v, lp = l, kept = keep }], freshLp = if pos == site || keep then freshLp else freshLp + l
 
 limited k := handler (fc = 0, fac = 0)
@@ -74,7 +74,7 @@ summing := handler (fac = 0)
   | Factor s -> resume () with fac = fac + primal s
 
 traced m old site nv k :=
-  let r = if k == infinity then tracing old site nv (summing (m ())) else tracing old site nv (limited k (m ())) in
+  r := if k == infinity then tracing old site nv (summing (m ())) else tracing old site nv (limited k (m ()))
   { tr = r.tr, value = r.value, done = r.done, score = sum (map .lp r.tr) + r.fac, freshLp = r.freshLp }
 
 -- the log densities of the draws of the old trace that the new one no longer uses
@@ -91,7 +91,7 @@ lpOf e v := primal (density (reveal e.dist) (reveal v))
 firstRun failed m tries :=
   if tries >= 1000 then stop failed
   else
-    let t = traced m [] (0 - 1) (hide ()) infinity in
+    t := traced m [] (0 - 1) (hide ()) infinity
     if t.score > minusInfinity then t else firstRun failed m (tries + 1)
 
 -- ---------------------------------------------------------------- enumerate
@@ -105,10 +105,10 @@ exploring path := handler (pos = 0, taken = [], more = [], lw = 0)
   | Sample d -> match support d with
     | None -> stop ("enumerate needs choices with finitely many outcomes, and " ++ distName d ++ " has infinitely many: use importance, mh or smc")
     | Some sup ->
-      let k = if pos < length path then path[pos] else 0 in
-      let others = if pos >= length path then map (\j -> append taken [j]) (reverse (range 1 (length sup))) else [] in
-      let v = sup[k] in
-      let l = lw + density d v in
+      k := if pos < length path then path[pos] else 0
+      others := if pos >= length path then map (\j -> append taken [j]) (reverse (range 1 (length sup))) else []
+      v := sup[k]
+      l := lw + density d v
       if l == minusInfinity then { value = None, lw = l, more = append more others }
       else resume v with pos = pos + 1, taken = append taken [k], more = append more others, lw = l
 
@@ -116,8 +116,8 @@ enumerating m stack done runs :=
   if length stack == 0 then done
   else if runs >= 200000 then stop "enumerate: more than 200000 paths; use importance, mh or smc"
   else
-    let r = exploring (stack[length stack - 1]) (pruning (m ())) in
-    let rest = append (take (length stack - 1) stack) r.more in
+    r := exploring (stack[length stack - 1]) (pruning (m ()))
+    rest := append (take (length stack - 1) stack) r.more
     match r.value with
     | Some x -> enumerating m rest (append done [{ lw = r.lw, value = x }]) (runs + 1)
     | None -> enumerating m rest done (runs + 1)
@@ -142,7 +142,7 @@ rejecting n m most out got tries :=
   if got >= n then out
   else if tries >= most then stop ("rejection: only " ++ show got ++ " of " ++ show n ++ " runs accepted in " ++ show most ++ " tries; the observations are too unlikely for rejection: use importance, mh or smc")
   else
-    let r = drawing (accepting (m ())) in
+    r := drawing (accepting (m ()))
     if r.lw == 0 || logRandom () < r.lw then rejecting n m most (append out [r.value]) (got + 1) (tries + 1)
     else rejecting n m most out got (tries + 1)
 
@@ -162,28 +162,28 @@ mhLoop m n burn it cur steps out :=
   if it >= burn + n then out
   else if length cur.tr == 0 then mhLoop m n burn (it + 1) cur steps (if it >= burn then append out [unwrap cur.value] else out)
   else
-    let len = length cur.tr in
-    let site = floor (random () * len) in
-    let e = cur.tr[site] in
-    let walk = walkable e in
-    let steps1 = if walk && stepAt steps site == 0 then setStep steps site (max (abs (reveal e.value) * 0.1) 0.1) else steps in
-    let nv = if walk then hide (reveal e.value + stepAt steps1 site * gauss ()) else hide (draw (reveal e.dist)) in
+    len := length cur.tr
+    site := floor (random () * len)
+    e := cur.tr[site]
+    walk := walkable e
+    steps1 := if walk && stepAt steps site == 0 then setStep steps site (max (abs (reveal e.value) * 0.1) 0.1) else steps
+    nv := if walk then hide (reveal e.value + stepAt steps1 site * gauss ()) else hide (draw (reveal e.dist))
     if walk && lpOf e nv == minusInfinity then
       mhLoop m n burn (it + 1) cur (if it < burn then setStep steps1 site (stepAt steps1 site * exp (0 - 0.44 * 0.2)) else steps1) (if it >= burn then append out [unwrap cur.value] else out)
     else
-      let prop = traced m cur.tr site nv infinity in
-      let q = if walk then 0 else e.lp - lpOf e nv in
-      let a = prop.score - cur.score + log (len / max 1 (length prop.tr)) + q + staleOf cur.tr prop.tr site - prop.freshLp in
-      let ok = prop.score > minusInfinity && (a >= 0 || logRandom () < a) in
-      let steps2 = if walk && it < burn then setStep steps1 site (stepAt steps1 site * exp (((if ok then 1 else 0) - 0.44) * 0.2)) else steps1 in
-      let next = if ok then prop else cur in
+      prop := traced m cur.tr site nv infinity
+      q := if walk then 0 else e.lp - lpOf e nv
+      a := prop.score - cur.score + log (len / max 1 (length prop.tr)) + q + staleOf cur.tr prop.tr site - prop.freshLp
+      ok := prop.score > minusInfinity && (a >= 0 || logRandom () < a)
+      steps2 := if walk && it < burn then setStep steps1 site (stepAt steps1 site * exp (((if ok then 1 else 0) - 0.44) * 0.2)) else steps1
+      next := if ok then prop else cur
       mhLoop m n burn (it + 1) next steps2 (if it >= burn then append out [unwrap next.value] else out)
 
 -- Markov chain Monte Carlo (Metropolis–Hastings)
 mh : (Num > 0) -> (Unit -> <Sample, Factor | e> a) -> <e> List { p : Num, value : a }
 mh n m :=
   reseed ();
-  let cur = firstRun "mh: the model ruled out all of 1000 runs from its prior; check its observations, or use smc" m 0 in
+  cur := firstRun "mh: the model ruled out all of 1000 runs from its prior; check its observations, or use smc" m 0
   merge (equally n (mhLoop m n (max 200 (floor (n / 4))) 0 cur [] []))
 
 -- ---------------------------------------------------------------- sequential Monte Carlo
@@ -205,66 +205,66 @@ pausing k := handler (fc = 0)
 advance m p :=
   if p.done then { p = p, inc = 0 }
   else
-    let r = replaying p.tr (pausing p.k (m ())) in
-    let tr = append p.tr r.extra in
+    r := replaying p.tr (pausing p.k (m ()))
+    tr := append p.tr r.extra
     match r.value.value with
     | Some x -> { p = { tr = tr, k = p.k, lw = p.lw, done = true, value = Some x }, inc = 0 }
     | None -> { p = { tr = tr, k = p.k + 1, lw = p.lw, done = false, value = p.value }, inc = r.value.add }
 
 spreadAt ps s :=
-  let xs = map reveal (filter isNum (map (\p -> p.tr[s]) (filter (\p -> s < length p.tr) ps))) in
+  xs := map reveal (filter isNum (map (\p -> p.tr[s]) (filter (\p -> s < length p.tr) ps)))
   if length xs > 1 then
-    let mu = sum xs / length xs in
-    let v = sqrt (sum (map (\c -> (c - mu) * (c - mu)) xs) / length xs) in
+    mu := sum xs / length xs
+    v := sqrt (sum (map (\c -> (c - mu) * (c - mu)) xs) / length xs)
     if isNaN v then 0 else v
   else 0
 
 moveParticle m moves scale p mv :=
   if mv >= moves then p
   else
-    let k = if p.done then infinity else p.k in
-    let cur = traced m (map (\v -> { value = v }) p.tr) (0 - 1) (hide ()) k in
+    k := if p.done then infinity else p.k
+    cur := traced m (map (\v -> { value = v }) p.tr) (0 - 1) (hide ()) k
     if length cur.tr == 0 then p
     else
-      let site = floor (random () * length cur.tr) in
-      let e = cur.tr[site] in
-      let sc = stepAt scale site in
-      let walk = walkable e && sc > 0 in
-      let nv = if walk then hide (reveal e.value + sc * gauss ()) else hide (draw (reveal e.dist)) in
+      site := floor (random () * length cur.tr)
+      e := cur.tr[site]
+      sc := stepAt scale site
+      walk := walkable e && sc > 0
+      nv := if walk then hide (reveal e.value + sc * gauss ()) else hide (draw (reveal e.dist))
       if walk && lpOf e nv == minusInfinity then moveParticle m moves scale p (mv + 1)
       else
-        let prop = traced m cur.tr site nv k in
-        let a = prop.score - cur.score + log (length cur.tr / max 1 (length prop.tr)) + (if walk then 0 else e.lp - lpOf e nv) + staleOf cur.tr prop.tr site - prop.freshLp in
+        prop := traced m cur.tr site nv k
+        a := prop.score - cur.score + log (length cur.tr / max 1 (length prop.tr)) + (if walk then 0 else e.lp - lpOf e nv) + staleOf cur.tr prop.tr site - prop.freshLp
         if prop.score > minusInfinity && (a >= 0 || logRandom () < a) then
           moveParticle m moves scale { tr = map .value prop.tr, k = p.k, lw = p.lw, done = p.done, value = if p.done then prop.value else p.value } (mv + 1)
         else moveParticle m moves scale p (mv + 1)
 
 rejuvenate m moves ps :=
-  let len = maximum (map (\p -> length p.tr) ps) in
-  let scale = map (spreadAt ps) (range 0 len) in
+  len := maximum (map (\p -> length p.tr) ps)
+  scale := map (spreadAt ps) (range 0 len)
   map (\p -> moveParticle m moves scale p 0) ps
 
 smcLoop m n moves what step ps logZ :=
   if step >= 100000 || all .done ps then { ps = ps, logZ = logZ }
   else
-    let adv = map (advance m) ps in
-    let mx0 = maximum (map .lw ps) in
-    let ps1 = map (\r -> { tr = r.p.tr, k = r.p.k, lw = r.p.lw + r.inc, done = r.p.done, value = r.p.value }) adv in
-    let mx = maximum (map .lw ps1) in
+    adv := map (advance m) ps
+    mx0 := maximum (map .lw ps)
+    ps1 := map (\r -> { tr = r.p.tr, k = r.p.k, lw = r.p.lw + r.inc, done = r.p.done, value = r.p.value }) adv
+    mx := maximum (map .lw ps1)
     if mx == minusInfinity then stop (what ++ ": every particle was ruled out by the observations; use more particles, or check the model")
     else
-      let s0 = sum (map (\p -> exp (p.lw - mx0)) ps) in
-      let s1 = sum (map (\p -> exp (p.lw - mx0)) ps1) in
-      let logZ1 = logZ + log (s1 / s0) in
+      s0 := sum (map (\p -> exp (p.lw - mx0)) ps)
+      s1 := sum (map (\p -> exp (p.lw - mx0)) ps1)
+      logZ1 := logZ + log (s1 / s0)
       if all .done ps1 then { ps = ps1, logZ = logZ1 }
       else
         let ps2 = map (\i -> let q = ps1[i] in { q with lw = 0 }) (resampled n (map (\p -> exp (p.lw - mx)) ps1)) in
-        let ps3 = if moves > 0 then rejuvenate m moves ps2 else ps2 in
+        ps3 := if moves > 0 then rejuvenate m moves ps2 else ps2
         smcLoop m n moves what (step + 1) ps3 logZ1
 
 smcCore n m moves what :=
   reseed ();
-  let r = smcLoop m n moves what 0 (map (\_ -> { tr = [], k = 0, lw = 0, done = false, value = None }) (range 0 n)) 0 in
+  r := smcLoop m n moves what 0 (map (\_ -> { tr = [], k = 0, lw = 0, done = false, value = None }) (range 0 n)) 0
   { out = merge (finish what (map (\p -> { lw = p.lw, value = unwrap p.value }) r.ps)), logZ = r.logZ }
 
 -- sequential Monte Carlo
@@ -285,22 +285,22 @@ evidence n m := (smcCore n m 0 "smc").logZ
 -- with the matching correction), and the gradient of the log density comes from automatic
 -- differentiation of the model itself (calculus, forward mode: one run per draw).
 toZ e :=
-  let d = reveal e.dist in
-  let x = reveal e.value in
-  let lo = primal (lower d) in
-  let hi = primal (upper d) in
+  d := reveal e.dist
+  x := reveal e.value
+  lo := primal (lower d)
+  hi := primal (upper d)
   if lo == minusInfinity && hi == infinity then x
   else if hi == infinity then log (x - lo)
   else
-    let u = (x - lo) / (hi - lo) in
+    u := (x - lo) / (hi - lo)
     log (u / (1 - u))
 
 fromZ lo hi z :=
   if primal lo == minusInfinity && primal hi == infinity then { x = z, lj = 0 }
   else if primal hi == infinity then { x = lo + exp z, lj = z }
   else
-    let s = 1 / (1 + exp (0 - z)) in
-    let w = hi - lo in
+    s := 1 / (1 + exp (0 - z))
+    w := hi - lo
     { x = lo + w * s, lj = log w + (log s + log (1 - s)) }
 
 posting zs := handler (pos = 0, lp = 0)
@@ -308,60 +308,60 @@ posting zs := handler (pos = 0, lp = 0)
   | Sample d ->
     if pos >= length zs || not (continuous d) then stop "hmc needs the same continuous draws in every run"
     else
-      let o = fromZ (lower d) (upper d) (zs[pos]) in
+      o := fromZ (lower d) (upper d) (zs[pos])
       resume (reveal (hide o.x)) with pos = pos + 1, lp = lp + (density d (reveal (hide o.x)) + o.lj)
 
 logpost m zs :=
-  let r = weighing (posting zs (m ())) in
+  r := weighing (posting zs (m ()))
   if r.value.pos != length zs then stop "hmc needs the same draws in every run"
   else { lp = r.value.lp + r.lw, value = r.value.value }
 
 leap m eps inv dim l zn p s :=
   if l >= 12 then { ok = true, zn = zn, p = p, s = s }
   else
-    let zn1 = map (\i -> zn[i] + eps * inv[i] * p[i]) (range 0 dim) in
-    let s1 = valueAndGradient (\q -> (logpost m q).lp) zn1 in
+    zn1 := map (\i -> zn[i] + eps * inv[i] * p[i]) (range 0 dim)
+    s1 := valueAndGradient (\q -> (logpost m q).lp) zn1
     if not (finite s1.value) then { ok = false, zn = zn1, p = p, s = s1 }
     else
-      let p1 = if l < 11 then map (\i -> p[i] + eps * s1.gradient[i]) (range 0 dim) else p in
+      p1 := if l < 11 then map (\i -> p[i] + eps * s1.gradient[i]) (range 0 dim) else p
       leap m eps inv dim (l + 1) zn1 p1 s1
 
 kinetic inv q := 0.5 * sum (map (\i -> q[i] * q[i] * inv[i]) (range 0 (length q)))
 
 spreads dim seen :=
   map (\i ->
-    let xs = map (\q -> q[i]) seen in
-    let mu = sum xs / length xs in
+    xs := map (\q -> q[i]) seen
+    mu := sum xs / length xs
     max 0.00000001 (sum (map (\c -> (c - mu) * (c - mu)) xs) / length xs)) (range 0 dim)
 
 hmcLoop m n burn dim it z cur val eps inv seen out :=
   if it >= burn + n then out
   else if dim == 0 then hmcLoop m n burn dim (it + 1) z cur val eps inv seen (if it >= burn then append out [val] else out)
   else
-    let p0 = map (\i -> gauss () / sqrt (inv[i])) (range 0 dim) in
-    let half = map (\i -> p0[i] + 0.5 * eps * cur.gradient[i]) (range 0 dim) in
-    let f = leap m eps inv dim 0 z half cur in
-    let pf = map (\i -> f.p[i] + 0.5 * eps * f.s.gradient[i]) (range 0 dim) in
-    let acc = if f.ok then min 1 (exp ((0 - cur.value + kinetic inv p0) - (0 - f.s.value + kinetic inv pf))) else 0 in
-    let take1 = f.ok && random () < acc in
-    let z1 = if take1 then f.zn else z in
-    let cur1 = if take1 then f.s else cur in
-    let val1 = if take1 then (logpost m z1).value else val in
-    let eps1 = if it < burn then eps * exp (0.15 * (acc - 0.65)) else eps in
-    let seen1 = if it < burn && it >= burn * 0.3 && it < burn * 0.75 then append seen [z1] else seen in
-    let inv1 = if it < burn && it == floor (burn * 0.75) && length seen1 > 10 then spreads dim seen1 else inv in
+    p0 := map (\i -> gauss () / sqrt (inv[i])) (range 0 dim)
+    half := map (\i -> p0[i] + 0.5 * eps * cur.gradient[i]) (range 0 dim)
+    f := leap m eps inv dim 0 z half cur
+    pf := map (\i -> f.p[i] + 0.5 * eps * f.s.gradient[i]) (range 0 dim)
+    acc := if f.ok then min 1 (exp ((0 - cur.value + kinetic inv p0) - (0 - f.s.value + kinetic inv pf))) else 0
+    take1 := f.ok && random () < acc
+    z1 := if take1 then f.zn else z
+    cur1 := if take1 then f.s else cur
+    val1 := if take1 then (logpost m z1).value else val
+    eps1 := if it < burn then eps * exp (0.15 * (acc - 0.65)) else eps
+    seen1 := if it < burn && it >= burn * 0.3 && it < burn * 0.75 then append seen [z1] else seen
+    inv1 := if it < burn && it == floor (burn * 0.75) && length seen1 > 10 then spreads dim seen1 else inv
     hmcLoop m n burn dim (it + 1) z1 cur1 val1 eps1 inv1 seen1 (if it >= burn then append out [val1] else out)
 
 -- Hamiltonian Monte Carlo
 hmc : (Num > 0) -> (Unit -> <Sample, Factor | e> a) -> <e> List { p : Num, value : a }
 hmc n m :=
   reseed ();
-  let init = firstRun "hmc: the model ruled out all of 1000 runs from its prior; check its observations" m 0 in
+  init := firstRun "hmc: the model ruled out all of 1000 runs from its prior; check its observations" m 0
   each (\e -> if continuous (reveal e.dist) then () else stop ("hmc needs every draw to be continuous, and " ++ distName (reveal e.dist) ++ " is not: use mh or smc")) init.tr;
-  let dim = length init.tr in
-  let z = map toZ init.tr in
-  let cur = valueAndGradient (\q -> (logpost m q).lp) z in
-  let val = (logpost m z).value in
+  dim := length init.tr
+  z := map toZ init.tr
+  cur := valueAndGradient (\q -> (logpost m q).lp) z
+  val := (logpost m z).value
   if not (finite cur.value) then stop "hmc: the log density is not finite at the starting point"
   else merge (equally n (hmcLoop m n (max 300 (floor (n / 2))) dim 0 z cur val 0.05 (map (\_ -> 1) z) [] []))
 

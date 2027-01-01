@@ -63,6 +63,11 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Blocks: a definition's own names on indented lines, the result last, written like the notebook's:
+  `hyp p q :=` / `  s := p * p + q * q` / `  sqrt s`. Locals can be functions (`sq y := y * y`) or patterns
+  (`{ x, y } := p`), blocks nest, and they work inside a lambda. A block without its result line is an error that
+  says so. `let x = e in body` stays for one-liners. Notebooks, examples and libraries use blocks (432 lets
+  rewritten; every cell parses to the same tree as before).
 - The type of a name (a tap, Shift+Tab) in a cell that has not run now shows even when the cell uses names from
   cells above that have not run either: those are checked first, on a copy, without running anything.
 - Bracket indexing and slices: `xs[i]`, `xs[a..b]` (up to, not including, b), `xs[a..]`, `xs[..b]`, nested `xs[i][j]`;

@@ -58,18 +58,18 @@ wind wt cx cy := eq wt cx cy 1 u0 0
 
 -- one step of the flow (the world: the shape and how sticky the air is)
 step w f :=
-  let rho = f.f0 + f.f1 + f.f2 + f.f3 + f.f4 + f.f5 + f.f6 + f.f7 + f.f8 in
-  let ux = vzip (\m r -> m / max r 0.0001) (f.f1 - f.f3 + f.f5 - f.f6 - f.f7 + f.f8) rho in
-  let uy = vzip (\m r -> m / max r 0.0001) (f.f2 - f.f4 + f.f5 + f.f6 - f.f7 - f.f8) rho in
-  let p0 = collide w.om (4 / 9) 0 0 f.f0 rho ux uy in
-  let p1 = collide w.om (1 / 9) 1 0 f.f1 rho ux uy in
-  let p2 = collide w.om (1 / 9) 0 1 f.f2 rho ux uy in
-  let p3 = collide w.om (1 / 9) (0 - 1) 0 f.f3 rho ux uy in
-  let p4 = collide w.om (1 / 9) 0 (0 - 1) f.f4 rho ux uy in
-  let p5 = collide w.om (1 / 36) 1 1 f.f5 rho ux uy in
-  let p6 = collide w.om (1 / 36) (0 - 1) 1 f.f6 rho ux uy in
-  let p7 = collide w.om (1 / 36) (0 - 1) (0 - 1) f.f7 rho ux uy in
-  let p8 = collide w.om (1 / 36) 1 (0 - 1) f.f8 rho ux uy in
+  rho := f.f0 + f.f1 + f.f2 + f.f3 + f.f4 + f.f5 + f.f6 + f.f7 + f.f8
+  ux := vzip (\m r -> m / max r 0.0001) (f.f1 - f.f3 + f.f5 - f.f6 - f.f7 + f.f8) rho
+  uy := vzip (\m r -> m / max r 0.0001) (f.f2 - f.f4 + f.f5 + f.f6 - f.f7 - f.f8) rho
+  p0 := collide w.om (4 / 9) 0 0 f.f0 rho ux uy
+  p1 := collide w.om (1 / 9) 1 0 f.f1 rho ux uy
+  p2 := collide w.om (1 / 9) 0 1 f.f2 rho ux uy
+  p3 := collide w.om (1 / 9) (0 - 1) 0 f.f3 rho ux uy
+  p4 := collide w.om (1 / 9) 0 (0 - 1) f.f4 rho ux uy
+  p5 := collide w.om (1 / 36) 1 1 f.f5 rho ux uy
+  p6 := collide w.om (1 / 36) (0 - 1) 1 f.f6 rho ux uy
+  p7 := collide w.om (1 / 36) (0 - 1) (0 - 1) f.f7 rho ux uy
+  p8 := collide w.om (1 / 36) 1 (0 - 1) f.f8 rho ux uy
   { f0 = vzip (\k v -> k * v) w.air p0,
     f1 = arrive w.k1 w.b1 s1 p1 p3 w.sponge (wind (1 / 9) 1 0),
     f2 = arrive w.k2 w.b2 s2 p2 p4 w.sponge (wind (1 / 9) 0 1),
@@ -89,7 +89,7 @@ calm := { f0 = uniformly (4 / 9) 0 0, f1 = uniformly (1 / 9) 1 0, f2 = uniformly
 -- real air is never perfectly smooth: a small sideways puff behind the shape at the start lets the wake swing
 -- (without it, a perfectly even flow can stay even for a long time)
 puffed := let kick = vgen cells (\i -> 0.03 * exp (0 - ((xOf i - 90) ^ 2 + (yOf i - middle - 6) ^ 2) / 120)) in
-  let puff wt cx cy = vmap (\v -> eq wt cx cy 1 u0 v) kick in
+  puff wt cx cy := vmap (\v -> eq wt cx cy 1 u0 v) kick
   { f0 = puff (4 / 9) 0 0, f1 = puff (1 / 9) 1 0, f2 = puff (1 / 9) 0 1, f3 = puff (1 / 9) (0 - 1) 0, f4 = puff (1 / 9) 0 (0 - 1),
     f5 = puff (1 / 36) 1 1, f6 = puff (1 / 36) (0 - 1) 1, f7 = puff (1 / 36) (0 - 1) (0 - 1), f8 = puff (1 / 36) 1 (0 - 1) }
 
@@ -101,9 +101,9 @@ sponge := vgen cells (\i -> let x = xOf i in
 -- ---------------------------------------------------------------- the shape
 -- solid: 1 where the shape is, 0 where air is (a vector); the world the step needs follows from it
 worldOf om solid :=
-  let air = vmap (\s -> 1 - s) solid in
-  let keep sh = vzip (\a n -> a * n) air (mulSparse sh air) in
-  let back sh = vzip (\a n -> a * (1 - n)) air (mulSparse sh air) in
+  air := vmap (\s -> 1 - s) solid
+  keep sh := vzip (\a n -> a * n) air (mulSparse sh air)
+  back sh := vzip (\a n -> a * (1 - n)) air (mulSparse sh air)
   { om = om, air = air, sponge = sponge,
     k1 = keep s1, k2 = keep s2, k3 = keep s3, k4 = keep s4, k5 = keep s5, k6 = keep s6, k7 = keep s7, k8 = keep s8,
     b1 = back s1, b2 = back s2, b3 = back s3, b4 = back s4, b5 = back s5, b6 = back s6, b7 = back s7, b8 = back s8 }
@@ -117,18 +117,18 @@ circle cx cy r x y := (x - cx) ^ 2 + (y - cy) ^ 2 <= r * r
 
 -- a NACA 0012 wing, chord c, its nose at (x0, middle), tilted up by deg degrees
 wing deg c x0 x y :=
-  let a = deg * pi / 180 in
+  a := deg * pi / 180
   let px = x - x0 in let py = middle - y in
   let xr = px * cos a - py * sin a in let yr = py * cos a + px * sin a in
-  let t = xr / c in
+  t := xr / c
   t >= 0 && t <= 1 && abs yr <= 0.6 * c * (0.2969 * sqrt t - 0.126 * t - 0.3516 * t ^ 2 + 0.2843 * t ^ 3 - 0.1015 * t ^ 4)
 
 ground := rows - 4
 car x y :=
-  let inBody = x >= 44 && x <= 136 && y >= ground - 22 && y <= ground - 8 in
-  let rounded = if x < 56 then circle 56 (ground - 15) 12 x y else if x > 128 then circle 128 (ground - 15) 10 x y else true in
-  let cabin = y < ground - 21 && (x - 94) ^ 2 / 900 + (y - (ground - 21)) ^ 2 / 144 <= 1 in
-  let wheels = circle 64 (ground - 7) 7 x y || circle 118 (ground - 7) 7 x y in
+  inBody := x >= 44 && x <= 136 && y >= ground - 22 && y <= ground - 8
+  rounded := if x < 56 then circle 56 (ground - 15) 12 x y else if x > 128 then circle 128 (ground - 15) 10 x y else true
+  cabin := y < ground - 21 && (x - 94) ^ 2 / 900 + (y - (ground - 21)) ^ 2 / 144 <= 1
+  wheels := circle 64 (ground - 7) 7 x y || circle 118 (ground - 7) 7 x y
   -- the road (its last row is left as air: the tunnel wraps around, and the top must not touch the road)
   inBody && rounded || cabin || wheels || (y >= ground && y < rows - 1)
 
@@ -160,7 +160,7 @@ paint solid px py value := vgen cells (\i ->
 -- ---------------------------------------------------------------- what the shape feels
 -- density and speed, here on the CPU, for the picture and the forces
 moments f :=
-  let rho = matchSize like f.f0 + f.f1 + f.f2 + f.f3 + f.f4 + f.f5 + f.f6 + f.f7 + f.f8 in
+  rho := matchSize like f.f0 + f.f1 + f.f2 + f.f3 + f.f4 + f.f5 + f.f6 + f.f7 + f.f8
   { rho = rho,
     ux = vzip (\m r -> m / max r 0.0001) (f.f1 - f.f3 + f.f5 - f.f6 - f.f7 + f.f8) rho,
     uy = vzip (\m r -> m / max r 0.0001) (f.f2 - f.f4 + f.f5 + f.f6 - f.f7 - f.f8) rho }
@@ -171,11 +171,11 @@ moments f :=
 road := shapeFrom (\x y -> y >= ground && y < rows - 1)
 force w f :=
   -- the shape without the road (a car's road is not part of what it feels)
-  let body = vzip (\sd r -> sd * (1 - r)) (vmap (\a -> 1 - a) w.air) road in
+  body := vzip (\sd r -> sd * (1 - r)) (vmap (\a -> 1 - a) w.air) road
   -- b: where air arrived from the shape's side; sh brings the neighbour it came from, to see that it is the body
   -- (less the air at rest, wt: the steady pressure of still air pushes evenly, except where the shape touches the
   -- road, and is not what the wind does)
-  let hit b sh wt v = sum (vlist (vzip3 (\x y g -> x * (y - wt) * g) b v (mulSparse sh body))) in
+  hit b sh wt v := sum (vlist (vzip3 (\x y g -> x * (y - wt) * g) b v (mulSparse sh body)))
   let side = 1 / 9 in let corner = 1 / 36 in
   { x = 2 * (hit w.b3 s3 side f.f3 - hit w.b1 s1 side f.f1 + hit w.b6 s6 corner f.f6 + hit w.b7 s7 corner f.f7 - hit w.b5 s5 corner f.f5 - hit w.b8 s8 corner f.f8),
     y = 2 * (hit w.b4 s4 side f.f4 - hit w.b2 s2 side f.f2 + hit w.b7 s7 corner f.f7 + hit w.b8 s8 corner f.f8 - hit w.b5 s5 corner f.f5 - hit w.b6 s6 corner f.f6) }
@@ -191,7 +191,7 @@ asVecs f := { f0 = matchSize like (vec f.f0), f1 = matchSize like (vec f.f1), f2
 
 -- where the shape was and now there is air: the incoming wind, to start with
 refill old new f :=
-  let fill wt cx cy v = vzip3 (\a b x -> if a > 0.5 && b < 0.5 then wind wt cx cy else x) old new v in
+  fill wt cx cy v := vzip3 (\a b x -> if a > 0.5 && b < 0.5 then wind wt cx cy else x) old new v
   { f0 = fill (4 / 9) 0 0 f.f0, f1 = fill (1 / 9) 1 0 f.f1, f2 = fill (1 / 9) 0 1 f.f2, f3 = fill (1 / 9) (0 - 1) 0 f.f3,
     f4 = fill (1 / 9) 0 (0 - 1) f.f4, f5 = fill (1 / 36) 1 1 f.f5, f6 = fill (1 / 36) (0 - 1) 1 f.f6, f7 = fill (1 / 36) (0 - 1) (0 - 1) f.f7,
     f8 = fill (1 / 36) 1 (0 - 1) f.f8 }
@@ -210,20 +210,20 @@ start := let solid = shapeNamed "Cylinder" in
 carry m s dots :=
   let moved = dots |> map (\d -> let i = at (round d.x) (round d.y) in
       { x = d.x + nth (vlist m.ux) i * s.perFrame, y = d.y + nth (vlist m.uy) i * s.perFrame }) in
-  let kept = moved |> filter (\d -> d.x < cols - 2 && d.x >= 0 && nth (vlist s.solid) (at (round d.x) (round d.y)) < 0.5) in
+  kept := moved |> filter (\d -> d.x < cols - 2 && d.x >= 0 && nth (vlist s.solid) (at (round d.x) (round d.y)) < 0.5)
   -- a puff from each of a row of nozzles whenever the last ones have moved about two cells: streaks
-  let every = max 1 (round (2 / (u0 * s.perFrame))) in
-  let fresh = if s.frames % every == 0 then range 0 13 |> map (\k -> { x = 1, y = 14 + 6 * k }) else [] in
+  every := max 1 (round (2 / (u0 * s.perFrame)))
+  fresh := if s.frames % every == 0 then range 0 13 |> map (\k -> { x = 1, y = 14 + 6 * k }) else []
   take 1600 (append fresh kept)
 
 stepped s f :=
-  let m = moments f in
-  let total = sum (vlist m.rho) in
+  m := moments f
+  total := sum (vlist m.rho)
   if total != total || total > 3 * cells then
     { (withShape s.shape s.solid { s with flow = puffed }) with unstable = true, flow = puffed, m = moments calm, dots = [] }
   else
-    let push = force s.world f in
-    let scale = 0.5 * u0 * u0 * s.len in
+    push := force s.world f
+    scale := 0.5 * u0 * u0 * s.len
     let cd = push.x / scale in let cl = 0 - push.y / scale in
     { s with flow = f, m = m, frames = s.frames + 1,
       drag = if s.frames < 2 then cd else 0.95 * s.drag + 0.05 * cd,
@@ -233,7 +233,7 @@ stepped s f :=
 update msg s := match msg with
   | Frame t ->
       -- a shape painted since the last frame: its world, now (once a frame at most)
-      let ready = if s.painted then { (withShape "Draw your own" s.brush s) with painted = false } else s in
+      ready := if s.painted then { (withShape "Draw your own" s.brush s) with painted = false } else s
       { state = ready, cmd = gpu.repeat ready.perFrame (step ready.world) ready.flow (\f -> Stepped ready.gen (asLists f)) }
   | Stepped g f -> { state = if g == s.gen then stepped s (asVecs f) else s, cmd = ui.nextFrame Frame }
   | Processor p -> ui.only { s with processor = p, perFrame = if head (split ":" p) == Some "GPU" then gpuSteps else cpuSteps }
@@ -248,16 +248,16 @@ update msg s := match msg with
 
 -- ---------------------------------------------------------------- the picture
 colours s :=
-  let m = s.m in
+  m := s.m
   -- spin: how the speed changes across the flow (the curl), from the neighbours on each side
-  let spin = 0.5 * (mulSparse s3 m.uy - mulSparse s1 m.uy) - 0.5 * (mulSparse s4 m.ux - mulSparse s2 m.ux) in
-  let speed = vzip (\a b -> sqrt (a * a + b * b)) m.ux m.uy in
-  let spinning = s.look == "Spin" in
+  spin := 0.5 * (mulSparse s3 m.uy - mulSparse s1 m.uy) - 0.5 * (mulSparse s4 m.ux - mulSparse s2 m.ux)
+  speed := vzip (\a b -> sqrt (a * a + b * b)) m.ux m.uy
+  spinning := s.look == "Spin"
   -- spin: dark blue to deep red through near black; speed: dark to bright yellow
-  let tone = if spinning then vmap (\v -> max (0 - 1) (min 1 (v * 60))) spin else vmap (\v -> min 1 (v / (2 * u0))) speed in
-  let rgb = vzip (\sd t -> if sd > 0.5 then 0 - 2 else t) s.solid tone in  -- the shape: -2
-  let visible = range 0 (shown * rows) |> map (\j -> nth (vlist rgb) (j % shown + cols * floor (j / shown))) in
-  let channel shape f = visible |> map (\t -> if t < 0 - 1.5 then shape else f t) in
+  tone := if spinning then vmap (\v -> max (0 - 1) (min 1 (v * 60))) spin else vmap (\v -> min 1 (v / (2 * u0))) speed
+  rgb := vzip (\sd t -> if sd > 0.5 then 0 - 2 else t) s.solid tone  -- the shape: -2
+  visible := range 0 (shown * rows) |> map (\j -> nth (vlist rgb) (j % shown + cols * floor (j / shown)))
+  channel shape f := visible |> map (\t -> if t < 0 - 1.5 then shape else f t)
   { columns = shown,
     marks = if s.smoke then s.dots |> filter (.x < shown - 1) |> map (\d -> { x = d.x, y = d.y, kind = "smoke", label = "" }) else [],
     red = channel 0.86 (\t -> if spinning then (if t > 0 then 0.05 + 0.95 * t else 0.05 + 0.1 * (0 - t)) else 0.04 + 0.96 * t ^ 0.8),

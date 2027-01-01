@@ -153,7 +153,7 @@ hydrogen := nist |> map ({ lower = .lower, upper = .upper, medium = .medium, wav
 
 airIndex : (lambda : Num<m> > 200 * nm) -> Num > 1
 airIndex lambda :=
-  let s2 = (micrometer / lambda) ^ 2 in
+  s2 := (micrometer / lambda) ^ 2
   1 + 0.0000806051 + 0.02480990 / (132.274 - s2) + 0.000174557 / (39.32957 - s2)
 
 seriesName n := if n == 1 then "Lyman" else if n == 2 then "Balmer" else "Paschen"
@@ -166,7 +166,7 @@ n.code("""
 lines := hydrogen
   |> filter (.lower >= 1 && .upper > .lower && .wavelength > 90 * nm)
   |> map (
-       let vacuum = if .medium == "air" && .wavelength > 200 * nm then .wavelength * airIndex .wavelength else .wavelength in
+       vacuum := if .medium == "air" && .wavelength > 200 * nm then .wavelength * airIndex .wavelength else .wavelength
        { series = seriesName .lower, n1 = .lower, n2 = .upper, x = levels .lower .upper,
          wavelength = vacuum, wavenumber = 1 / vacuum })
 """)

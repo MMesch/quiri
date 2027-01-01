@@ -52,13 +52,13 @@ isWall d i := let x = xOf i in x >= wallX && x <= wallX + 2 && inSlit d (yOf i) 
 -- an electron: a wave packet coming from the left, k radians per cell
 packet k := let g = range 0 n |> map (\i -> let x = xOf i in let y = yOf i in
     if x >= screenX then 0 else exp (0 - ((x - 32) ^ 2 + (y - middle) ^ 2) / 256)) in
-  let total = sqrt (sum (map (it * it) g)) in
+  total := sqrt (sum (map (it * it) g))
   { re = vgen n (\i -> g[i] / total * cos (k * xOf i)),
     im = vgen n (\i -> g[i] / total * sin (k * xOf i)) }
 
 -- one step of Schrödinger's equation, iħ ∂ψ/∂t = -ħ²/2m ∇²ψ, for the real and the imaginary part in turn
 evolve keep w :=
-  let re = vzip (\k v -> k * v) keep (w.re - 0.5 * dt * mulSparse laplacian w.im) in
+  re := vzip (\k v -> k * v) keep (w.re - 0.5 * dt * mulSparse laplacian w.im)
   { re = re, im = vzip (\k v -> k * v) keep (w.im + 0.5 * dt * mulSparse laplacian re) }
 evolveN m keep w := range 0 m |> foldl (\v _ -> evolve keep v) w
 
@@ -93,24 +93,24 @@ fresh s := { s with wave = packet s.k, keep = keepOf s.d, steps = 0, arrived = 0
 -- chances |ψ|² gives each. What came through the other slit is gone, and for the rest of this pass only the slit
 -- where it was seen is open
 measure dens s :=
-  let side up i = xOf i > wallX + 2 && xOf i < wallX + 30 && (if up then yOf i < middle else yOf i >= middle) in
-  let pUp = range 0 n |> filter (side true) |> map (nth dens) |> sum in
-  let pDown = range 0 n |> filter (side false) |> map (nth dens) |> sum in
-  let up = uniform s.seed * (pUp + pDown) < pUp in
-  let cut = vgen n (\i -> if xOf i > wallX + 2 && (if up then yOf i >= middle else yOf i < middle) then 0 else 1) in
-  let re = vzip (\c v -> c * v) cut s.wave.re in
-  let im = vzip (\c v -> c * v) cut s.wave.im in
-  let norm = sqrt (sum (vlist (vzip (\a b -> a * a + b * b) re im))) in
+  side up i := xOf i > wallX + 2 && xOf i < wallX + 30 && (if up then yOf i < middle else yOf i >= middle)
+  pUp := range 0 n |> filter (side true) |> map (nth dens) |> sum
+  pDown := range 0 n |> filter (side false) |> map (nth dens) |> sum
+  up := uniform s.seed * (pUp + pDown) < pUp
+  cut := vgen n (\i -> if xOf i > wallX + 2 && (if up then yOf i >= middle else yOf i < middle) then 0 else 1)
+  re := vzip (\c v -> c * v) cut s.wave.re
+  im := vzip (\c v -> c * v) cut s.wave.im
+  norm := sqrt (sum (vlist (vzip (\a b -> a * a + b * b) re im)))
   { s with wave = { re = vmap (it / norm) re, im = vmap (it / norm) im }, measured = true, seed = nextSeed s.seed,
     keep = keepWith (if up then inUpper else inLower) s.d,
     seen = if up then "seen at the upper slit" else "seen at the lower slit" }
 
 -- the share of the wave that has reached the detector, and the dots it has made so far
 detect dens s :=
-  let column = range 0 rows |> map (\y -> dens[detX + cols * y]) in
-  let arrived = s.arrived + sum column * s.k * dt * s.perFrame in
-  let due = floor (arrived * perPass) - floor (s.arrived * perPass) in
-  let dots = range 0 due |> foldl (\acc _ -> { seed = nextSeed acc.seed, ys = [pick column (uniform acc.seed), ..acc.ys] }) { seed = s.seed, ys = [] } in
+  column := range 0 rows |> map (\y -> dens[detX + cols * y])
+  arrived := s.arrived + sum column * s.k * dt * s.perFrame
+  due := floor (arrived * perPass) - floor (s.arrived * perPass)
+  dots := range 0 due |> foldl (\acc _ -> { seed = nextSeed acc.seed, ys = [pick column (uniform acc.seed), ..acc.ys] }) { seed = s.seed, ys = [] }
   { s with arrived = arrived, seed = dots.seed, profile = zipWith (\a b -> a + b) s.profile column,
     hits = zipWith (\y h -> h + count (it == y) dots.ys) (range 0 rows) s.hits,
     total = s.total + due }
@@ -119,9 +119,9 @@ through dens := range 0 n |> filter (xOf it > wallX + 2) |> map (nth dens) |> su
 
 -- the steps of a frame: on the graphics card when the browser has WebGPU (gpu.repeat), else here
 stepped s w :=
-  let dens = vlist (density w) in
-  let s1 = detect dens { s with wave = w, steps = s.steps + s.perFrame } in
-  let s2 = if s1.watch && s1.measured == false && through dens > 0.004 then measure dens s1 else s1 in
+  dens := vlist (density w)
+  s1 := detect dens { s with wave = w, steps = s.steps + s.perFrame }
+  s2 := if s1.watch && s1.measured == false && through dens > 0.004 then measure dens s1 else s1
   -- the wave has gone (soaked up, or arrived): the next pass
   if sum dens < 0.02 || s2.steps > 1100 then { (fresh s2) with electrons = s2.electrons + 1 } else s2
 
@@ -143,18 +143,18 @@ hash i := let v = sin (i * 12.9898) * 43758.5453 in v - floor v
 gain := 1200
 
 colours s :=
-  let dens = density s.wave in
+  dens := density s.wave
   -- per pixel, once: brightness from |ψ|², and the cosine and sine of ψ's phase
-  let bright = vlist (vmap (\p -> min 1 ((p * gain) ^ 0.35)) dens) in
-  let cosP = vlist (vzip (\a p -> a / (sqrt p + 0.0000001)) s.wave.re dens) in
-  let sinP = vlist (vzip (\b p -> b / (sqrt p + 0.0000001)) s.wave.im dens) in
+  bright := vlist (vmap (\p -> min 1 ((p * gain) ^ 0.35)) dens)
+  cosP := vlist (vzip (\a p -> a / (sqrt p + 0.0000001)) s.wave.re dens)
+  sinP := vlist (vzip (\b p -> b / (sqrt p + 0.0000001)) s.wave.im dens)
   -- the screen: a dot for each electron that landed on a row (they pile up), over the glow of the arriving waves
-  let mostHits = max 1 (maximum s.hits) in
-  let mostGlow = maximum s.profile + 0.0000001 in
-  let dot i = if hash i < s.hits[yOf i] / 22 then 1 else 0 in
-  let glow i = s.profile[yOf i] / mostGlow in
-  let channel screen wall space = range 0 n |> map (\i ->
-    if xOf i >= screenX then screen i else if s.wall[i] == 1 then wall else space i) in
+  mostHits := max 1 (maximum s.hits)
+  mostGlow := maximum s.profile + 0.0000001
+  dot i := if hash i < s.hits[yOf i] / 22 then 1 else 0
+  glow i := s.profile[yOf i] / mostGlow
+  channel screen wall space := range 0 n |> map (\i ->
+    if xOf i >= screenX then screen i else if s.wall[i] == 1 then wall else space i)
   { columns = cols, marks = [],
     red = channel (\i -> 0.06 + 0.22 * glow i + 0.85 * dot i) 0.32 (\i -> 0.02 + bright[i] * (0.5 + 0.5 * cosP[i])),
     green = channel (\i -> 0.06 + 0.16 * glow i + 0.85 * dot i) 0.34 (\i -> 0.03 + bright[i] * (0.5 + 0.5 * (0 - 0.5 * cosP[i] + 0.866 * sinP[i]))),

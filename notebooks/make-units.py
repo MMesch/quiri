@@ -209,7 +209,7 @@ When the code knows something the compiler cannot see, here that both lists come
 """)
 n.code("""
 similarity xs ys :=
-  let a = vec xs in
+  a := vec xs
   dot a (matchSize a (vec ys))
 
 similarity [1, 2, 3] [4, 5, 6]

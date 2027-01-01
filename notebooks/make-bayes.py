@@ -35,8 +35,8 @@ Two fair coins are flipped, and someone tells you at least one came up heads. Wh
 """)
 n.code(r"""
 twoCoins := \->
-  let a = flip 0.5 in
-  let b = flip 0.5 in
+  a := flip 0.5
+  b := flip 0.5
   condition (a || b);
   a && b ?
 """)
@@ -69,8 +69,8 @@ n.md(r"""
 """)
 n.code(r"""
 coinRuns := zipWith (\u v ->
-  let a = u < 0.5 in
-  let b = v < 0.5 in
+  a := u < 0.5
+  b := v < 0.5
   { a = a, b = b, weight = if a || b then 1 else 0, bothHeads = a && b }) (randoms 2000 987654) (randoms 2000 123457)
 take 6 coinRuns
 """)
@@ -124,9 +124,9 @@ n.md(r"""
 n.code(r"""
 draws := zipWith (\a b -> { move = 0.4 * (a - 0.5), decide = b }) (randoms 9999 13579) (randoms 9999 97531)
 mhStep st d :=
-  let proposal = st.p + d.move in
-  let ratio = if proposal < 0 || proposal > 1 then 0 else likelihood proposal / likelihood st.p in
-  let next = if d.decide < ratio then { st with p = proposal, accepted = st.accepted + 1 } else st in
+  proposal := st.p + d.move
+  ratio := if proposal < 0 || proposal > 1 then 0 else likelihood proposal / likelihood st.p
+  next := if d.decide < ratio then { st with p = proposal, accepted = st.accepted + 1 } else st
   { next with step = st.step + 1 }
 
 walk := scanl mhStep { p = 0.5, accepted = 0, step = 0 } draws
@@ -178,7 +178,7 @@ chance : Unit -> <Sample> 0 <= Num <= 1
 chance () := Sample (uniform 0 1)
 
 bias heads :=
-  let p = chance () in
+  p := chance ()
   observe (binomial 10 p) heads;
   p ?
 """)
@@ -215,9 +215,9 @@ spread : Unit -> <Sample> Num > 0
 spread () := Sample (uniform 1 2000)
 
 massModel birds :=
-  let a = Sample (normal 4000 1000) in
-  let b = Sample (normal 0 100) in
-  let s = spread () in
+  a := Sample (normal 4000 1000)
+  b := Sample (normal 0 100)
+  s := spread ()
   each (observe (normal (a + b * (.flipper_length_mm - 200)) s) .body_mass_g) birds;
   { a = a, b = b, s = s } ?
 """)
@@ -268,7 +268,7 @@ states := [-1, 0, 1]
 move s := categorical (map (if it == s then 0.8 else 0.1) states) states
 
 step path y :=
-  let s = Sample (match head path with | None -> uniformDraw states | Some prev -> move prev) in
+  s := Sample (match head path with | None -> uniformDraw states | Some prev -> move prev)
   observe (normal s 1) y;
   append [s] path
 
