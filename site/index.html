@@ -228,29 +228,48 @@
 
 
     <script>
-      // open the demo notebook once the app is ready (and nothing else is open)
+      // Open the start notebook: the one in ?path=, or intro.ipynb. Until it is open, JupyterLab's file browser is kept
+      // from opening the Launcher (it does so whenever the main area is empty after restoring), so the notebook
+      // appears without the Launcher flashing first. JupyterLite's own ?path= opener opens the same document, which
+      // JupyterLab keeps as one.
       (function open() {
         const app = window.jupyterapp;
-        if (!app || !app.restored) return setTimeout(open, 200);
-        app.restored.then(() => {
-          const docs = Array.from(app.shell.widgets('main')).filter(w => !/launcher/i.test(w.id));
-          if (docs.length) return;
-          app.commands.execute('docmanager:open', { path: 'intro.ipynb', kernel: { name: 'quiri' } }).then(nb => {
-            if (nb) {
-              app.shell.activateById(nb.id);
-              // make it the current document, so jupyterlab-mobile shows its notebook bar
-              // (Run all, Autorun, ...) before the first tap
-              nb.revealed.then(() => {
-                try { (nb.content.activeCell || nb.content).node.focus(); } catch (e) {}
-                // inside a sandboxed iframe focus only arrives with the first tap: until then,
-                // tell JupyterLab's focus tracker which document is current
-                const t = app.shell._tracker;
-                if (!app.shell.currentWidget && t && t.has(nb) && typeof t._setWidgets === 'function') t._setWidgets(nb, null);
-              });
-            }
+        if (!app || !app.commands || !app.restored) return setTimeout(open, 20);
+        const wanted = new URLSearchParams(location.search).get('path') || 'intro.ipynb';
+        const cmds = app.commands,
+          execute = cmds.execute;
+        let opening = true;
+        const quiet = function (id, args) {
+          if (opening && id === 'launcher:create') return Promise.resolve();
+          return execute.call(cmds, id, args);
+        };
+        cmds.execute = quiet;
+        const done = () => {
+          opening = false;
+          if (cmds.execute === quiet) cmds.execute = execute;
+        };
+        app.restored
+          .then(() => {
+            const args = { path: wanted };
+            if (wanted === 'intro.ipynb') args.kernel = { name: 'quiri' };
+            return execute.call(cmds, 'docmanager:open', args);
+          })
+          .then(nb => {
+            done();
+            if (!nb) return;
+            app.shell.activateById(nb.id);
+            // make it the current document, so jupyterlab-mobile shows its notebook bar
+            // (Run all, Autorun, ...) before the first tap
+            nb.revealed.then(() => {
+              try { (nb.content.activeCell || nb.content).node.focus(); } catch (e) {}
+              // inside a sandboxed iframe focus only arrives with the first tap: until then,
+              // tell JupyterLab's focus tracker which document is current
+              const t = app.shell._tracker;
+              if (!app.shell.currentWidget && t && t.has(nb) && typeof t._setWidgets === 'function') t._setWidgets(nb, null);
+            });
             for (const w of Array.from(app.shell.widgets('main'))) if (w !== nb && /launcher/i.test(w.id)) w.close();
-          });
-        });
+          })
+          .catch(done);
       })();
     </script>
     <script src="./quiri-cells.js"></script>
