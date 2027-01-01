@@ -34,7 +34,8 @@ export async function newSession(dataDir = join(here, '../../notebooks/content')
       mkdirSync(dirname(f), { recursive: true });
       writeFileSync(f, bytes);
     },
-    arrowUrl: pathToFileURL(join(here, 'assets/quiri/arrow.js')).href
+    arrowUrl: pathToFileURL(join(here, 'assets/quiri/arrow.js')).href,
+    tfUrl: pathToFileURL(join(here, 'assets/quiri/tf.js')).href
   };
   const s = new Session(realm, packages(), async path => readFileSync(join(dataDir, path), 'utf8'), io);
   await s.init();

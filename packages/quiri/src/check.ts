@@ -68,6 +68,7 @@ const BUILTIN_TYPES: Record<string, number> = {
   Js: 0,
   View: 0,
   Layer: 0,
+  Cebra: 0,
   Optic: 3,
   One: 0,
   Many: 0,

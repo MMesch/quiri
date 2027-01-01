@@ -2,7 +2,9 @@
 // files are packed (comments stripped) into one JSON file. A kernel imports these without any
 // network access; other packages come from esm.sh at run time.
 //
-// It also bundles apache-arrow into assets/quiri/arrow.js, which the kernel loads for Arrow tables.
+// It also bundles apache-arrow into assets/quiri/arrow.js, which the kernel loads for Arrow tables, and
+// TensorFlow.js (core, its gradients, and the CPU, WebGL and WebGPU backends) into assets/quiri/tf.js, which the
+// kernel loads on the first use of a module that trains networks (cebra).
 //
 //   node build-vendor.mjs [package ...]      (packages are installed into vendor/npm first)
 import { execFileSync } from 'node:child_process';
@@ -17,7 +19,8 @@ const out = join(here, 'assets/quiri/npm');
 mkdirSync(npmDir, { recursive: true });
 mkdirSync(out, { recursive: true });
 if (!existsSync(join(npmDir, 'package.json'))) writeFileSync(join(npmDir, 'package.json'), '{"private":true}');
-execFileSync('npm', ['install', '--no-audit', '--no-fund', '--prefix', npmDir, ...pkgs, 'apache-arrow@^21.2.0'], {
+const TF = ['core', 'backend-cpu', 'backend-webgl', 'backend-webgpu'].map(p => `@tensorflow/tfjs-${p}@4.22.0`);
+execFileSync('npm', ['install', '--no-audit', '--no-fund', '--prefix', npmDir, ...pkgs, 'apache-arrow@^21.2.0', ...TF], {
   stdio: 'inherit'
 });
 await esbuild.build({
@@ -26,6 +29,54 @@ await esbuild.build({
   format: 'esm',
   minify: true,
   outfile: join(here, 'assets/quiri/arrow.js'),
+  logLevel: 'warning'
+});
+
+// TensorFlow.js asks Node's util module for TextEncoder (a global in Node and in browsers alike) and type tests
+writeFileSync(
+  join(npmDir, 'util-shim.js'),
+  'export const TextEncoder = globalThis.TextEncoder, TextDecoder = globalThis.TextDecoder;\n' +
+    "export const types = new Proxy({}, { get: (_, k) => x => Object.prototype.toString.call(x) === '[object ' + String(k).slice(2) + ']' });\n" +
+    'export default { TextEncoder, TextDecoder, types };\n'
+);
+// the backend is chosen when a module first needs it: WebGPU, then WebGL, then the CPU (always there, also in Node)
+await esbuild.build({
+  stdin: {
+    contents: `import * as tf from '@tensorflow/tfjs-core';
+import '@tensorflow/tfjs-core/dist/register_all_gradients';
+import '@tensorflow/tfjs-backend-cpu';
+import '@tensorflow/tfjs-backend-webgl';
+import '@tensorflow/tfjs-backend-webgpu';
+export { tf };
+export async function ready(prefer = ['webgpu', 'webgl', 'cpu']) {
+  for (const b of prefer) {
+    try {
+      // the CPU backend greets Node users, and a backend that cannot start says so, on the console: not in a notebook's output
+      const log = console.log, warn = console.warn, error = console.error;
+      console.log = console.warn = console.error = () => {};
+      let ok;
+      try {
+        ok = tf.findBackendFactory(b) && (await tf.setBackend(b));
+      } finally {
+        console.log = log;
+        console.warn = warn;
+        console.error = error;
+      }
+      if (ok) {
+        await tf.ready();
+        return tf.getBackend();
+      }
+    } catch (e) {}
+  }
+  throw new Error('no TensorFlow.js backend could start');
+}`,
+    resolveDir: npmDir
+  },
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  outfile: join(here, 'assets/quiri/tf.js'),
+  alias: { util: join(npmDir, 'util-shim.js') },
   logLevel: 'warning'
 });
 

@@ -63,6 +63,12 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- The `cebra` module: CEBRA embeddings (Schneider, Lee and Mathis, Nature 2023) trained in the notebook, with the
+  reference model (offset10), InfoNCE loss and sampling: `cebra.train` (CEBRA-Time), `cebra.trainWith` (CEBRA-Behavior),
+  `cebra.embed`, `cebra.losses`, `cebra.defaults`. On a graphics card (WebGPU or WebGL) it trains with TensorFlow.js,
+  bundled as a kernel asset (`tf.js`, 265 KB gzipped, loaded on the first training); otherwise in plain JavaScript with
+  the backward pass written out. Notebook **cebra.ipynb**: simulated place cells, CEBRA-Time and CEBRA-Behavior
+  against PCA, decoding position on held-out data.
 - Two notebooks: **adjoint.ipynb** (the adjoint method: a cooling cup, the 1D wave equation checked against
   reverse-mode differentiation, a sensitivity kernel, crosshole seismic tomography, 4D-Var on the Lorenz system and an
   epidemic's daily transmission rate) and **adjoint-nn.ipynb** (backpropagation as the adjoint method, training with

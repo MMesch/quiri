@@ -3,6 +3,7 @@ import { SPACE_BUILTINS } from './space.js';
 import { BAYES_BUILTINS, BAYES_PRELUDE } from './bayes.js';
 import { UI_BUILTINS } from './ui.js';
 import { GPU_BUILTINS } from './gpu.js';
+import { CEBRA_BUILTINS } from './cebra.js';
 import { AD_BUILTINS, AD_MATH } from './ad.js';
 import { TABLE_BUILTINS } from './tables.js';
 // The prelude: builtins (quiri type + JS implementation), the runtime library ($rt) and prelude
@@ -412,6 +413,7 @@ export const BUILTINS: [string, string, string][] = [
   ...BAYES_BUILTINS,
   ...UI_BUILTINS,
   ...GPU_BUILTINS,
+  ...CEBRA_BUILTINS,
   ...AD_BUILTINS,
   ...TABLE_BUILTINS
 ].map(([n, t, js]) => [n, t, AD_MATH[n] ?? js] as [string, string, string]); // math that also takes dual numbers (ad.ts)

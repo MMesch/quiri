@@ -22,10 +22,11 @@ const ORDER = [
   'calculus',
   'tables',
   'ui',
-  'gpu'
+  'gpu',
+  'cebra'
 ];
 const MARK = 'quiri-imports';
-const QUALIFIED_ONLY = new Set(['ui']); // modules whose names are written with the module's name, never imported one by one
+const QUALIFIED_ONLY = new Set(['ui', 'cebra']); // modules whose names are written with the module's name, never imported one by one
 const SKIP = new Set(['intro.ipynb', 'bayes.ipynb', 'calculus.ipynb', 'apps.ipynb', 'modules.ipynb']); // these write their own imports
 const missing = Object.keys(MODULES).filter(m => !ORDER.includes(m));
 if (missing.length) throw new Error(`add-imports: put the modules ${missing.join(', ')} in ORDER`);

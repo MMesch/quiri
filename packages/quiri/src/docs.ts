@@ -208,6 +208,11 @@ export const DOCS: Record<string, string> = {
   'bayes.condition': 'keep only runs where it holds',
   'bayes.flip': 'true with probability p (a coin)',
 
+  'cebra.defaults': 'the usual settings: 3 dimensions, 1000 steps of 256 samples, positives 10 steps apart, temperature 1, 32 units',
+  'cebra.train': 'a CEBRA-Time model of a recording (rows: time steps, columns: neurons), without labels',
+  'cebra.trainWith': 'a CEBRA-Behavior model: samples with similar behaviour (rows beside the recording) end up close',
+  'cebra.embed': 'one point on the unit sphere per time step of a recording',
+  'cebra.losses': 'the InfoNCE loss during training, about every 1% of the steps',
   'calculus.derivative': 'the exact derivative at a point (units: out per in)',
   'calculus.gradient': 'all partial derivatives at a point',
   'calculus.minimize': 'a minimum, from a starting point (BFGS)',

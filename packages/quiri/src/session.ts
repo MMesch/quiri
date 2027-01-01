@@ -48,7 +48,8 @@ const RUNTIME_FILES: Record<string, () => Promise<{ TEXT: string }>> = {
   bayes: () => import('./runtime/text-bayes.js'),
   gpu: () => import('./runtime/text-gpu.js'),
   ui: () => import('./runtime/text-ui.js'),
-  tables: () => import('./runtime/text-tables.js')
+  tables: () => import('./runtime/text-tables.js'),
+  cebra: () => import('./runtime/text-cebra.js')
 };
 /** Which runtimes a module needs, in order (space reads grids; ui.scene packs space's scenes). */
 export const MODULE_RUNTIMES: Record<string, string[]> = {
@@ -57,7 +58,8 @@ export const MODULE_RUNTIMES: Record<string, string[]> = {
   bayes: ['bayes'],
   gpu: ['gpu'],
   ui: ['grids', 'space', 'ui'],
-  tables: ['tables']
+  tables: ['tables'],
+  cebra: ['cebra']
 };
 /** A built-in whose JavaScript reads one of these runtimes as it is defined (not when called): defined at import. */
 const READS_LATER_RUNTIME = /^\$rt\.(g|b|t|ui|gpu|sp)\b/;
@@ -152,6 +154,8 @@ export interface SessionIO {
   readBytes?(path: string): Promise<Uint8Array>;
   writeBytes?(path: string, bytes: Uint8Array): Promise<void>;
   arrowUrl?: string;
+  /** TensorFlow.js with its backends (assets/quiri/tf.js), for the modules that train networks */
+  tfUrl?: string;
   /** the width a chart has in the notebook, in pixels (charts fill it; heights follow) */
   chartWidth?(): number;
   /** false where the front end cannot size a chart to its container (a plain JupyterLab output grows
@@ -278,6 +282,7 @@ export class Session {
   showNotes = true;
   lineHints = new Map<string, Map<number, LineValue>>();
   arrowLib?: Promise<any>;
+  tfLib?: Promise<any>;
   base?: Snapshot;
   current?: string;
   pending = new Set<string>();
@@ -333,6 +338,9 @@ export class Session {
     });
     this.rt.out = {
       print: (v: unknown) => this.out.log(this.rt.show(v) + '\n', 'stdout'),
+      // for long runs inside one built-in (training a network): give the page a turn, and see a Stop
+      breathe: () => this.breathe(),
+      stopped: () => this.stopAsked,
       display: (v: unknown) => {
         const b = this.rt.bundle(v);
         if (b) this.out.display(b);
@@ -353,7 +361,11 @@ export class Session {
       arrow: () =>
         this.io.arrowUrl
           ? (this.arrowLib ??= this.realm.import(this.io.arrowUrl))
-          : Promise.reject(new Error('Arrow is not available here'))
+          : Promise.reject(new Error('Arrow is not available here')),
+      tf: () =>
+        this.io.tfUrl
+          ? (this.tfLib ??= this.realm.import(this.io.tfUrl))
+          : Promise.reject(new Error('TensorFlow.js is not available here'))
     };
     const [optLine, ...lines] = PRELUDE.trim().split('\n');
     await this.item(parseItem(optLine), SILENT); // type Opt a = None | Some a (builtins use it)
@@ -1235,6 +1247,7 @@ export class Session {
       else if (r === 'bayes') this.rt.b = made;
       else if (r === 'ui') this.rt.ui = made;
       else if (r === 'tables') this.rt.t = made;
+      else if (r === 'cebra') this.rt.cebra = made;
       this.loadedRuntimes.add(r);
     }
     for (const [n, js] of this.laterBuiltins) {

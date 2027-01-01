@@ -1,4 +1,4 @@
-import { BAYES_NAMES, SPACE_NAMES, UI_NAMES } from './builtin-names.js';
+import { BAYES_NAMES, CEBRA_NAMES, SPACE_NAMES, UI_NAMES } from './builtin-names.js';
 // Modules: a small core is always in scope; the rest of the library is imported.
 //
 //   import stats                  stats.mean xs
@@ -186,6 +186,11 @@ export const MODULES: Record<
   calculus: {
     about: 'exact derivatives of quiri functions (automatic differentiation): derivative, gradient, minimize',
     names: AD_NAMES
+  },
+  cebra: {
+    about:
+      'CEBRA embeddings of recordings (neural data, with or without behaviour), trained in the notebook: train, trainWith, embed, losses, defaults',
+    names: CEBRA_NAMES
   },
   gpu: {
     about:

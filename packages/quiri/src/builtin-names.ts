@@ -66,3 +66,4 @@ export const BAYES_NAMES = [
   'condition',
   'flip'
 ];
+export const CEBRA_NAMES = ['defaults', 'train', 'trainWith', 'embed', 'losses'];

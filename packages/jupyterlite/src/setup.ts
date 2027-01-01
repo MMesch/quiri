@@ -59,6 +59,7 @@ export function setup(o: SetupOptions): Core {
       await o.files.write(path, bytes);
     },
     arrowUrl: new URL('arrow.js', o.assetsUrl).href,
+    tfUrl: new URL('tf.js', o.assetsUrl).href,
     chartWidth: o.chartWidth
   };
   let session!: Session;

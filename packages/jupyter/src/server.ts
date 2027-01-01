@@ -89,6 +89,7 @@ const io = {
     writeFileSync(f, bytes);
   },
   arrowUrl: pathToFileURL(join(assets, 'arrow.js')).href,
+  tfUrl: pathToFileURL(join(assets, 'tf.js')).href,
   // a chart that fills a JupyterLab output makes the output grow without end: draw it at a set width
   chartWidth: () => Number(process.env.QUIRI_CHART_WIDTH) || 640,
   chartFill: false,

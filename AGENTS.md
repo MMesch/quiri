@@ -227,6 +227,13 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   Session fields are not `private`, because these files read them; treat them as internal.
 - `ui.ts` / `ui-render.ts` Elm-style apps drawn by React; `volume-render.ts` (`ui.volume`),
   `model-render.ts` (`ui.model`), space (3D views, three.js).
+- `cebra.ts` the cebra module's built-ins; its runtime `runtime/cebra.js` has two engines for one network: TensorFlow.js
+  (`assets/quiri/tf.js`, bundled by `build-vendor.mjs` with a `util` shim; the session loads it through `io.tfUrl`,
+  like Arrow) when WebGPU or WebGL run on a real graphics card, and plain JavaScript with a hand-written backward pass
+  otherwise and in Node (TensorFlow.js's own CPU backend was about ten times slower: 380 ms for one convolution's
+  gradient). Software graphics (SwiftShader) count as no card; `globalThis.quiriCebraEngine = 'gpu'|'cpu'` forces one.
+  Both engines gave the same loss (4.11476 and 4.11484) on the notebook's data. Long training breathes and sees Stop
+  through `rt.out.breathe` and `rt.out.stopped`. Model values have the opaque type `Cebra`.
 - `gpu.ts` the GPU built-ins; its runtime (`rt.gpu`: device, buffer pool, resident results, error
   scope) is `runtime/gpu.js`.
 - `bin/quiri.mjs` the command line: run, check, build (`--sourcemap`, `--general` reach the page as
