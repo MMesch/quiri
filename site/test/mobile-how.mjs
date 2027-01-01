@@ -53,10 +53,9 @@ const closePopup = async () => {
 };
 const HOW = '.jpm-dbg-drawer:not([hidden]) .jpm-dbg-how';
 const rows = () => b.eval(`[...document.querySelectorAll('${HOW} .jpm-dbg-how-text')].map(t => t.textContent)`);
-const editing = () =>
-  b.eval(
-    `!!document.querySelector('.jp-NotebookPanel:not(.lm-mod-hidden).jpm-mod-editing, .jpm-mod-editing .jp-Notebook')`
-  );
+b.eval(
+  `!!document.querySelector('.jp-NotebookPanel:not(.lm-mod-hidden).jpm-mod-editing, .jpm-mod-editing .jp-Notebook')`
+);
 
 await b.send('Page.navigate', { url: `http://127.0.0.1:${port}/lab/index.html` });
 await wait("window.jupyterapp?.commands.hasCommand('docmanager:open')", 90000);
