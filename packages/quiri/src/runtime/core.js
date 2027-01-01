@@ -28,6 +28,18 @@
     fail: m => {
       throw new Error(m);
     },
+    // ++: text and lists here; a type of one's own through its Combine instance
+    cat: (a, b) =>
+      a === rt.EMPTY
+        ? b
+        : b === rt.EMPTY
+          ? a
+          : typeof a === 'string'
+            ? a + b
+            : Array.isArray(a)
+              ? a.concat(b)
+              : rt.classOp('concatenate', a)(a)(b),
+    EMPTY: { $empty: true },
     mat: (rows, cols, d) => ({ $mat: 1, rows, cols, d }),
     matRows: rs => {
       const c = rs.length ? rs[0].length : 0;

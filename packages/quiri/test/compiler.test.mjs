@@ -100,6 +100,27 @@ test('class methods found at run time: fast paths still see an instance defined 
   assert.match(b, /\b60\b/);
 });
 
+test('Combine: ++ and empty for text, lists and instances; laws proved for any type', async () => {
+  const [a, b, c, d, e, f, g, h] = await results([
+    '"a" ++ "b" ++ empty',
+    '[1] ++ [2, 3]',
+    'concatAll xs := foldl (\\acc x -> acc ++ x) empty xs\nconcatAll [[1], [2]]',
+    'type Path = Path (List Str)\ninstance Combine Path =\n  concatenate (Path a) (Path b) := Path (a ++ b)\n  empty := Path []\nconcatAll [Path ["x"], Path ["y"]]',
+    'type Bad = Bad (List Str)\ninstance Combine Bad =\n  concatenate (Bad a) (Bad b) := Bad (a ++ b ++ [\"x\"])\n  empty := Bad []',
+    'law catAssoc (x y z : a) : (x ++ y) ++ z == x ++ (y ++ z)',
+    'double x := x + x\nlaw doubleSum (x y : a) : double (x + y) == double x + double y',
+    '1 ++ 2'
+  ]);
+  assert.match(a, /\bab\b/);
+  assert.match(b, /\[1, 2, 3\]/);
+  assert.match(c, /concatAll : List a -> a where a is Combine[\s\S]*\[1, 2\]/);
+  assert.match(d, /Path \["x", "y"\]/);
+  assert.match(e, /ERROR instance Combine Bad breaks the law/);
+  assert.match(f, /proved, using the laws of Combine/);
+  assert.match(g, /law doubleSum\n\s+proved/);
+  assert.match(h, /ERROR '\+\+' joins text, lists and types with a Combine instance, not Num \(to add, write \+\)/);
+});
+
 test('errors: positions and suggestions', async () => {
   const [a, b, c] = await results(['1 + "a"', 'r := { length_mm = 1 }\nr.lenght_mm', 'xs := [{ a = 1 }]\nxs.a']);
   assert.match(a, /ERROR right of '\+': expected Num, found Str/);
@@ -815,7 +836,7 @@ test('classes: declared with laws, instances checked against them, found from ty
     bad,
     /ERROR instance Shape Bad breaks the law 'positive' of Shape: it fails for x = Bad -1: it is false/
   );
-  assert.match(money, /law commutes\n.*held for 300 random values\nlaw negateTwice/);
+  assert.match(money, /law commutes\n.*held for 300 random values\n[\s\S]*law negateTwice/);
   assert.match(sums, /Money 2.5/);
   assert.match(recs, /\{ x = 4, y = 6 \}/);
   assert.match(scaled, /\[\[6, 8\], \[1.5, 2\]\]/);

@@ -86,7 +86,12 @@ export function generator(
   depth = 0
 ): Gen {
   t = prune(t);
-  if (t.t === 'var') return generator(NUM, param);
+  // a type variable: numbers, or text when it must be joinable and not added (a law for any Combine type)
+  if (t.t === 'var')
+    return generator(
+      t.v.cls?.has('Combine') && !t.v.cls.has('Additive') ? { t: 'con', name: 'Str', args: [] } : NUM,
+      param
+    );
   if (t.t === 'con') {
     const cs = adtOf?.(t);
     if (cs?.length) {

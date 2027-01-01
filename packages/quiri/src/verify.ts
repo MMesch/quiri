@@ -459,8 +459,11 @@ export class Verifier {
   }
 
   /** Prove a law: its parameters are unknown values meeting their refinements. */
+  /** laws of classes that the terms of the current proof relied on (named among its reasons) */
+  private classLaws = new Set<string>();
   law(it: Extract<Item, { k: 'law' }>): { proved: boolean; reasons: string[]; known?: string[] } {
     this.obligations = [];
+    this.classLaws.clear();
     const ctx: Ctx = { env: new Map(), facts: [] };
     for (const p of it.params) {
       const t = this.fresh(p.name);
@@ -484,6 +487,7 @@ export class Verifier {
     }
     const goal = this.formula(it.body, ctx, false);
     const proof = this.prove(goal, ctx);
+    if (proof.proved && this.classLaws.size) proof.reasons = [...this.classLaws, ...proof.reasons];
     if (!proof.proved) this.term(it.body, ctx, true); // guard what the body itself needs, for testing
     return proof;
   }
@@ -1518,8 +1522,20 @@ export class Verifier {
     }
     const l = this.term(e.l, ctx, check);
     if (e.op === '++') {
+      // the laws of Combine: ++ is associative and empty changes nothing, so a chain of ++ is its parts in order,
+      // without empty ((x ++ y) ++ z and x ++ (y ++ z) are one term)
+      const parts: Expr[] = [];
+      const flat = (x: Expr): void => {
+        if (x.k === 'bin' && x.op === '++') {
+          flat(x.l);
+          flat(x.r);
+        } else if (!(x.k === 'var' && x.name === 'empty' && !ctx.env.has('empty'))) parts.push(x);
+      };
+      flat(e);
+      this.classLaws.add('the laws of Combine (++ is associative, empty changes nothing)');
       this.term(e.r, ctx, check);
-      return this.fresh('str');
+      const ts = parts.map(p => (p === e.l ? l : this.term(p, ctx, check)));
+      return ts.length === 1 ? ts[0] : this.app('++', ts);
     }
     const r = this.term(e.r, ctx, check);
     switch (e.op) {

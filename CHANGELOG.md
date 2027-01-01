@@ -63,6 +63,16 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- **`++` is a class, `Combine`**: it joins text, lists and types of your own (`instance Combine T = concatenate …,
+  empty …`), with `empty` as the neutral value; instances are checked against associativity and `empty` changing
+  nothing. Functions using it are generic (`concatAll : List a -> a where a is Combine`); `empty` in them is the
+  caller's type's (a copy made per type, now in notebooks too).
+- **Proofs for any type**: laws over an `Additive` type variable are proved with its arithmetic (`x - y + y == x`,
+  `double (x + y) == double x + double y`), and over a `Combine` one with its laws (`(x ++ y) ++ z == x ++ (y ++ z)`,
+  `x ++ empty == x`, named as the reason). `Additive` checks instances for associativity and `x + y - y == x` too,
+  which these proofs rely on. A law over a `Combine` type is tested on text.
+- Class methods from polymorphic functions in notebooks go through the per-type copies as well: the new benchmark
+  case runs at 0.72x JS (it was 8.3x).
 - **Classes read after the type, and are inferred**: `sum : List a -> a where a is Additive` (after a fact, with a
   comma: `(x : a) -> a where it == x + x, a is Additive`); `Additive a => …` is still accepted. `x + x`, `a + b` now
   give any `Additive` type (numbers, vectors, matrices, records), comparisons any `Ordered` one; anything that makes a

@@ -362,7 +362,7 @@ export class Session {
     this.rt.classOp = (method: string, v: unknown) => {
       const h = this.headOf(v, method);
       const f = this.env[`${method}@${h}`];
-      if (!f) throw new Error(`${method}: there is no instance of Additive for ${h}`);
+      if (!f) throw new Error(`${method}: there is no instance for ${h}`);
       return f;
     };
     const coreNorm = this.env.norm; // the built-in members of Normed share one norm (numbers, vectors, matrices, records)
@@ -375,6 +375,14 @@ export class Session {
       this.env[`negate@${h}`] = (a: unknown) => this.rt.ar.neg(a);
     }
     for (const h of ['Num', 'Complex', 'Vec', 'Matrix', 'record']) this.env[`norm@${h}`] = coreNorm;
+    // the built-in members of Combine: text and lists (++ is $rt.cat, which calls concatenate for a type of one's own)
+    this.env['concatenate@Str'] = (a: string) => (b: string) => a + b;
+    this.env['concatenate@List'] = (a: unknown[]) => (b: unknown[]) => a.concat(b);
+    this.env['empty@Str'] = '';
+    this.env['empty@List'] = [];
+    // empty where no type is known at run time (code for any Combine type, outside a copy made for one type): a
+    // neutral value that ++ leaves out
+    this.env.empty = this.rt.EMPTY;
     // the library outside the core lives in modules, under qualified names (stats.mean)
     for (const [m, { names }] of Object.entries(MODULES))
       if (!FILE_MODULES.has(m))
@@ -1061,7 +1069,7 @@ export class Session {
       ...(this.traceSteps && !this.spec ? { steps: { cell: this.current ?? '' } } : {}),
       spec: this.spec,
       gpu: this.spec ?? (this.gpuInfo ??= this.typeInfo()),
-      ...(this.spec ? { specCopy: (n: string, h: string, cls: string[]) => this.specCopy(n, h, cls) } : {})
+      specCopy: (n: string, h: string, cls: string[]) => this.specCopy(n, h, cls)
     };
   }
 
@@ -1075,8 +1083,10 @@ export class Session {
     const at = this.definedAt.get(name);
     if (!it || at === undefined) return undefined;
     const key = `${name}@@${head}`;
-    if (this.copies.get(key) === at && key in this.env) return key;
-    this.copies.set(key, at);
+    // made again after any definition (an instance defined again is then seen)
+    if (this.copies.get(key) === this.defCount && key in this.env) return key;
+    this.copies.set(key, this.defCount);
+    void at;
     const g = genItem(it, { ...this.genEnv(), instFor: { head, classes } })!;
     if (/\.u=/.test(g.body) && g.body.includes(`${jsName(it.name)}$u=`)) this.arities.set(key, it.params.length);
     this.env[key] = this.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + g.body)(this.env, this.rt);

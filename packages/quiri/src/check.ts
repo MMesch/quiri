@@ -1,7 +1,7 @@
 // Type inference: Hindley-Milner with levels, row-polymorphic records, and effect rows (Koka
 // style: every arrow carries an effect row; an application unifies the callee's effect with the
 // ambient one; a handler removes its effect from the body's row).
-import { CLASSES, dispatchIndex, followPath, pathToClass, substTypeAst, typeHead } from './classes.js';
+import { builtinMember, CLASSES, dispatchIndex, followPath, pathToClass, substTypeAst, typeHead } from './classes.js';
 import { missingCase } from './exhaustive.js';
 import { QuiriError, parseType, type Expr, type Item, type Pat, type Pos, type TypeAst } from './syntax.js';
 import {
@@ -951,10 +951,19 @@ export class Checker {
             this.unifyAt(NUM, r, e.r.at, "right of '^'");
             return numIn(idxSum('dim', [[d, q]]));
           }
-          case '++':
-            this.unifyAt(STR, l, e.l.at, "left of '++'");
-            this.unifyAt(STR, r, e.r.at, "right of '++'");
-            return STR;
+          case '++': {
+            // joins text, lists, and types with an instance of Combine (its concatenate)
+            this.unifyAt(l, r, e.r.at, "right of '++'");
+            try {
+              needClass(l, 'Combine');
+            } catch {
+              this.err(
+                `'++' joins text, lists and types with a Combine instance, not ${new Printer().type(prune(l))}${additive(prune(l)) || (prune(l).t === 'con' && (prune(l) as { name: string }).name === 'Num') ? ' (to add, write +)' : ''}`,
+                e.at
+              );
+            }
+            return l;
+          }
           case '&&':
           case '||':
             this.unifyAt(BOOL, l, e.l.at, `left of '${e.op}'`);
@@ -1551,7 +1560,11 @@ export class Checker {
       (e as { inst?: string }).inst = h && (this.classes.get(m.cls) && h !== 'record' ? h : undefined);
       // found at run time: which class, so a copy of the function made for one type can call the instance (codegen)
       if (!(e as { inst?: string }).inst) (e as { mcls?: string }).mcls = m.cls;
-      if (!h && m.dispatch < 0)
+      // a type variable that must be in the class (a function for any Combine type): the instance is the caller's
+      // (a copy of the function made for the type it is used at, codegen specCopy)
+      const pt = prune(t);
+      const fromCaller = pt.t === 'var' && !!pt.v.cls?.has(m.cls);
+      if (!h && m.dispatch < 0 && !fromCaller)
         this.err(
           `'${(e as { name: string }).name}' of class ${m.cls}: which type is it for? Nothing here says, and it takes no value to find the instance from (write the type, like (${(e as { name: string }).name} : T))`,
           e.at
@@ -1560,7 +1573,7 @@ export class Checker {
     this.pendingInst = [];
     for (const { e, v, classes } of this.pendingSpec) {
       const h = typeHead(v);
-      if (h && h !== 'record' && classes.every(c => this.instances.get(c)?.has(h)))
+      if (h && h !== 'record' && classes.every(c => this.instances.get(c)?.has(h) || builtinMember(c, h)))
         (e as { spec?: { head: string; classes: string[] } }).spec = { head: h, classes };
     }
     this.pendingSpec = [];

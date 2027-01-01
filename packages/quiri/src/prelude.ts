@@ -423,10 +423,18 @@ class Additive a =
   add : a -> a -> a
   negate : a -> a
   law commutes x y : add x y == add y x
+  law associative x y z : add (add x y) z == add x (add y z)
+  law negateUndoes x y : add (add x y) (negate y) == x
   law negateTwice x : negate (negate x) == x
 class Normed a =
   norm : a -> Num<units a>
   law nonNegative x : norm x >= 0
+class Combine a =
+  concatenate : a -> a -> a
+  empty : a
+  law associative x y z : concatenate (concatenate x y) z == concatenate x (concatenate y z)
+  law emptyLeft x : concatenate empty x == x
+  law emptyRight x : concatenate x empty == x
 ${BAYES_PRELUDE}`;
 
 /** The runtime library: evaluated once in the page where cells run; returns $rt. */

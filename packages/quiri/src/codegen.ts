@@ -506,7 +506,9 @@ function genNode(e: Expr, c: Ctx): string {
       // + - * / < <= > >= on two plain numbers: done in place; anything else through $ar (dual numbers, vectors, units' values)
       if (op && INLINE_NUM[e.op]) return `$ar.n${op}(${l},${r})`;
       if (op) return `$ar.${op}(${l},${r})`;
-      return `(${l}${e.op === '++' ? '+' : e.op}${r})`;
+      // ++: text joins with +; lists and types of one's own through $rt.cat (core.js)
+      if (e.op === '++') return c.kind(e) === 'prim' ? `(${l}+${r})` : `$rt.cat(${l},${r})`;
+      return `(${l}${e.op}${r})`;
     }
     case 'neg': {
       const k = c.spec ? (c.kind(e) ?? (c.kind(e.e) === 'num' ? 'num' : undefined)) : undefined;

@@ -11,7 +11,8 @@ import type { TypeAst } from './syntax.js';
 export const CLASSES: Record<string, string> = {
   Additive: 'numbers (with any units), vectors, matrices and records of them, and types with an instance: + - and sum',
   Ordered: 'numbers (with any units) and text: < <= > >=, maximum, minimum, and the keys of sortBy',
-  Normed: 'numbers, vectors, matrices and records whose numbers share their units, and types with an instance: norm'
+  Normed: 'numbers, vectors, matrices and records whose numbers share their units, and types with an instance: norm',
+  Combine: 'text, lists and types with an instance: ++ (concatenate) and empty'
 };
 
 classRules.Additive = (t, need) => {
@@ -44,6 +45,18 @@ classRules.Additive = (t, need) => {
 classRules.Normed = t => {
   const p = prune(t);
   return p.t === 'rec' || (p.t === 'con' && ['Num', 'Complex', 'Vec', 'Matrix'].includes(p.name));
+};
+/** the types whose instance of a built-in class the session provides itself (add@Num, combine@Str …) */
+const BUILTIN_HEADS: Record<string, string[]> = {
+  Additive: ['Num', 'Complex', 'Vec', 'Matrix'],
+  Normed: ['Num', 'Complex', 'Vec', 'Matrix'],
+  Combine: ['Str', 'List']
+};
+export const builtinMember = (cls: string, head: string): boolean => !!BUILTIN_HEADS[cls]?.includes(head);
+// ++ joins text and lists (of anything); empty is "" and []
+classRules.Combine = (t: Type) => {
+  t = prune(t);
+  return t.t === 'con' && (t.name === 'Str' || t.name === 'List');
 };
 classRules.Ordered = (t: Type) => {
   t = prune(t);

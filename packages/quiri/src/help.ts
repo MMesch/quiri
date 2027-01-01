@@ -84,7 +84,7 @@ export const OPERATOR_HELP: Record<string, string> = {
   '/': 'Num<u> -> Num<v> -> Num<u/v>  (units divide); a vector, matrix or record divided by a number',
   '%': 'Num<u> -> Num<u> -> Num<u>  (remainder)',
   '^': 'Num<u> -> Num -> Num<u^n>  (a power; a literal exponent scales the units)',
-  '++': 'Str -> Str -> Str  (joins text)',
+  '++': 'a -> a -> a where a is Combine  (joins text, lists, and your own types with instance Combine T = concatenate …, empty …)',
   '==': 'a -> a -> Bool',
   '!=': 'a -> a -> Bool',
   '<': 'a -> a -> Bool where a is Ordered  (numbers with the same units, text)',
