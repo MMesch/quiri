@@ -1,16 +1,14 @@
 # jupyterlite-quiri-kernel
 
 The quiri kernel for JupyterLite: quiri is compiled and run in the browser, with no server. Install it
-with `quiri-kernel` (for the editor features and renderers) where `jupyter lite build` runs:
-
-Not on PyPI yet. Until the first release, install both from a checkout of
-[mmesch/quiri](https://github.com/mmesch/quiri), after `npm install && npm run build` there:
+where `jupyter lite build` runs; it brings quiri's JupyterLab extension (`quiri-jupyterlab`) with it:
 
 ```sh
-pip install ./packages/jupyterlite ./packages/jupyter
+pip install jupyterlite-quiri-kernel    # brings quiri-jupyterlab, the editor features and renderers
 jupyter lite build
 ```
 
-Once released: `pip install jupyterlite-quiri-kernel quiri-kernel`.
+From a checkout of [mmesch/quiri](https://github.com/mmesch/quiri) instead, after `npm install && npm run build`
+there: `pip install ./packages/jupyterlab ./packages/jupyterlite`.
 
 See https://github.com/mmesch/quiri for the language.
