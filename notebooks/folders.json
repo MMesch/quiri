@@ -1,0 +1,43 @@
+{
+  "about": "Which folder of notebooks/content each notebook is in (intro stays at the top: the site opens it). regenerate.sh writes each generator's notebook there; tools/fix-links.py turns links such as [x](adjoint.ipynb) into paths between the folders.",
+  "folders": {
+    "intro": "",
+    "effects": "language",
+    "units": "language",
+    "proofs": "language",
+    "laws": "language",
+    "curry-howard": "language",
+    "induction": "language",
+    "modules": "language",
+    "calculus": "analysis",
+    "bayes": "analysis",
+    "grids": "analysis",
+    "penguins": "analysis",
+    "gpu": "analysis",
+    "cebra": "analysis",
+    "quantum": "science",
+    "qm-course": "science",
+    "optics": "science",
+    "cosmology": "science",
+    "particles": "science",
+    "gr-course": "science",
+    "fem": "science",
+    "space": "science",
+    "adjoint": "science",
+    "adjoint-nn": "science",
+    "apps": "apps"
+  },
+  "data": {
+    "air2014.csv": ["analysis"],
+    "brain.zarr.json": ["science"],
+    "dimuons.csv": ["science"],
+    "firas.csv": ["science"],
+    "gw150914.csv": ["science"],
+    "hydrogen.csv": ["science"],
+    "nearby-stars.csv": ["science"],
+    "penguins.csv": ["analysis", "language", "apps"],
+    "sorted.qi": ["language"],
+    "union21.csv": ["science"],
+    "zmumu.csv": ["science"]
+  }
+}

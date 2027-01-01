@@ -1,6 +1,6 @@
 # Data in this repository
 
-The data files in `notebooks/content` and `examples/penguins-app` come from public sources. Each
+The data files in `notebooks/content` (beside the notebooks that read them, in its folders) and `examples/penguins-app` come from public sources. Each
 keeps its own terms, which are not the BSD licence of the code. Anyone who copies a file should keep
 its credit below.
 

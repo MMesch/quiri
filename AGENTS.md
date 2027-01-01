@@ -18,8 +18,8 @@ All from the repository root unless noted.
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
 | Unit tests (134, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
 | The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
-| Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/units.ipynb` |
-| Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/X.ipynb` |
+| Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/language/units.ipynb` |
+| Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/FOLDER/X.ipynb` |
 | Regenerate all notebooks from their generators | `bash notebooks/regenerate.sh` (needs tsc first) |
 | Type-check an example | `node packages/quiri/bin/quiri.mjs check examples/X/main.qi` |
 | Build an app | `node packages/quiri/bin/quiri.mjs build examples/X/main.qi -o out/X` |
@@ -36,7 +36,7 @@ While working, run only what the change touches (seconds, not minutes):
 | compiler or runtime (`packages/quiri/src`) | `npm run tsc -w quiri`, then `node --test --test-name-pattern 'tail loop' packages/quiri/test/*.test.mjs` |
 | generated code speed | `npm run bench -- --only speed --case 'tail' --quick` |
 | sizes | `npm run bench -- --only size` (sizes of the browser kernel need `npm run build`) |
-| one notebook | `node notebooks/check.mjs notebooks/content/units.ipynb` |
+| one notebook | `node notebooks/check.mjs notebooks/content/language/units.ipynb` |
 | the kernels (`packages/jupyter`, `packages/jupyterlite`) | `npm run build`, then `python3 -m pytest -q packages/jupyter/test -k debugger` |
 
 Before calling a change done, the full set: `npm run build`, `npm test`, `npm run lint`,
@@ -51,10 +51,16 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 
 ## Conventions
 
-- **The notebook generators are the source.** Never edit `notebooks/content/*.ipynb` by hand: edit
-  `notebooks/make-X.py`, run it (`python3 notebooks/make-X.py notebooks/content/X.ipynb`;
-  `make-proofs.py` takes the folder and writes proofs and laws), then the three tools that
-  `regenerate.sh` runs (add-imports, tag-errors, types-on). Commit generator and notebook together.
+- **The notebook generators are the source.** Never edit a notebook in `notebooks/content` by hand: edit
+  `notebooks/make-X.py`, run it into its folder (`python3 notebooks/make-X.py notebooks/content/FOLDER/X.ipynb`;
+  `make-proofs.py` takes the folder and writes proofs and laws), then the tools that `regenerate.sh` runs
+  (fix-links, add-imports, tag-errors, types-on). Commit generator and notebook together. (penguins.ipynb is the
+  one hand-written notebook.)
+- **Folders.** `notebooks/folders.json` says which folder each notebook is in: `intro.ipynb` at the top (the site
+  opens it), then `language`, `analysis`, `science`, `apps`, and where each data file goes. A notebook reads its
+  files beside it (JupyterLite looks there first, then at the top; a Jupyter server kernel only there), so a file
+  several folders use has a copy in each (penguins.csv). Generators write links by name (`[x](adjoint.ipynb)`);
+  `tools/fix-links.py` makes them paths between the folders. A new notebook: add it to folders.json.
 - **Cells that fail on purpose** are marked by the words "on purpose" in the markdown cell before
   them; `tag-errors.py` gives them the `raises-exception` tag. Current counts: intro 4, effects 2,
   units 5, proofs 3, laws 3, curry-howard 3, induction 1, grids 2, cosmology 2, quantum 2,

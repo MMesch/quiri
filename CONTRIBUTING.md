@@ -20,7 +20,8 @@ it in a browser, ideally on a phone too.
 ## Notebooks
 
 The notebooks in `notebooks/content` are generated. Change `notebooks/make-X.py`, then run
-`bash notebooks/regenerate.sh`, and commit both. A cell that is meant to fail is marked by the words
+`bash notebooks/regenerate.sh`, and commit both. Each notebook's folder (language, analysis, science, apps) is in
+`notebooks/folders.json`; a new one needs an entry there. A cell that is meant to fail is marked by the words
 "on purpose" in the markdown just before it.
 
 ## Style

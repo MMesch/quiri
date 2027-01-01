@@ -63,6 +63,9 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- The notebooks are in folders: `intro.ipynb` at the top, then `language`, `analysis`, `science` and `apps`
+  (`notebooks/folders.json`), each with the data files it reads; links between notebooks are rewritten to paths
+  between the folders (`tools/fix-links.py`).
 - How a value was computed, as a tree opened one level at a time: the debug request `derivation` (announced as
   `derivation: true` in the kernel info, answered also without a debug session). A value opens into its definition's
   steps with their values and the notebook values it used; a call of a notebook function opens into that function's

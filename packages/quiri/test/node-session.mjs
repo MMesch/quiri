@@ -1,6 +1,6 @@
 // A quiri session in Node (tests): code runs in Node's realm, curated packages come from
 // assets/quiri/npm, files from a directory.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -19,12 +19,26 @@ export function packages() {
   return out;
 }
 
-export async function newSession(dataDir = join(here, '../../notebooks/content')) {
+const content = join(here, '../../notebooks/content');
+/** the notebooks' folders (notebooks/folders.json): a test's file may be beside any of them */
+const FOLDERS = [content, ...['analysis', 'language', 'science', 'apps'].map(f => join(content, f))];
+
+/** A session whose files come from dataDir; by default from the notebooks' folders, so a test finds any data file
+ *  the notebooks have. */
+export async function newSession(dataDir = content) {
+  const dirs = dataDir === content ? FOLDERS : [dataDir];
+  const find = path => {
+    for (const d of dirs) {
+      const f = join(d, path);
+      if (existsSync(f)) return f;
+    }
+    return join(dataDir, path);
+  };
   const realm = { fn: (ps, body) => new Function(...ps, body), import: url => import(url) };
   const io = {
     readBytes: async path => {
       try {
-        return new Uint8Array(readFileSync(join(dataDir, path)));
+        return new Uint8Array(readFileSync(find(path)));
       } catch {
         return new Uint8Array(readFileSync(join(process.env.QUIRI_OUT ?? '/tmp', path)));
       }
@@ -37,7 +51,7 @@ export async function newSession(dataDir = join(here, '../../notebooks/content')
     arrowUrl: pathToFileURL(join(here, 'assets/quiri/arrow.js')).href,
     tfUrl: pathToFileURL(join(here, 'assets/quiri/tf.js')).href
   };
-  const s = new Session(realm, packages(), async path => readFileSync(join(dataDir, path), 'utf8'), io);
+  const s = new Session(realm, packages(), async path => readFileSync(find(path), 'utf8'), io);
   await s.init();
   return s;
 }

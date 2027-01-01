@@ -13,9 +13,11 @@ lite=$(jupyter lite --version 2>/dev/null || echo none)
 case "$lite" in 0.10.*) ;; *) echo "jupyterlite-core 0.10 is needed (found $lite): pip install 'jupyterlite-core==0.10.0a1'" >&2; exit 1 ;; esac
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 bash "$root/build.sh"
-node "$root/notebooks/tools/add-imports.mjs" "$root"/notebooks/content/*.ipynb > /dev/null
-python3 "$root/notebooks/tools/tag-errors.py" "$root"/notebooks/content/*.ipynb > /dev/null
-python3 "$root/notebooks/tools/types-on.py" "$root"/notebooks/content/{intro,effects,units,proofs,laws,curry-howard}.ipynb > /dev/null
+c="$root/notebooks/content"; nbs=("$c"/*.ipynb "$c"/*/*.ipynb)
+python3 "$root/notebooks/tools/fix-links.py" "${nbs[@]}" > /dev/null
+node "$root/notebooks/tools/add-imports.mjs" "${nbs[@]}" > /dev/null
+python3 "$root/notebooks/tools/tag-errors.py" "${nbs[@]}" > /dev/null
+python3 "$root/notebooks/tools/types-on.py" "$c/intro.ipynb" "$c"/language/{effects,units,proofs,laws,curry-howard}.ipynb > /dev/null
 work="$here/_build/lite"; app="$here/_build/app"
 extra=""
 for e in "$here"/_build/ext/*.whl ${SITE_EXTENSIONS:-}; do

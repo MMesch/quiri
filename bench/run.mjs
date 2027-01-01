@@ -289,9 +289,12 @@ async function compilePass(newSession, run, cal) {
     parse = 0,
     check = 0,
     gen = 0;
-  for (const f of readdirSync(dir)
+  // the notebooks, in their folders too, in the order of their names (as before the folders)
+  const files = readdirSync(dir, { recursive: true })
+    .map(String)
     .filter(f => f.endsWith('.ipynb'))
-    .sort()) {
+    .sort((a, b) => a.split('/').pop().localeCompare(b.split('/').pop()));
+  for (const f of files) {
     const nb = JSON.parse(readFileSync(join(dir, f), 'utf8'));
     const cells = nb.cells.filter(c => c.cell_type === 'code').map(c => [].concat(c.source).join(''));
     // compile only: the session's stats split parse, check and codegen; running is the notebooks' business

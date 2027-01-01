@@ -74,7 +74,7 @@ test('readZarr reads a store inlined in one JSON reference file', async () => {
   const s = await newSession();
   await run(s, 'import grids (*)');
   const { copyFileSync } = await import('node:fs');
-  copyFileSync(new URL('../../../notebooks/content/brain.zarr.json', import.meta.url), '/tmp/brain-test.zarr.json'); // the node session's files are in /tmp
+  copyFileSync(new URL('../../../notebooks/content/science/brain.zarr.json', import.meta.url), '/tmp/brain-test.zarr.json'); // the node session's files are in /tmp
   assert.match(await run(s, 'stored <- readZarr "brain-test.zarr.json"\nstored.wm'), /Stored grid x 65 × y 77 × z 63/);
   assert.match(await run(s, 'wm <- load stored.wm'), /read 5 of 5 chunks of 'wm'/);
 });

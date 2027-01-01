@@ -96,7 +96,7 @@ scientific tools.
 
 ## License
 
-The code is under the BSD 3-Clause License (see `LICENSE`). The data files in `notebooks/content`
+The code is under the BSD 3-Clause License (see `LICENSE`). The data files in `notebooks/content` (beside the notebooks that read them, in its folders)
 have their own licences and sources, listed in `DATA-LICENSES.md`. Bundled third-party code is
 listed in `NOTICE`; built apps carry a `THIRD-PARTY-LICENSES.txt`. Security notes are in
 `SECURITY.md`.
