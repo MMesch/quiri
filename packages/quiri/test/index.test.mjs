@@ -90,7 +90,7 @@ test('a tap in a cell that has not run shows the types of what it uses from cell
     b = 'hyp p q := sqrt (square p + square q)\nhyp 3 4';
   s.setCells([
     ['a', a],
-    ['b', b],
+    ['b', b]
   ]);
   assert.equal(s.inspectAt(b, b.indexOf('p +')), 'p : Num');
   assert.match(s.inspectAt(b, b.indexOf('square')), /^square : Num -> Num/);

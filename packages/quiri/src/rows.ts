@@ -117,7 +117,11 @@ function kids(e: Expr, role: Role, scope: Acc[] | null, typeOf: TypeOf, bound: S
       spine.forEach((a, i) => {
         // a record written where the parameter is a function: fromTable { time = .t } ..., map { it with +d = .a } rows
         // (not where it can be anything)
-        if ((a.arg.k === 'rec' || a.arg.k === 'with' || a.arg.k === 'without') && !(a.arg as any).grp && paramIsFunction(head, i, typeOf, bound))
+        if (
+          (a.arg.k === 'rec' || a.arg.k === 'with' || a.arg.k === 'without') &&
+          !(a.arg as any).grp &&
+          paramIsFunction(head, i, typeOf, bound)
+        )
           (a.arg as any).grp = true;
         const r = isAcc(a.arg) || (a.arg as any).grp ? paramRole(head, i, typeOf, bound, !!scope) : 'row';
         a.arg = w(a.arg, r);

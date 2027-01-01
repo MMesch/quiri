@@ -3,7 +3,17 @@
 // ambient one; a handler removes its effect from the body's row).
 import { builtinMember, CLASSES, dispatchIndex, followPath, pathToClass, substTypeAst, typeHead } from './classes.js';
 import { missingCase } from './exhaustive.js';
-import { QuiriError, indexText, parseType, type Expr, type IndexPart, type Item, type Pat, type Pos, type TypeAst } from './syntax.js';
+import {
+  QuiriError,
+  indexText,
+  parseType,
+  type Expr,
+  type IndexPart,
+  type Item,
+  type Pat,
+  type Pos,
+  type TypeAst
+} from './syntax.js';
 import {
   BASE_UNITS,
   BOOL,
@@ -1080,11 +1090,18 @@ export class Checker {
       else if (!p.slice && all(q)) body = call('row', p.from!, v());
       else if (all(p) && !q.slice) body = call('column', q.from!, v());
       else
-        return this.err('a matrix gives one entry m[i, j], a row m[i, ..] or a column m[.., j]; for more, take its rows first (rowsOf m)', at);
+        return this.err(
+          'a matrix gives one entry m[i, j], a row m[i, ..] or a column m[.., j]; for more, take its rows first (rowsOf m)',
+          at
+        );
     } else {
       if (q) return this.err('two positions are for a matrix (m[i, j]); for a list of lists write xs[i][j]', at);
       const [at1, cut, size] =
-        kind === 'Vec' ? ['vat', 'vslice', 'vlength'] : kind === 'Str' ? ['charAt', 'substring', 'strLen'] : ['nth', 'slice', 'length'];
+        kind === 'Vec'
+          ? ['vat', 'vslice', 'vlength']
+          : kind === 'Str'
+            ? ['charAt', 'substring', 'strLen']
+            : ['nth', 'slice', 'length'];
       if (!p.slice) body = call(at1, v(), p.from!);
       else body = call(cut, p.from ?? { k: 'num', v: 0, at }, p.to ?? call(size, v()), v());
     }

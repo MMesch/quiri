@@ -36,7 +36,8 @@ rt => {
     if (!n) throw new Error('cebra: ' + what + ' has rows without numbers');
     const d = new Float32Array(rows.length * n);
     rows.forEach((r, i) => {
-      if (r.length !== n) throw new Error('cebra: row ' + i + ' of ' + what + ' has ' + r.length + ' numbers, not ' + n);
+      if (r.length !== n)
+        throw new Error('cebra: row ' + i + ' of ' + what + ' has ' + r.length + ' numbers, not ' + n);
       for (let j = 0; j < n; j++) d[i * n + j] = rt.ar.prim(r[j]);
     });
     return { d, rows: rows.length, cols: n };
@@ -67,7 +68,10 @@ rt => {
       t = 1 / (1 + 0.3275911 * a);
     return (
       s *
-      (1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a))
+      (1 -
+        ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
+          t *
+          Math.exp(-a * a))
     );
   };
   const INV_SQRT2 = Math.SQRT1_2,
@@ -134,7 +138,8 @@ rt => {
         if (li > 0) {
           // residual: the input cropped by one step at both ends, plus the new part
           next = new Float32Array(a.length);
-          for (let t = 0; t < out; t++) for (let o = 0; o < L.cout; o++) next[t * L.cout + o] = h[(t + 1) * L.cin + o] + a[t * L.cout + o];
+          for (let t = 0; t < out; t++)
+            for (let o = 0; o < L.cout; o++) next[t * L.cout + o] = h[(t + 1) * L.cin + o] + a[t * L.cout + o];
         }
         keep.push({ h, len, z });
         h = next;
@@ -204,7 +209,7 @@ rt => {
             if (S[j] > mx) mx = S[j];
           }
           let sum = 0;
-          for (let j = 0; j < n; j++) sum += (S[j] = Math.exp(S[j] - mx));
+          for (let j = 0; j < n; j++) sum += S[j] = Math.exp(S[j] - mx);
           loss += -sp + mx + Math.log(sum);
           // slopes of this row's loss, divided by n for the mean
           for (let k = 0; k < d; k++) {
@@ -245,7 +250,9 @@ rt => {
         return loss / n;
       },
       async embed(ts, padded, pcols) {
-        return ts.map(t => Array.from(cpuForward(layers, padded.subarray((t - BEFORE) * pcols, (t - BEFORE + WINDOW) * pcols)).e));
+        return ts.map(t =>
+          Array.from(cpuForward(layers, padded.subarray((t - BEFORE) * pcols, (t - BEFORE + WINDOW) * pcols)).e)
+        );
       }
     };
   };
@@ -311,7 +318,8 @@ rt => {
 
   const check = o => {
     for (const k of ['dims', 'steps', 'batch', 'offset', 'units'])
-      if (!(Number.isInteger(o[k]) && o[k] > 0)) throw new Error('cebra: ' + k + ' must be a whole number above 0, not ' + o[k]);
+      if (!(Number.isInteger(o[k]) && o[k] > 0))
+        throw new Error('cebra: ' + k + ' must be a whole number above 0, not ' + o[k]);
     if (!(o.temperature > 0)) throw new Error('cebra: temperature must be above 0');
     if (!(o.learningRate > 0)) throw new Error('cebra: learningRate must be above 0');
   };
@@ -320,7 +328,9 @@ rt => {
     try {
       const gl = new OffscreenCanvas(1, 1).getContext('webgl2') || new OffscreenCanvas(1, 1).getContext('webgl');
       const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
-      return /swiftshader|llvmpipe|softpipe|software/i.test(ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '');
+      return /swiftshader|llvmpipe|softpipe|software/i.test(
+        ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''
+      );
     } catch (e) {
       return false;
     }
@@ -375,7 +385,8 @@ rt => {
       if (!B) return t + o.offset;
       const s = pick(lo, hi - o.offset),
         target = new Array(B.cols);
-      for (let k = 0; k < B.cols; k++) target[k] = B.d[t * B.cols + k] + B.d[(s + o.offset) * B.cols + k] - B.d[s * B.cols + k];
+      for (let k = 0; k < B.cols; k++)
+        target[k] = B.d[t * B.cols + k] + B.d[(s + o.offset) * B.cols + k] - B.d[s * B.cols + k];
       return nearest(target);
     };
     const losses = [],
@@ -418,7 +429,9 @@ rt => {
     if (!model || !model.$engine) throw new Error('cebra.embed takes a model from cebra.train or cebra.trainWith');
     const X = matrix(neural, 'the recording');
     if (X.cols !== model.neurons)
-      throw new Error('cebra.embed: the model was trained on ' + model.neurons + ' neurons, the recording has ' + X.cols);
+      throw new Error(
+        'cebra.embed: the model was trained on ' + model.neurons + ' neurons, the recording has ' + X.cols
+      );
     // the edges repeated, so every time step gets a point (the reference implementation pads too)
     const T = X.rows,
       padded = new Float32Array((T + WINDOW - 1) * X.cols);

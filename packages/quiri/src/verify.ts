@@ -2064,7 +2064,12 @@ export function showExpr(e: Expr, prec = 0): string {
       const f = e.fn;
       if (f.k === 'app' && f.fn.k === 'var' && ['nth', 'vat', 'charAt'].includes(f.fn.name))
         return `${showExpr(f.arg, 11)}[${showExpr(e.arg)}]`;
-      if (f.k === 'app' && f.fn.k === 'app' && f.fn.fn.k === 'var' && ['slice', 'vslice', 'substring'].includes(f.fn.fn.name))
+      if (
+        f.k === 'app' &&
+        f.fn.k === 'app' &&
+        f.fn.fn.k === 'var' &&
+        ['slice', 'vslice', 'substring'].includes(f.fn.fn.name)
+      )
         return `${showExpr(e.arg, 11)}[${showExpr(f.fn.arg)}..${showExpr(f.arg)}]`;
       return paren(`${showExpr(e.fn, 9)} ${showExpr(e.arg, 10)}`, 9);
     }

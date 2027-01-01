@@ -144,11 +144,7 @@ export const BUILTINS: [string, string, string][] = [
   ['join', 'Str -> List Str -> Str', 's=>x=>x.join(s)'],
   ['split', 'Str -> Str -> List Str', 's=>x=>x.split(s)'],
   ['strLen', 'Str -> Num where it >= 0', 's=>s.length'],
-  [
-    'charAt',
-    '(s : Str) -> (i : Num where it >= 0 && it < strLen s) -> Str',
-    's=>i=>s[$rt.ix(i,s,"a text of")]'
-  ],
+  ['charAt', '(s : Str) -> (i : Num where it >= 0 && it < strLen s) -> Str', 's=>i=>s[$rt.ix(i,s,"a text of")]'],
   [
     'substring',
     '(a : Num) -> (b : Num) -> (s : Str where a >= 0 && a <= b && b <= strLen s) -> Str',
@@ -267,11 +263,7 @@ export const BUILTINS: [string, string, string][] = [
   ['vec', 'List a -> Vec ?k a', 'x=>x.slice()'],
   ['vlist', 'Vec n a -> List a', 'v=>v.slice()'],
   ['vlength', 'Vec n a -> Num where it >= 0', 'v=>v.length'],
-  [
-    'vat',
-    '(v : Vec n a) -> (i : Num where it >= 0 && it < vlength v) -> a',
-    'v=>i=>v[$rt.ix(i,v,"a vector of")]'
-  ],
+  ['vat', '(v : Vec n a) -> (i : Num where it >= 0 && it < vlength v) -> a', 'v=>i=>v[$rt.ix(i,v,"a vector of")]'],
   [
     'vslice',
     '(a : Num) -> (b : Num) -> (v : Vec n x where a >= 0 && a <= b && b <= vlength v) -> Vec ?k x',

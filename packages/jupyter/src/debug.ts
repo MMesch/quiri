@@ -586,7 +586,9 @@ export class Debugger {
     // places as the client knows them: the cell's path (as in breakpoints) besides its id
     const paths = new Map([...this.cellOf].map(([p, id]) => [id, p]));
     const place = (n: { source?: { cellId: string; line: number } }) =>
-      n.source ? { ...n, source: { path: paths.get(n.source.cellId) ?? '', cellId: n.source.cellId, line: n.source.line } } : n;
+      n.source
+        ? { ...n, source: { path: paths.get(n.source.cellId) ?? '', cellId: n.source.cellId, line: n.source.line } }
+        : n;
     return { ...(r.root ? { root: place(r.root) } : {}), nodes: r.nodes.map(place) };
   }
 

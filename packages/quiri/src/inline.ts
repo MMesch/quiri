@@ -234,7 +234,11 @@ export function substitute(e: Expr, name: string, repl: Expr): Expr | undefined 
         return mk({
           ...x,
           obj: copy(x.obj, sub, bound),
-          parts: x.parts.map(pt => ({ ...pt, from: pt.from && copy(pt.from, sub, bound), to: pt.to && copy(pt.to, sub, bound) }))
+          parts: x.parts.map(pt => ({
+            ...pt,
+            from: pt.from && copy(pt.from, sub, bound),
+            to: pt.to && copy(pt.to, sub, bound)
+          }))
         });
       case 'field':
         return mk({ ...x, obj: copy(x.obj, sub, bound) });

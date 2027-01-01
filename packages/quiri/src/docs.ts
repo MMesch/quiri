@@ -208,7 +208,8 @@ export const DOCS: Record<string, string> = {
   'bayes.condition': 'keep only runs where it holds',
   'bayes.flip': 'true with probability p (a coin)',
 
-  'cebra.defaults': 'the usual settings: 3 dimensions, 1000 steps of 256 samples, positives 10 steps apart, temperature 1, 32 units',
+  'cebra.defaults':
+    'the usual settings: 3 dimensions, 1000 steps of 256 samples, positives 10 steps apart, temperature 1, 32 units',
   'cebra.train': 'a CEBRA-Time model of a recording (rows: time steps, columns: neurons), without labels',
   'cebra.trainWith': 'a CEBRA-Behavior model: samples with similar behaviour (rows beside the recording) end up close',
   'cebra.embed': 'one point on the unit sphere per time step of a recording',

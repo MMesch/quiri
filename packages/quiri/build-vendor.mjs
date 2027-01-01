@@ -20,9 +20,13 @@ mkdirSync(npmDir, { recursive: true });
 mkdirSync(out, { recursive: true });
 if (!existsSync(join(npmDir, 'package.json'))) writeFileSync(join(npmDir, 'package.json'), '{"private":true}');
 const TF = ['core', 'backend-cpu', 'backend-webgl', 'backend-webgpu'].map(p => `@tensorflow/tfjs-${p}@4.22.0`);
-execFileSync('npm', ['install', '--no-audit', '--no-fund', '--prefix', npmDir, ...pkgs, 'apache-arrow@^21.2.0', ...TF], {
-  stdio: 'inherit'
-});
+execFileSync(
+  'npm',
+  ['install', '--no-audit', '--no-fund', '--prefix', npmDir, ...pkgs, 'apache-arrow@^21.2.0', ...TF],
+  {
+    stdio: 'inherit'
+  }
+);
 await esbuild.build({
   stdin: { contents: 'export * from "apache-arrow";', resolveDir: npmDir },
   bundle: true,

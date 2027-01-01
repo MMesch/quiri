@@ -18,5 +18,8 @@ test('builtin-names.ts matches the ui, space and bayes tables', () => {
     SPACE_BUILTINS.map(b => b[0])
   );
   assert.deepEqual(names.BAYES_NAMES, [...BAYES_BUILTINS.map(b => b[0]), 'flip']);
-  assert.deepEqual(names.CEBRA_NAMES, CEBRA_BUILTINS.map(b => b[0].slice(6)));
+  assert.deepEqual(
+    names.CEBRA_NAMES,
+    CEBRA_BUILTINS.map(b => b[0].slice(6))
+  );
 });

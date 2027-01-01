@@ -94,7 +94,9 @@ async function session() {
     arrowUrl: existsSync(join(here, 'assets/quiri/arrow.js'))
       ? pathToFileURL(join(here, 'assets/quiri/arrow.js')).href
       : undefined,
-    tfUrl: existsSync(join(here, 'assets/quiri/tf.js')) ? pathToFileURL(join(here, 'assets/quiri/tf.js')).href : undefined
+    tfUrl: existsSync(join(here, 'assets/quiri/tf.js'))
+      ? pathToFileURL(join(here, 'assets/quiri/tf.js')).href
+      : undefined
   };
   const s = new Session(realm, packages(), async p => readFileSync(local(p), 'utf8'), io);
   await s.init();

@@ -474,10 +474,7 @@ test('effects are declared like types: effect State = Get : Num | Put : Num -> U
     'h := handler\n  | Get -> resume 1\nh Get',
     'k := handler | fail m -> 0'
   ]);
-  assert.match(
-    decl,
-    /Fail : Str -> <Fail> a\nGravity : <World> Num > 0\nGet : <State> Num\nPut : Num -> <State> Unit/
-  );
+  assert.match(decl, /Fail : Str -> <Fail> a\nGravity : <World> Num > 0\nGet : <State> Num\nPut : Num -> <State> Unit/);
   assert.match(braces, /ERROR an effect lists its operations like a type lists its constructors: effect Fail = Op/);
   assert.match(old, /ERROR effects are declared like types now, with capitalized operations: effect Fail = Fail : …/);
   assert.match(lower, /ERROR an operation is capitalized, like a constructor: effect Oops = Oops/);
@@ -583,10 +580,7 @@ test('imports say nothing, unless asked with ?', async () => {
     ({ out }) => out.join('\n')
   );
   assert.equal(quiet, '');
-  assert.match(
-    asked,
-    /^stats: summary statistics\n {2}sd : \(xs : List Num where length xs > 1\) -> Num >= 0/
-  );
+  assert.match(asked, /^stats: summary statistics\n {2}sd : \(xs : List Num where length xs > 1\) -> Num >= 0/);
 });
 
 test('with %types on, imports show their names and types too', async () => {
