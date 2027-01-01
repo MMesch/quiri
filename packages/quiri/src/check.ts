@@ -1046,24 +1046,13 @@ export class Checker {
     }
   }
 
-  /** { r with x = .. (change), new y = .. (add), set z = .. (either) } */
+  /** { r with x = .. (change), +y = .. (add) }; removals (-z) are a 'without' inside */
   private withFields(e: Extract<Expr, { k: 'with' }>, scope: Scope, eff: Type): Type {
     const tb = this.infer(e.base, scope, eff);
     const seen = new Set<string>();
     for (const f of e.fields) {
       if (seen.has(f.label)) this.err(`field '${f.label}' appears twice`, f.at);
       seen.add(f.label);
-    }
-    const known = prune(tb).t === 'rec' ? rowParts((prune(tb) as any).row) : undefined;
-    for (const f of e.fields) {
-      if (f.mode !== 'set') continue;
-      if (known?.fields.some(([l]) => l === f.label)) f.mode = 'change';
-      else if (known && known.tail.t === 'empty') f.mode = 'new';
-      else
-        this.err(
-          `cannot tell whether this record has a field '${f.label}': write '${f.label} = ...' to change it or 'new ${f.label} = ...' to add it`,
-          f.at
-        );
     }
     const rest = fresh(true, new Set(e.fields.map(f => f.label)));
     let inRow: Type = rest,
@@ -1080,14 +1069,14 @@ export class Checker {
       if (x.missing) {
         const hint = suggest(x.missing.label, x.missing.present);
         this.err(
-          `record has no field '${x.missing.label}'${hint ? ` (did you mean '${hint}'?)` : ''}; to add it, write 'new ${x.missing.label} = ...'`,
+          `record has no field '${x.missing.label}'${hint ? ` (did you mean '${hint}'?)` : ''}; to add it, write '+${x.missing.label} = ...'`,
           e.fields.find(f => f.label === x.missing!.label)?.at ?? e.at
         );
       }
       const dup = /duplicate field '(.*)'/.exec(x.message);
       if (dup)
         this.err(
-          `the record already has a field '${dup[1]}': drop 'new' to change it`,
+          `the record already has a field '${dup[1]}': drop the '+' to change it`,
           e.fields.find(f => f.label === dup[1])?.at ?? e.at
         );
       this.unifyAt({ t: 'rec', row: inRow }, tb, e.base.at, 'record');
@@ -1153,7 +1142,7 @@ export class Checker {
       for (const [l] of b)
         if (l !== label && a.some(([m]) => m === l))
           this.err(
-            `innerJoin: both tables have a column '${l}'; rename one first (with { r with ${l}2 = r.${l} } without ${l})`,
+            `innerJoin: both tables have a column '${l}'; rename one first ({ r with +${l}2 = r.${l}, -${l} })`,
             e.at
           );
       let row: Type = EMPTY;

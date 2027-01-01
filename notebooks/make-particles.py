@@ -100,7 +100,7 @@ known := [
   { name = "J/ψ", mass = 3.097 }, { name = "ψ′", mass = 3.686 }, { name = "Υ", mass = 9.8 }, { name = "Z", mass = 91.19 } ]
 
 labelHeight p := 1.7 * foldl (\\best b -> if abs (b.mass - p.mass) < 0.05 * p.mass then max best b.perGeV else best) 0 spectrum
-peaks := known |> map ({ it with new y = labelHeight it }) |> filter (.y > 0)
+peaks := known |> map { it with +y = labelHeight it } |> filter (.y > 0)
 
 plot [ steps .mass .perGeV spectrum, labels .mass .y .name peaks ]
   |> titled "Muon pairs at CMS, 2011" "40,000 events · CERN Open Data"

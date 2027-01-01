@@ -211,7 +211,7 @@ precession r1 r2 :=
   | _ -> { a = a, measured = 0, formula = 0 }
 
 advances := [1, 2, 4, 8, 16, 32] |> map (precession (10 * it) (30 * it))
-advances |> map ({ it with new ratio = .measured / .formula })
+advances |> map { it with +ratio = .measured / .formula }
 """)
 n.code("""
 plot [ named "integrated geodesics" (points .a (.measured / .formula) advances), named "the weak-field formula" (guide .a (\\-> 1) advances) ]

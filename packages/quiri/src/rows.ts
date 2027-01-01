@@ -8,7 +8,7 @@
 // leading-dot field inside belongs to that row, however deeply nested, and `it` is the whole row:
 //
 //   each (print (.name ++ ": " ++ show .moons)) planets
-//   map ({ it with new years = pow .au 1.5 }) planets
+//   map { it with +years = pow .au 1.5 } planets
 //
 // A leading-dot field that is passed where a function is expected stays an accessor function, so
 // sortBy .mass xs and points .x .y rows keep their meaning, also inside a row function
@@ -19,7 +19,8 @@
 //     can be anything (print, show) or is not known
 //   * a list element inside a row function: the row's field (map ([.x, .y]) rows)
 //   * a list element, or a group, not inside a row function: starts a row function; so does a record
-//     written where a function is expected (fromTable { time = .year, lat = .lat } .air rows)
+//     written where a function is expected (fromTable { time = .year, lat = .lat } .air rows), and so does a
+//     record update (map { it with +years = pow .au 1.5 } planets)
 // `it` on its own starts one too, for a function of a plain value: map (it * 2) xs, filter (it > 0) xs.
 // Explicit lambdas are their own scopes.
 // The rewrite happens before type checking, so types, proofs and generated code see ordinary lambdas.
@@ -114,8 +115,9 @@ function kids(e: Expr, role: Role, scope: Acc[] | null, typeOf: TypeOf, bound: S
       const head = h;
       if (!isAcc(head)) spine[0].fn = w(head, 'row');
       spine.forEach((a, i) => {
-        // a record written where the parameter is a function: fromTable { time = .t } ... (not where it can be anything)
-        if (a.arg.k === 'rec' && !(a.arg as any).grp && paramIsFunction(head, i, typeOf, bound))
+        // a record written where the parameter is a function: fromTable { time = .t } ..., map { it with +d = .a } rows
+        // (not where it can be anything)
+        if ((a.arg.k === 'rec' || a.arg.k === 'with' || a.arg.k === 'without') && !(a.arg as any).grp && paramIsFunction(head, i, typeOf, bound))
           (a.arg as any).grp = true;
         const r = isAcc(a.arg) || (a.arg as any).grp ? paramRole(head, i, typeOf, bound, !!scope) : 'row';
         a.arg = w(a.arg, r);

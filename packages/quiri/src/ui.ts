@@ -6,8 +6,8 @@
 //
 //   type Msg = Pick Str | SetMass Num<g>
 //   update msg s := match msg
-//     Pick x    -> { s with set species = x }
-//     SetMass x -> { s with set minMass = x }
+//     Pick x    -> { s with species = x }
+//     SetMass x -> { s with minMass = x }
 //   view s := ui.page "Penguins" [ui.choose "Species" names s.species Pick, …] [ui.chart […]]
 //   main := ui.app { init = start, update = update, view = view }
 //

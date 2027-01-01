@@ -295,10 +295,10 @@ export interface Arm {
   guard?: Expr;
   body: Expr;
 }
-/** A field in { r with ... }: change an existing field, add a new one, or set either way. */
+/** A field in { r with ... }: change an existing field (x = ..) or add a new one (+x = ..). */
 export interface WithField {
   label: string;
-  mode: 'change' | 'new' | 'set';
+  mode: 'change' | 'new';
   value: Expr;
   at: Pos;
 }
@@ -1412,42 +1412,60 @@ export class Parser {
     }
     const base = this.expr();
     if (this.is('with', 'kw')) {
+      // { r with x = 5, +w = 1, -z }: change x (it must be there), add w (it must not be), remove z (it must be);
+      // removals come first, so { r with -x, +x = "a" } gives x a value of another type on purpose
       this.next();
-      const fs: WithField[] = [];
+      const fs: WithField[] = [],
+        removed: string[] = [],
+        seen = new Map<string, string>();
+      const once = (label: string, how: string, at: Pos) => {
+        const before = seen.get(label);
+        if (before && !(before === '-' && how === '+'))
+          this.fail(
+            before === '-' && how === ''
+              ? `'-${label}' removes the field: to give it a new value write '${label} = ...', or '-${label}, +${label} = ...' to give it a value of another type`
+              : `field '${label}' appears twice`,
+            at
+          );
+        seen.set(label, how);
+      };
       while (!this.is('}')) {
-        let mode: WithField['mode'] = 'change';
         const nx = this.peek();
-        if (
-          this.p.k === 'id' &&
-          (this.p.v === 'new' || this.p.v === 'set') &&
-          (nx.k === 'id' || nx.k === 'up' || nx.k === 'str' || nx.k === 'kw')
-        )
-          mode = this.next().v as 'new' | 'set';
-        const lt = this.p;
-        const label = this.label();
-        let value: Expr;
-        if (this.is('=')) {
-          this.next();
-          value = this.expr();
-        } else value = { k: 'var', name: label, at: lt.at };
-        fs.push({ label, mode, value, at: lt.at });
+        const word = this.p.k === 'id' && (this.p.v === 'new' || this.p.v === 'set') && ['id', 'up', 'str', 'kw'].includes(nx.k);
+        if (word)
+          this.fail(
+            this.p.v === 'new'
+              ? `to add a field write '+${nx.v} = ...'`
+              : `write '${nx.v} = ...' to change the field or '+${nx.v} = ...' to add it`
+          );
+        if (this.is('-')) {
+          const mt = this.next();
+          const label = this.label();
+          once(label, '-', mt.at);
+          removed.push(label);
+          if (this.is('=')) this.fail(`'-${label}' removes the field; to change it write '${label} = ...'`);
+        } else {
+          const add = this.is('+');
+          if (add) this.next();
+          const lt = this.p;
+          const label = this.label();
+          once(label, add ? '+' : '', lt.at);
+          let value: Expr;
+          if (this.is('=')) {
+            this.next();
+            value = this.expr();
+          } else value = { k: 'var', name: label, at: lt.at };
+          fs.push({ label, mode: add ? 'new' : 'change', value, at: lt.at });
+        }
         if (!this.is('}')) this.expect(',');
       }
       this.next();
-      return { k: 'with', base, fields: fs, at };
+      const rest: Expr = removed.length ? { k: 'without', base, labels: removed, at } : base;
+      return fs.length ? { k: 'with', base: rest, fields: fs, at } : rest;
     }
-    if (this.is('without', 'kw')) {
-      this.next();
-      const labels: string[] = [];
-      while (!this.is('}')) {
-        labels.push(this.label());
-        if (!this.is('}')) this.expect(',');
-      }
-      this.next();
-      return { k: 'without', base, labels, at };
-    }
-    if (this.is('|')) return this.fail('to add a field write { r with new field = ... }');
-    return this.fail("expected 'with' or 'without' after the record");
+    if (this.is('without', 'kw')) this.fail("to remove a field write { r with -field }");
+    if (this.is('|')) return this.fail('to add a field write { r with +field = ... }');
+    return this.fail("expected 'with' after the record");
   }
 }
 

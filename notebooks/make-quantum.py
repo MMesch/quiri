@@ -89,7 +89,7 @@ Dividing by `kelvin` gives the temperature as a plain number of kelvins, for pri
 """)
 n.code("""
 model := linspace 1 23 221 |> map (let w = it / cm in { w, intensity = spectrum temperature w })
-shown := measured |> map ({ it with new err = 400 * .sigma })
+shown := measured |> map { it with +err = 400 * .sigma }
 
 plot [ errorBars (.wavenumber * cm) (.intensity / megajansky) (.err / megajansky) shown |> named "FIRAS (errors ×400)",
        line (.w * cm) (.intensity / megajansky) model |> named ("Planck, T = " ++ fmt 3 kelvins ++ " K") ]
@@ -195,7 +195,7 @@ n.md("""
 Nineteen lines from three series, spanning ultraviolet to infrared, lie on one line. Up close they do not quite: the deviations are a few parts per million.
 """)
 n.code("""
-deviations := lines |> map ({ it with new ppm = 1000000 * (.wavenumber / (rydberg * .x) - 1) })
+deviations := lines |> map { it with +ppm = 1000000 * (.wavenumber / (rydberg * .x) - 1) }
 
 plot [ guide (.wavelength / angstrom) .ppm [{ wavelength = 900 * angstrom, ppm = 0 }, { wavelength = 20000 * angstrom, ppm = 0 }], pointsBy (.wavelength / angstrom) .ppm .series deviations ]
   |> titled "Beyond Bohr" "deviation from R_H (1/n₁² − 1/n₂²)"

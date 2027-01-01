@@ -37,10 +37,10 @@ Syntax (part of the language, not library functions)
 Vectors: vec [3, 4] : Vec 2 Num; u + v, u - v, 2 * v, v / 2, sum vs; norm v, norm v ^ 2, dot u v (records of numbers add and scale too)
   norm : a -> Num<units a> where a is Normed measures numbers (norm x = abs x), vectors, matrices, records whose fields share units,
     and your own types (instance Normed T = norm t := …); units a, in any type, are the units of a's numbers; abs is for numbers only
-Records: { x = 1, y = 2 }, r.x, { r with x = 5 } (change), { r with new z = 3 }, { r with set z = 3 }, r without z
+Records: { x = 1, y = 2 }, r.x, { r with x = 5 } (change), { r with +z = 3 } (add), { r with -z } (remove), { r with x = 5, +w = 1, -z }
 Tables: a list of records; rs.name is its column (map .name rs), so stats.median planets.moons
 Rows: .x is \\r -> r.x (map .name rs); parentheses passed as a function make one: filter (.z > 0 && .sigma > 0) sne,
-  each (print (.name ++ ": " ++ show .moons)) rs, map ({ it with new f = .a * 2 }) rs   (it: the whole row)
+  each (print (.name ++ ": " ++ show .moons)) rs, map { it with +f = .a * 2 } rs   (it: the whole row)
 Effects in types: Str -> <IO> Unit prints; an arrow with no <...> has no effects (a parameter (a -> b) takes pure
   functions only); <Fail | e>: Fail and whatever e stands for (the effects of a function passed in, as in map);
   \\-> <E> a: a computation for later (Unit -> <E> a); effects combine as a set: <Fail, World>; %type shows them

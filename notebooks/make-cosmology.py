@@ -132,7 +132,7 @@ modelCurve om :=
 
 binned offset :=
   sorted
-    |> map ({ it with new w = 1 / (.sigma * .sigma), new dmu = .mu - offset - empty .z, new bin = floor (log10 .z * 5) })
+    |> map { it with +w = 1 / (.sigma * .sigma), +dmu = .mu - offset - empty .z, +bin = floor (log10 .z * 5) }
     |> groupBy .bin
     |> map (\\g -> let w = sum (map .w g.rows) in
          { z = sum (map (.w * .z) g.rows) / w, dmu = sum (map (.w * .dmu) g.rows) / w, err = 1 / sqrt w })
@@ -188,7 +188,7 @@ n.code("""
 chi2s := plane |> flatMap (match .fit with | Some f -> [f.chi2] | None -> [])
 lowest := foldl min 1e9 chi2s
 level c := if c < lowest + 2.30 then "1σ" else if c < lowest + 6.18 then "2σ" else if c < lowest + 11.83 then "3σ" else "outside"
-regions := plane |> flatMap (match .fit with | Some f -> [{ it with new level = level f.chi2 }] | None -> []) |> filter (.level != "outside")
+regions := plane |> flatMap (match .fit with | Some f -> [{ it with +level = level f.chi2 }] | None -> []) |> filter (.level != "outside")
 bounced := plane |> filter (match .fit with | None -> true | Some f -> false)
 
 plot [ tiles .omegaM .omegaL .level regions,

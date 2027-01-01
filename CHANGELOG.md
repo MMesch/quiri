@@ -63,6 +63,10 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Record updates have one form: `{ r with x = 5, +w = 1, -z }` changes `x` (it must be there), adds `w` (it must not
+  be) and removes `z` (it must be there), each checked on the line where it is written. `-x, +x = "a"` gives a field a
+  value of another type. `new`, `set` and `without` are gone, with errors that give the new spelling; a record update
+  passed as a function is a row function without parentheses: `map { it with +years = pow .au 1.5 } planets`.
 - Step through works on cells that start with a magic (`%proofs`), a blank line or a comment: a breakpoint on a line
   that runs nothing moves to the next item's first line (and the reply says where it went).
 - Step through on another cell while one is paused starts there: a cell with a breakpoint of its own takes the pause

@@ -77,16 +77,15 @@ ball := { name = "ball", mass = 0.45, vel = vec [3, 4] }
 speed ball
 """)
 md("""
-`{ r with … }` makes a new record from `r`, and a word says what happens to each field: `f = …` changes a field that must exist, `new f = …` adds one that must not, and `set f = …` does either. `{ r without f }` drops a field. The types follow along.
+`{ r with … }` makes a new record from `r`, and each field says what happens to it: `f = …` changes a field that must be there, `+f = …` adds one that must not be, and `-f` removes one. The types follow along.
 """)
 code("""
-moving := { ball with new speed = speed ball }
+moving := { ball with +speed = speed ball }
 stopped := { moving with vel = vec [0, 0], speed = 0 }
-labelled := { stopped with set name = "resting ball" }
-{ labelled without mass, speed }
+{ stopped with name = "resting ball", -mass, -speed }
 """)
 md("""
-Keeping the forms apart catches typos: changing a field that does not exist is an error, with a suggestion, rather than a silent new field. `{ mass, vel }` is short for `{ mass = mass, vel = vel }`, in patterns too. The momentum is a vector as well, the velocity scaled by the mass. On its own, `mass * vel` could multiply two numbers, so the signature says that `vel` is a vector (of any size `n`):
+Saying which is meant catches typos: changing a field that does not exist is an error, with a suggestion, rather than a silent new field. `{ mass, vel }` is short for `{ mass = mass, vel = vel }`, in patterns too. The momentum is a vector as well, the velocity scaled by the mass. On its own, `mass * vel` could multiply two numbers, so the signature says that `vel` is a vector (of any size `n`):
 """)
 code("""
 momentum : { mass : Num, vel : Vec n Num | r } -> Vec n Num
@@ -128,7 +127,7 @@ planets := [
   { name = "Mars", au = 1.52, moons = 2 },
   { name = "Jupiter", au = 5.2, moons = 95 } ]
 planets
-  |> map ({ it with new years = fmt 2 (pow .au 1.5) })
+  |> map { it with +years = fmt 2 (pow .au 1.5) }
   |> sortBy (0 - .moons)
 """)
 md("""

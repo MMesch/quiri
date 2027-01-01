@@ -40,13 +40,13 @@ test('inference: functions, records with rows, variants', async () => {
 
 test('records: extension, update, punning, patterns', async () => {
   const [a, b] = await results([
-    'p := { x = 1, y = 2 }\nq := { p with new z = 3 }\n{ q with x = "now a string" }',
+    'p := { x = 1, y = 2 }\nq := { p with +z = 3 }\n{ q with x = "now a string" }',
     'map (\\{ x, y } -> x * y) [{ x = 2, y = 3 }]'
   ]);
   assert.match(a, /q : \{ x : Num, y : Num, z : Num \}/);
   assert.match(a, /x = now a string|x = "now a string"/);
   assert.match(b, /\[6\]/);
-  const [dup] = await results(['p := { x = 1 }\n{ p with new x = 2 }']);
+  const [dup] = await results(['p := { x = 1 }\n{ p with +x = 2 }']);
   assert.match(dup, /ERROR .*already has a field .x./);
 });
 
@@ -170,17 +170,30 @@ test('generated JS is compact and values are computed once', async () => {
   assert.equal(rs[1].out.filter(o => o === 'computing').length, 0);
 });
 
-test('record forms: change, new, set, without', async () => {
-  const [a, b, c, d] = await results([
-    'b := { x = 1, y = 2 }\nshow { b with x = 5, new z = 3 } ++ " " ++ show { b with set y = 0, set w = 1 }\n',
+test('record forms: change (x = ..), add (+x = ..), remove (-x), each checked where it is written', async () => {
+  const [a, b, c, d, e, f, g, h, i] = await results([
+    'b := { x = 1, y = 2 }\nshow { b with x = 5, +z = 3 } ++ " " ++ show { b with y = 0, +w = 1, -x }\n',
     '{ b with z = 1 }',
-    '{ b with new x = 1 }',
+    '{ b with +x = 1 }',
+    '{ b with -x }',
+    '{ b with -z }',
+    '%type { b with -x, +x = "now text" }',
+    '{ b with new z = 1 }',
+    '{ b with -x, x = 3 }',
     '{ b without x }'
   ]);
-  assert.match(a, /\{ x = 5, y = 2, z = 3 \} \{ x = 1, y = 0, w = 1 \}/);
-  assert.match(b, /ERROR record has no field 'z'.*to add it, write 'new z/);
-  assert.match(c, /ERROR the record already has a field 'x'/);
+  assert.match(a, /\{ x = 5, y = 2, z = 3 \} \{ y = 0, w = 1 \}/);
+  assert.match(b, /ERROR record has no field 'z'.*to add it, write '\+z = \.\.\.'/);
+  assert.match(c, /ERROR the record already has a field 'x': drop the '\+'/);
   assert.match(d, /\{ y = 2 \}/);
+  assert.match(e, /ERROR there is no field 'z' to remove/);
+  assert.match(f, /: \{ y : Num, x : Str \}|: \{ x : Str, y : Num \}/);
+  assert.match(g, /ERROR to add a field write '\+z = \.\.\.'/);
+  assert.match(h, /ERROR '-x' removes the field: to give it a new value write 'x = \.\.\.'/);
+  assert.match(i, /ERROR to remove a field write \{ r with -field \}/);
+  // a row function in map needs no parentheses, and the parts of a value keep their minus signs
+  const [j] = await results(['rs := [{ a = 1, b = 4 }]\nmap { it with +d = .a - .b, -b } rs']);
+  assert.match(j, /\[\{ a = 1, d = -3 \}\]/);
 });
 
 test('backticks, value operations, and handle ... with is gone', async () => {
@@ -409,7 +422,7 @@ test('row expressions span the outermost parentheses; it is the row', async () =
     'planets := [{ name = "Mars", moons = 2, au = 1.52 }, { name = "Jupiter", moons = 95, au = 5.2 }]',
     'each (print (.name ++ ": " ++ show .moons)) planets',
     'map (show .moons) planets',
-    'map ({ it with new years = pow .au 1.5 }) planets |> map .years'
+    'map { it with +years = pow .au 1.5 } planets |> map .years'
   ]);
   assert.match(nested, /Mars: 2\nJupiter: 95/);
   assert.match(show, /\["2", "95"\]/);
@@ -883,18 +896,6 @@ test('a section like (2 ^) points to the short function (2 ^ it)', async () => {
   );
   assert.match(left, /\(it \+ …\), as in map \(it \+ 1\) xs/);
   assert.match(ok, /\[2, 4\]/);
-});
-
-test('the editor colours new and set as keywords only where they say what happens to a field', async () => {
-  const { lex } = await import('../lib/syntax.js');
-  const { fieldWord } = await import('../lib/editor.js');
-  const words = src => {
-    const t = lex(src, 0, { tolerant: true });
-    return t.filter((_, i) => fieldWord(t, i)).map(x => x.v);
-  };
-  assert.deepEqual(words('{ ball with new speed = 1, set name = "x" }'), ['new', 'set']);
-  assert.deepEqual(words('set (lens .x) 5 r'), []);
-  assert.deepEqual(words('{ r with vel = v }'), []);
 });
 
 test('norm and dot follow their argument: numbers, vectors, records of one unit; abs stays with numbers', async () => {

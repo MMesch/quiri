@@ -369,7 +369,7 @@ effect Coin = Coin : Num -> Bool
 
 enumerate := handler
   | return x -> [{ p = 1, value = x }]
-  | Coin q -> append (map ({ it with p = q * .p }) (resume true)) (map ({ it with p = (1 - q) * .p }) (resume false))
+  | Coin q -> append (map { it with p = q * .p } (resume true)) (map { it with p = (1 - q) * .p } (resume false))
 
 chance v outcomes := sum (map .p (filter (.value == v) outcomes))
 """)
