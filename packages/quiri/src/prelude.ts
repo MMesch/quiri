@@ -347,11 +347,12 @@ export const BUILTINS: [string, string, string][] = [
   [
     'outer',
     'Vec m Num<u> -> Vec n Num<v> -> Matrix m n Num<u v>',
-    'a=>b=>$rt.mat(a.length,b.length,a.flatMap(x=>b.map(y=>x*y)))'
+    'a=>b=>{const A=$rt.ar,plain=a.every(x=>typeof x==="number")&&b.every(x=>typeof x==="number");return $rt.mat(a.length,b.length,a.flatMap(x=>b.map(y=>plain?x*y:A.mul(x,y))))}'
   ],
   // charts: layers from accessors and rows, combined by plot, adjusted by small functions
   ['plot', 'List Layer -> View', 'ls=>$rt.chart(ls)'],
   ['line', '(r -> Num<u>) -> (r -> Num<v>) -> List r -> Layer', 'x=>y=>rs=>$rt.layer("line",rs,{x,y})'],
+  ['path', '(r -> Num<u>) -> (r -> Num<v>) -> List r -> Layer', 'x=>y=>rs=>$rt.layer("path",rs,{x,y})'],
   ['points', '(r -> Num<u>) -> (r -> Num<v>) -> List r -> Layer', 'x=>y=>rs=>$rt.layer("points",rs,{x,y})'],
   [
     'pointsBy',

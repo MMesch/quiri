@@ -190,7 +190,7 @@ step p := { p with x = p.x + p.vx, vx = p.vx * 0.99 }
 moveN n p := if n == 0 then p else moveN (n - 1) (step p)
 class Sized a =
   size : a -> Num
-instance Sized Shape =
+Shape is Sized =
   size sh := area sh
 totalSize : Sized a => List a -> Num
 totalSize xs := foldl (\\acc x -> acc + size x) 0 xs

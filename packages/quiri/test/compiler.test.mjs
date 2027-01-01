@@ -725,6 +725,18 @@ test('light type classes: Additive and Ordered', async () => {
   assert.match(bad2, /ERROR '\+' adds numbers, .*not Str \(to join text, write \+\+\)/);
 });
 
+test('gradients go through mulSparse and outer; sparse entries and solveCG refuse them instead of losing them', async () => {
+  const [a, b, c] = await results([
+    'import calculus (gradient, derivative)\nimport linalg (*)\nm := sparse 2 [{ row = 0, col = 0, value = 2 }, { row = 0, col = 1, value = 3 }, { row = 1, col = 1, value = 5 }]\n' +
+      'f [x, y] := vlist (mulSparse m (vec [x * x, y])) |> sum\n[gradient f [1, 1], [derivative (\\x -> f [x, 1]) 1], gradient (\\[x, y] -> entry 0 0 (outer (vec [x, 1]) (vec [y, 2]))) [3, 4]]',
+    'gradient (\\[x] -> vlist (mulSparse (sparse 1 [{ row = 0, col = 0, value = x }]) (vec [1])) |> sum) [2]',
+    'gradient (\\[x] -> vlist (solveCG (sparse 1 [{ row = 0, col = 0, value = 2 }]) (vec [x])) |> sum) [2]'
+  ]);
+  assert.match(a, /\[\[4, 8\], \[4\], \[4, 3\]\]/);
+  assert.match(b, /ERROR .*cannot go through the entries of a sparse matrix/);
+  assert.match(c, /ERROR .*cannot go through solveCG/);
+});
+
 test('editor support: problems as you type, %why with the steps, reverse-mode gradients', async () => {
   const s = await newSession();
   await run(s, ['import calculus (*)', 'type Shape = Circle Num | Rect Num Num', 'x := 3', 'y := x * 2 + 1']);

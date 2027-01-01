@@ -63,6 +63,13 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Two notebooks: **adjoint.ipynb** (the adjoint method: a cooling cup, the 1D wave equation checked against
+  reverse-mode differentiation, a sensitivity kernel, crosshole seismic tomography, 4D-Var on the Lorenz system and an
+  epidemic's daily transmission rate) and **adjoint-nn.ipynb** (backpropagation as the adjoint method, training with
+  Adam, residual networks and a neural ODE learning an oscillator).
+- Gradients go through `mulSparse` and `outer` (before, `mulSparse` silently dropped the slopes, giving wrong
+  gradients); the entries of a sparse matrix and `solveCG` now refuse derivatives with an error instead.
+- `path x y rows`: a line through the rows in their order (trajectories, loops); `line` still sorts by x.
 - Instances read type first, like the classes in a type: `Shape is Shaped =` (then the methods), matching
   `where a is Shaped`. `instance Shaped Shape =` gives an error with the new spelling; messages say `Shape is Shaped`.
 - Record updates have one form: `{ r with x = 5, +w = 1, -z }` changes `x` (it must be there), adds `w` (it must not

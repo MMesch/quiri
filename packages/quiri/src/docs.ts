@@ -104,7 +104,8 @@ export const DOCS: Record<string, string> = {
   'frames.fromArrow': 'rows from an Arrow table',
 
   'chart.plot': 'a chart of layers',
-  'chart.line': 'a line through the rows',
+  'chart.line': 'a line through the rows, from left to right',
+  'chart.path': 'a line through the rows in their order (a trajectory)',
   'chart.points': 'a point for each row',
   'chart.pointsBy': 'points coloured by a group',
   'chart.steps': 'a step line',

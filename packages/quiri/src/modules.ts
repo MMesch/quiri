@@ -30,6 +30,7 @@ export const MODULES: Record<
     names: [
       'plot',
       'line',
+      'path',
       'points',
       'pointsBy',
       'steps',

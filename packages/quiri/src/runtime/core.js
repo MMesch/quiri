@@ -644,6 +644,10 @@
         if (!(i >= 0 && i < n && j >= 0 && j < n && Number.isInteger(i) && Number.isInteger(j)))
           throw new Error('sparse: entry (' + i + ', ' + j + ') is outside a ' + n + ' × ' + n + ' matrix');
         const m = rows[i];
+        if (e.value && e.value.$dual)
+          throw new Error(
+            'a derivative cannot go through the entries of a sparse matrix: keep it fixed, put what changes in a vector'
+          );
         m.set(j, (m.get(j) || 0) + P(e.value));
       }
       const ptr = new Int32Array(n + 1);
@@ -673,12 +677,21 @@
           plain = false;
           break;
         }
-      const x = plain ? v : v.map(rt.ar ? rt.ar.prim : y => y),
-        n = a.n,
+      const n = a.n,
         ptr = a.ptr,
         idx = a.idx,
         val = a.val,
         out = new Array(n);
+      if (!plain) {
+        const A = rt.ar;
+        for (let i = 0; i < n; i++) {
+          let s = 0;
+          for (let k = ptr[i], e = ptr[i + 1]; k < e; k++) s = A.add(s, A.mul(val[k], v[idx[k]]));
+          out[i] = s;
+        }
+        return out;
+      }
+      const x = v;
       for (let i = 0; i < n; i++) {
         let s = 0;
         for (let k = ptr[i], e = ptr[i + 1]; k < e; k++) s += val[k] * x[idx[k]];
@@ -689,8 +702,11 @@
     spSolve: (a, b0) => {
       const n = a.n;
       if (b0.length !== n) throw new Error('solveCG: a ' + n + ' × ' + n + ' matrix and a vector of ' + b0.length);
-      const P = rt.ar ? rt.ar.prim : x => x,
-        b = Float64Array.from(b0, P);
+      if (b0.some(x => x && x.$dual))
+        throw new Error(
+          'a derivative cannot go through solveCG yet: use solve, or write the adjoint'
+        );
+      const b = Float64Array.from(b0);
       const d = new Float64Array(n);
       for (let i = 0; i < n; i++) for (let k = a.ptr[i]; k < a.ptr[i + 1]; k++) if (a.idx[k] === i) d[i] = a.val[k];
       for (let i = 0; i < n; i++)
@@ -800,6 +816,7 @@
         ls = c.layers,
         SERIES = new Set([
           'line',
+          'path',
           'points',
           'steps',
           'bars',
@@ -922,6 +939,12 @@
               data: { values: R.map(r => ({ x: E.x(r), y: E.y(r) })) },
               mark: mk(l, c, { type: 'line', strokeWidth: 2 }),
               encoding: { x: X, y: Y, tooltip: tip, ...col(l, c) }
+            };
+          case 'path':
+            return {
+              data: { values: R.map((r, i) => ({ x: E.x(r), y: E.y(r), i })) },
+              mark: mk(l, c, { type: 'line', strokeWidth: 2 }),
+              encoding: { x: X, y: Y, order: { field: 'i', type: 'quantitative' }, tooltip: tip, ...col(l, c) }
             };
           case 'points':
             return {

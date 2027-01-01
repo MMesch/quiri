@@ -423,6 +423,8 @@ Next:
 * [space.ipynb](space.ipynb): 3D views you can turn, with apps on the stars within 20 parsecs and a brain MRI (isosurfaces from a Zarr store)
 * [gpu.ipynb](gpu.ipynb): steps of a simulation on the graphics card (WebGPU), with heat spreading and crossing ripples, timed against the CPU
 * [fem.ipynb](fem.ipynb): a finite element model of a steel bar in about a hundred lines, with units, against beam theory and Saint-Venant, shown in 3D
+* [adjoint.ipynb](adjoint.ipynb): the adjoint method, the gradient of a simulation in two runs, used to image two hidden bodies between boreholes (seismic tomography)
+* [adjoint-nn.ipynb](adjoint-nn.ipynb): backpropagation is the adjoint method: a network trained by hand-written backpropagation, and a neural ODE that learns an oscillator's law of motion
 * [optics.ipynb](optics.ipynb): optics (paths into nested data, as values) and Apache Arrow files, calibrating muon momenta
 * two courses, computed: [qm-course.ipynb](qm-course.ipynb) (quantum mechanics: operators as matrices, Noether's theorem, the uncertainty principle, hydrogen's hidden symmetry, a tunnelling app) and [gr-course.ipynb](gr-course.ipynb) (general relativity: GPS clocks, geodesics from exact derivatives, conserved quantities, Mercury, the 1919 eclipse, GW150914)
 * physics with real data: [particles.ipynb](particles.ipynb) (the CMS dimuon spectrum and the Z boson), [cosmology.ipynb](cosmology.ipynb) (supernovae and the accelerating universe), [quantum.ipynb](quantum.ipynb) (Planck's law and hydrogen)
