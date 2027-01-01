@@ -291,6 +291,15 @@ Not done yet: precompiled packages, an index, version resolution between package
 
 ## Type system rules worth knowing
 
+- Indexing (`xs[i]`, `xs[a..b]`, `m[i, j]`, `m[i, ..]`): the parser makes an `index` node only when `[` touches the
+  name (`attached()`); the checker (`indexed`) turns it into a call of `nth`, `slice`, `vat`, `vslice`, `charAt`,
+  `substring`, `entry`, `row` or `column` by the indexed type, in place, wrapped in `let $ixN = …` unless the target is
+  a plain name; `indexText` keeps what `$ixN` stands for, for messages, and `showExpr` prints `nth xs i` as `xs[i]`.
+  Codegen and the verifier never see `index`. Bounds checks run through `$rt.ix`/`$rt.cut`.
+- Bounds on types (`0 < Num <= 1`, `Num > 0`) are parsed in `typeInner` (`boundBefore`, `boundAfter`) into the same
+  `tref` as `where it …`; `boundedType` (types.ts) prints facts back in this form. `Num<m>` needs the `<` attached.
+  Chained comparisons (`a < b <= c`) become `a < b && b <= c` in the parser (the middle cloned).
+
 - Units and sizes are index types: `Num<m/s>`, `Vec n a`, `Matrix r c`, `Size n`.
 - `Size n` unifies with `Num` by dropping the index; the `Num` must then have no unit.
 - A number passed where a `Size` is expected becomes the size index when it is static (a literal,

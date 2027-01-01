@@ -701,14 +701,14 @@ export class Printer {
     for (const p of params) {
       if (cur.t !== 'fun') break;
       let s = this.type(cur.from, p.pred || p.binder ? 0 : 1);
-      if (p.pred) s = `${s} where ${p.pred}`;
+      if (p.pred) s = boundedType(s, p.pred);
       if (p.binder) s = `(${p.binder} : ${s})`;
       else if (p.pred) s = `(${s})`;
       const eff = this.eff(cur.eff);
       parts.push(`${s} ->${eff ? ` ${eff}` : ''}`);
       cur = prune(cur.to);
     }
-    parts.push(result ? `${this.type(cur, 1)} where ${result}` : this.type(cur, 0));
+    parts.push(result ? boundedType(this.type(cur, 1), result) : this.type(cur, 0));
     return parts.join(' ');
   }
   private depth = 0;
@@ -873,3 +873,18 @@ export class Printer {
 }
 
 export const show = (t: Type): string => new Printer().scan(t).type(t);
+
+/** A type with a fact about its value, as written in signatures: bounds on the type itself where the fact is one or
+ *  two comparisons of it with something that does not mention it (Num > 0, 0 < Num <= 1, Num != 0), otherwise
+ *  T where P (an equality too: Num where it == x * y reads better than Num == x * y). */
+export function boundedType(base: string, pred: string): string {
+  const parts = pred.split(' && ').map(p => /^it (>=|<=|!=|>|<) (.+)$/.exec(p.trim()));
+  if (parts.every(m => m && !/\bit\b/.test(m[2]) && !/ (\|\||&&|implies) /.test(m[2]))) {
+    const ms = parts as RegExpExecArray[];
+    if (ms.length === 1) return `${base} ${ms[0][1]} ${ms[0][2]}`;
+    const lo = ms.find(m => m[1] === '>' || m[1] === '>='),
+      hi = ms.find(m => m[1] === '<' || m[1] === '<=');
+    if (ms.length === 2 && lo && hi) return `${lo[2]} ${lo[1] === '>' ? '<' : '<='} ${base} ${hi[1]} ${hi[2]}`;
+  }
+  return `${base} where ${pred}`;
+}

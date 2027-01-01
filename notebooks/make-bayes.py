@@ -174,7 +174,7 @@ A coin of unknown bias gives 7 heads in 10 flips. Before seeing them, every bias
 `observe d x` weighs a run by how likely the distribution `d` makes the value `x`: here, how likely 7 heads in 10 are for this run's bias. `chance` draws the bias; its signature promises a number between 0 and 1, which `binomial` needs. The solver cannot prove that a draw keeps the promise, so it is checked whenever `chance` returns:
 """)
 n.code(r"""
-chance : Unit -> <Sample> Num where it >= 0 && it <= 1
+chance : Unit -> <Sample> 0 <= Num <= 1
 chance () := Sample (uniform 0 1)
 
 bias heads :=
@@ -211,7 +211,7 @@ import frames (readCsv)
 penguins <- readCsv "penguins.csv"
 birds := filter (not (isNaN .flipper_length_mm || isNaN .body_mass_g)) penguins
 
-spread : Unit -> <Sample> Num where it > 0
+spread : Unit -> <Sample> Num > 0
 spread () := Sample (uniform 1 2000)
 
 massModel birds :=

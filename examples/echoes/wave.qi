@@ -54,6 +54,6 @@ step w sources sim :=
 shakeAt w sim cell :=
   let us = vlist sim.cur in
   let x = cell % w.cols in
-  [cell, cell - 1, cell + 1, cell - w.cols, cell + w.cols] |> filter (it >= 0 && it < w.cols * w.rows && abs (it % w.cols - x) <= 1) |> map (abs (nth us it)) |> maximum
+  [cell, cell - 1, cell + 1, cell - w.cols, cell + w.cols] |> filter (it >= 0 && it < w.cols * w.rows && abs (it % w.cols - x) <= 1) |> map (abs (us[it])) |> maximum
 
 cellOf w p := p.x + w.cols * p.y

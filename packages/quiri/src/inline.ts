@@ -111,6 +111,8 @@ function children(x: Expr): Expr[] {
       return [x.base, ...x.fields.map(f => f.value)];
     case 'without':
       return [x.base];
+    case 'index':
+      return [x.obj, ...x.parts.flatMap(pt => [pt.from, pt.to].filter((y): y is Expr => !!y))];
     case 'field':
       return [x.obj];
     case 'list':
@@ -228,6 +230,12 @@ export function substitute(e: Expr, name: string, repl: Expr): Expr | undefined 
         });
       case 'without':
         return mk({ ...x, base: copy(x.base, sub, bound) });
+      case 'index':
+        return mk({
+          ...x,
+          obj: copy(x.obj, sub, bound),
+          parts: x.parts.map(pt => ({ ...pt, from: pt.from && copy(pt.from, sub, bound), to: pt.to && copy(pt.to, sub, bound) }))
+        });
       case 'field':
         return mk({ ...x, obj: copy(x.obj, sub, bound) });
       case 'list':

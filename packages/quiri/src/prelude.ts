@@ -28,6 +28,12 @@ export const BUILTINS: [string, string, string][] = [
     '(a : Num) -> (b : Num) -> List (Num where it >= a && it < b) where length it >= b - a',
     'a=>b=>Array.from({length:Math.max(0,b-a)},(_,i)=>a+i)'
   ],
+  // the parts of a list from position a up to (not including) b: xs[a..b]; positions outside the list are an error
+  [
+    'slice',
+    '(a : Num) -> (b : Num) -> (xs : List x where a >= 0 && a <= b && b <= length xs) -> List x where length it == b - a',
+    'a=>b=>x=>$rt.cut(a,b,x,"a list of")'
+  ],
   ['take', '(n : Num) -> (xs : List a) -> List a where length it <= length xs', 'n=>x=>x.slice(0,n)'],
   ['drop', '(n : Num) -> (xs : List a) -> List a where length it <= length xs', 'n=>x=>x.slice(n)'],
   ['reverse', '(xs : List a) -> List a where length it == length xs', 'x=>[...x].reverse()'],
@@ -137,7 +143,18 @@ export const BUILTINS: [string, string, string][] = [
   ['show', 'a -> Str', 'v=>$rt.show(v)'],
   ['join', 'Str -> List Str -> Str', 's=>x=>x.join(s)'],
   ['split', 'Str -> Str -> List Str', 's=>x=>x.split(s)'],
-  ['strLen', 'Str -> Num', 's=>s.length'],
+  ['strLen', 'Str -> Num where it >= 0', 's=>s.length'],
+  [
+    'charAt',
+    '(s : Str) -> (i : Num where it >= 0 && it < strLen s) -> Str',
+    's=>i=>s[$rt.ix(i,s,"a text of")]'
+  ],
+  [
+    'substring',
+    '(a : Num) -> (b : Num) -> (s : Str where a >= 0 && a <= b && b <= strLen s) -> Str',
+    'a=>b=>s=>$rt.cut(a,b,s,"a text of")'
+  ],
+
   ['parseNum', 'Str -> Num', 'Number'],
   ['not', 'Bool -> Bool', 'b=>!b'],
   ['require', 'Bool -> Str -> Unit', 'b=>m=>{if(!b)throw new Error(m)}'],
@@ -250,6 +267,17 @@ export const BUILTINS: [string, string, string][] = [
   ['vec', 'List a -> Vec ?k a', 'x=>x.slice()'],
   ['vlist', 'Vec n a -> List a', 'v=>v.slice()'],
   ['vlength', 'Vec n a -> Num where it >= 0', 'v=>v.length'],
+  [
+    'vat',
+    '(v : Vec n a) -> (i : Num where it >= 0 && it < vlength v) -> a',
+    'v=>i=>v[$rt.ix(i,v,"a vector of")]'
+  ],
+  [
+    'vslice',
+    '(a : Num) -> (b : Num) -> (v : Vec n x where a >= 0 && a <= b && b <= vlength v) -> Vec ?k x',
+    'a=>b=>v=>$rt.cut(a,b,v,"a vector of")'
+  ],
+
   // sizes in types: a vector whose size the checker knows from a number (vfill 24000 0 : Vec 24000 Num)
   ['vfill', 'Size n -> a -> Vec n a', 'n=>x=>new Array(n).fill(x)'],
   [

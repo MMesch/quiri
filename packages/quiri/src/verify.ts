@@ -27,8 +27,8 @@ import {
   type Lin,
   type Op
 } from './solver.js';
-import { QuiriError, type Expr, type Item, type Pat, type Pos, type TypeAst } from './syntax.js';
-import { BASE_UNITS, unitsMode } from './types.js';
+import { QuiriError, indexText, type Expr, type Item, type Pat, type Pos, type TypeAst } from './syntax.js';
+import { BASE_UNITS, boundedType, unitsMode } from './types.js';
 
 interface Param {
   self: string[];
@@ -202,7 +202,7 @@ export function showType(t: TypeAst, prec = 0): string {
     case 'trec':
       return `{ ${t.fields.map(([l, ft]) => `${l} : ${showType(ft)}`).join(', ')}${t.tail ? ` | ${t.tail}` : ''} }`;
     case 'tref':
-      return paren(`${showType(t.base, 2)} where ${showExpr(t.pred)}`, 0);
+      return paren(boundedType(showType(t.base, 2), showExpr(t.pred)), 0);
     case 'tbind':
       return `(${t.name} : ${showType(t.ty)})`;
     case 'tcls': {
@@ -1235,6 +1235,8 @@ export class Verifier {
       case 'without':
         this.term(e.base, ctx, check);
         return this.fresh('rec');
+      case 'index':
+        throw new Error('an index is resolved by the checker');
       case 'lam': {
         const inner: Ctx = { env: new Map(ctx.env), facts: [...ctx.facts] };
         e.params.forEach(p => this.bindPat(p, this.fresh(p.k === 'pvar' ? p.name : 'arg'), inner, e.at));
@@ -2050,14 +2052,22 @@ export function showExpr(e: Expr, prec = 0): string {
     case 'unit':
       return '()';
     case 'var':
+      return indexText.get(e.name) ?? e.name;
     case 'con':
       return e.name;
     case 'field':
       return `${showExpr(e.obj, 10)}.${e.label}`;
     case 'neg':
       return `-${showExpr(e.e, 10)}`;
-    case 'app':
+    case 'app': {
+      // nth xs i and slice a b xs read as written: xs[i], xs[a..b]
+      const f = e.fn;
+      if (f.k === 'app' && f.fn.k === 'var' && ['nth', 'vat', 'charAt'].includes(f.fn.name))
+        return `${showExpr(f.arg, 11)}[${showExpr(e.arg)}]`;
+      if (f.k === 'app' && f.fn.k === 'app' && f.fn.fn.k === 'var' && ['slice', 'vslice', 'substring'].includes(f.fn.fn.name))
+        return `${showExpr(e.arg, 11)}[${showExpr(f.fn.arg)}..${showExpr(f.arg)}]`;
       return paren(`${showExpr(e.fn, 9)} ${showExpr(e.arg, 10)}`, 9);
+    }
     case 'bin': {
       const p = BIN_PREC[e.op] ?? 5;
       return paren(`${showExpr(e.l, p)} ${e.op} ${showExpr(e.r, p + 1)}`, p);

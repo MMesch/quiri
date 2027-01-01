@@ -61,10 +61,10 @@ At the end, dJ/dκ = (T<sub>3</sub> − 60) · s<sub>3</sub>. In code, one line 
 n.code(r"""
 forwards kappa :=
   let ts = cooling kappa in
-  let s1 = 0 - (nth ts 0 - room) in
-  let s2 = (1 - kappa) * s1 - (nth ts 1 - room) in
-  let s3 = (1 - kappa) * s2 - (nth ts 2 - room) in
-  (nth ts 3 - reading) * s3
+  let s1 = 0 - (ts[0] - room) in
+  let s2 = (1 - kappa) * s1 - (ts[1] - room) in
+  let s3 = (1 - kappa) * s2 - (ts[2] - room) in
+  (ts[3] - reading) * s3
 forwards 0.1
 """)
 n.md(r"""
@@ -81,10 +81,10 @@ dJ/dκ = λ<sub>1</sub> · (−(T<sub>0</sub> − 20)) + λ<sub>2</sub> · (−(
 n.code(r"""
 backwards kappa :=
   let ts = cooling kappa in
-  let l3 = nth ts 3 - reading in
+  let l3 = ts[3] - reading in
   let l2 = (1 - kappa) * l3 in
   let l1 = (1 - kappa) * l2 in
-  l1 * (0 - (nth ts 0 - room)) + l2 * (0 - (nth ts 1 - room)) + l3 * (0 - (nth ts 2 - room))
+  l1 * (0 - (ts[0] - room)) + l2 * (0 - (ts[1] - room)) + l3 * (0 - (ts[2] - room))
 { forwards = forwards 0.1, backwards = backwards 0.1, quirisDerivative = derivative misfit 0.1 }
 """)
 n.md(r"""
@@ -119,9 +119,9 @@ n.code(r"""
 adjointGradient kappas :=
   let ts = temps kappas in
   let back = range 0 31 |> reverse |> foldl (\s k ->
-    let residual = nth ts k - nth readings k in
+    let residual = ts[k] - readings[k] in
     if k == 30 then { lam = residual, slopes = [] }
-    else { lam = (1 - nth kappas k) * s.lam + residual, slopes = [s.lam * (0 - (nth ts k - room))] ++ s.slopes }) { lam = 0, slopes = [] } in
+    else { lam = (1 - kappas[k]) * s.lam + residual, slopes = [s.lam * (0 - (ts[k] - room))] ++ s.slopes }) { lam = 0, slopes = [] } in
   back.slopes
 
 byHand := adjointGradient everyMinute
@@ -189,7 +189,7 @@ n.md(r"""
 The fast layer makes the pulse arrive earlier, and sends back an echo from each of its edges. The whole wavefield, time downwards and distance across, shows this:
 """)
 n.code(r"""
-spaceTime us := range 0 (length us) |> filter (it % 2 == 0) |> flatMap (\k -> zip (range 0 n) (vlist (nth us k)) |> map ({ x = .fst, t = k, u = .snd }))
+spaceTime us := range 0 (length us) |> filter (it % 2 == 0) |> flatMap (\k -> zip (range 0 n) (vlist (us[k])) |> map ({ x = .fst, t = k, u = .snd }))
 plot [diverging .x .t .u (spaceTime (fields trueQ))] |> titled "The wavefield in the true rock" "the fast layer is between cells 26 and 34" |> xLabel "cell" |> yLabel "time step"
 """)
 n.md(r"""
@@ -219,8 +219,8 @@ adjoint q :=
   let us = fields q in
   let residual = zip (us |> map (dot receiver)) observed |> map (.fst - .snd) in
   range 0 (length us) |> reverse |> foldl (\s k ->
-    { grad = s.grad + times s.l1 (r * r * mulSparse lapl (nth us k)),
-      l1 = 2 * s.l1 - s.l2 + mulSparse lapl (times d s.l1) + nth residual k * receiver,
+    { grad = s.grad + times s.l1 (r * r * mulSparse lapl (us[k])),
+      l1 = 2 * s.l1 - s.l2 + mulSparse lapl (times d s.l1) + residual[k] * receiver,
       l2 = s.l1,
       lambdas = s.lambdas ++ [s.l1] }) { grad = zero, l1 = zero, l2 = zero, lambdas = [] }
 
@@ -288,8 +288,8 @@ misfitAndGradient sv q :=
     let us = fields2 q src in
     let residual = zip (range 0 (length us)) (zip us obs) |> map (\p -> if sv.window p.fst then times sv.mask p.snd.fst - p.snd.snd else zero2) in
     let back = range 0 (length us) |> reverse |> foldl (\s k ->
-      { grad = s.grad + times s.l1 (r * r * mulSparse lapl2 (nth us k)),
-        l1 = 2 * s.l1 - s.l2 + mulSparse lapl2 (times d s.l1) + nth residual k,
+      { grad = s.grad + times s.l1 (r * r * mulSparse lapl2 (us[k])),
+        l1 = 2 * s.l1 - s.l2 + mulSparse lapl2 (times d s.l1) + residual[k],
         l2 = s.l1 }) { grad = zero2, l1 = zero2, l2 = zero2 } in
     { misfit = residual |> map (\v -> dot v v / 2) |> sum, grad = back.grad } in
   zip sv.sources sv.data |> map (\p -> one p.fst p.snd)
@@ -370,7 +370,7 @@ The classic small stand-in for the atmosphere is the **Lorenz system**, three va
 """)
 n.code(r"""
 dtl := 0.01
-lorenz u := let x = nth u 0 in let y = nth u 1 in let z = nth u 2 in [10 * (y - x), x * (28 - z) - y, x * y - 8 / 3 * z]
+lorenz u := let x = u[0] in let y = u[1] in let z = u[2] in [10 * (y - x), x * (28 - z) - y, x * y - 8 / 3 * z]
 stepL u := zip u (lorenz u) |> map (.fst + dtl * .snd)
 runL n u0 := range 0 n |> scanl (\u _ -> stepL u) u0
 
@@ -378,9 +378,9 @@ realStart := [1.5, -1.2, 24]
 reality := runL 800 realStart
 observedAt k := k % 8 == 0 && k <= 120
 noise k := 0.5 * sin (91.7 * k + 3.1 * k * k)
-observations := range 0 121 |> map (\k -> nth reality k |> map (\v -> v + noise k))
+observations := range 0 121 |> map (\k -> reality[k] |> map (\v -> v + noise k))
 mismatch u0 := zip (range 0 121) (runL 120 u0) |> map (\p ->
-  if observedAt p.fst then zip p.snd (nth observations p.fst) |> map ((.fst - .snd) ^ 2 / 2) |> sum else 0) |> sum
+  if observedAt p.fst then zip p.snd (observations[p.fst]) |> map ((.fst - .snd) ^ 2 / 2) |> sum else 0) |> sum
 """)
 n.md(r"""
 The adjoint of one step u<sub>k+1</sub> = u<sub>k</sub> + Δt f(u<sub>k</sub>) is λ<sub>k</sub> = λ<sub>k+1</sub> + Δt J<sup>T</sup> λ<sub>k+1</sub> + (residual at k, if observed), where J is the matrix of slopes of f (its Jacobian), written out below. The gradient with respect to the starting state is simply λ<sub>0</sub>:
@@ -390,11 +390,11 @@ plus a b := zip a b |> map (.fst + .snd)
 adjointLorenz u0 :=
   let us = runL 120 u0 in
   range 0 121 |> reverse |> foldl (\lam k ->
-    let u = nth us k in
-    let x = nth u 0 in let y = nth u 1 in let z = nth u 2 in
-    let a = nth lam 0 in let b = nth lam 1 in let c = nth lam 2 in
+    let u = us[k] in
+    let x = u[0] in let y = u[1] in let z = u[2] in
+    let a = lam[0] in let b = lam[1] in let c = lam[2] in
     let back = [a + dtl * (0 - 10 * a + (28 - z) * b + y * c), b + dtl * (10 * a - b + x * c), c + dtl * (0 - x * b - 8 / 3 * c)] in
-    let residual = if observedAt k then zip u (nth observations k) |> map (.fst - .snd) else [0, 0, 0] in
+    let residual = if observedAt k then zip u (observations[k]) |> map (.fst - .snd) else [0, 0, 0] in
     plus back residual) [0, 0, 0]
 
 firstGuess := [2, -0.5, 22]
@@ -405,10 +405,10 @@ The two agree. `minimize` finds the best starting state with the same gradient, 
 """)
 n.code(r"""
 analysis := minimize mismatch firstGuess
-forecast from := runL 800 from |> map (nth it 0)
+forecast from := runL 800 from |> map (it[0])
 overTime2 name ys := named name (line .t .y (zip (range 0 (length ys)) ys |> map ({ t = .fst * dtl, y = .snd })))
-plot [ overTime2 "reality" (reality |> map (nth it 0)), overTime2 "from the first guess" (forecast firstGuess), overTime2 "from the 4D-Var analysis" (forecast analysis),
-       named "observations" (points .t .y (range 0 121 |> filter observedAt |> map (\k -> { t = k * dtl, y = nth (nth observations k) 0 }))),
+plot [ overTime2 "reality" (reality |> map (it[0])), overTime2 "from the first guess" (forecast firstGuess), overTime2 "from the 4D-Var analysis" (forecast analysis),
+       named "observations" (points .t .y (range 0 121 |> filter observedAt |> map (\k -> { t = k * dtl, y = observations[k][0] }))),
        rules .t .name [{ t = 1.2, name = "end of observations" }] ]
   |> titled "Forecasting x of the Lorenz system" "observations up to t = 1.2 (the line), forecast after" |> xLabel "time" |> yLabel "x"
 """)
@@ -443,11 +443,11 @@ n.code(r"""
 adjointEpidemic bs :=
   let sts = states bs in
   let back = range 0 days |> reverse |> foldl (\acc k ->
-    let st = nth sts k in
-    let b = nth bs k in
-    let w = 0 - acc.ls + acc.li + weight * (b * st.s * st.i - nth reported k) in
+    let st = sts[k] in
+    let b = bs[k] in
+    let w = 0 - acc.ls + acc.li + weight * (b * st.s * st.i - reported[k]) in
     { ls = acc.ls + b * st.i * w, li = (1 - gamma) * acc.li + b * st.s * w, grad = [st.s * st.i * w] ++ acc.grad }) { ls = 0, li = 0, grad = [] } in
-  let penalty k = 2000 * ((if k > 0 then nth bs k - nth bs (k - 1) else 0) - (if k < days - 1 then nth bs (k + 1) - nth bs k else 0)) in
+  let penalty k = 2000 * ((if k > 0 then bs[k] - bs[k - 1] else 0) - (if k < days - 1 then bs[k + 1] - bs[k] else 0)) in
   zip (range 0 days) back.grad |> map (\p -> p.snd + penalty p.fst)
 
 flatStart := range 0 days |> map (\-> 0.2)

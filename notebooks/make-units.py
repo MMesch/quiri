@@ -98,7 +98,7 @@ n.md("""
 The type `Num<u^2 m/s^2> -> Num<u>` is correct: if the height is in u²·m/s², the time is in u. It is just not how anyone thinks about falling. A signature says what is meant, and the compiler checks that the definition agrees:
 """)
 n.code("""
-fallTimeFrom : (Num<m> where it >= 0) -> Num<s>
+fallTimeFrom : (Num<m> >= 0) -> Num<s>
 fallTimeFrom h := sqrt (2 * h / g)
 
 fallTimeFrom (20 * meter) / second

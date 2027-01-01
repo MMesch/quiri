@@ -183,9 +183,9 @@ odeGradient ps :=
   let hs = trajectory layers 100 (first observed) in
   let start = { lam = minus (last hs) (last observed), grad = ps |> map (\-> 0) } in
   let back = range 0 100 |> reverse |> foldl (\s k ->
-    let h = nth hs k in
+    let h = hs[k] in
     let b = backward layers (run layers h) (scale dt s.lam) in
-    { lam = plus (plus s.lam b.delta) (minus h (nth observed k)), grad = plus s.grad (flatten b.grads) }) start in
+    { lam = plus (plus s.lam b.delta) (minus h (observed[k])), grad = plus s.grad (flatten b.grads) }) start in
   back.grad
 
 { largestDifference = zip (odeGradient odeStart) (gradient odeLoss odeStart) |> map (abs (.fst - .snd)) |> maximum }
@@ -203,7 +203,7 @@ The network learned the *law* of motion, not just the 100 points: run the learne
 n.code(r"""
 odeNet := unpack odeShapes learned.p
 longRun := trajectory odeNet 200 (first observed)
-phase hs := hs |> map (\h -> { x = first h, v = nth h 1 })
+phase hs := hs |> map (\h -> { x = first h, v = h[1] })
 plot [ named "real oscillator, 0–20 s" (path .x .v (phase (range 0 201 |> map (\k -> truth (k * dt))))),
        named "learned equation, 0–20 s" (path .x .v (phase longRun)),
        named "training data, 0–10 s" (points .x .v (phase observed)) ]

@@ -73,7 +73,7 @@ The masses span almost three orders of magnitude, so the bins grow by a constant
 """)
 n.code("""
 %proofs
-logHistogram : (lo : Num where it > 0) -> (hi : Num where it > lo) -> (n : Num where it >= 1) -> List Num -> List { mass : Num, events : Num, perGeV : Num }
+logHistogram : (lo : Num > 0) -> (hi : Num > lo) -> (n : Num >= 1) -> List Num -> List { mass : Num, events : Num, perGeV : Num }
 logHistogram lo hi n xs :=
   let width = log (hi / lo) / n in
   let index x = if x > lo then floor (log (x / lo) / width) else -1 in
@@ -116,7 +116,7 @@ Zooming in near 10 GeV, the Υ peak splits into three: the bound states of a bot
 """)
 n.code("""
 %proofs
-linearHistogram : (lo : Num) -> (hi : Num where it > lo) -> (n : Num where it >= 1) -> List Num -> List { mass : Num, events : Num, err : Num }
+linearHistogram : (lo : Num) -> (hi : Num > lo) -> (n : Num >= 1) -> List Num -> List { mass : Num, events : Num, err : Num }
 linearHistogram lo hi n xs :=
   let width = (hi - lo) / n in
   xs
@@ -154,7 +154,7 @@ The line shape of a short-lived particle is a relativistic Breit–Wigner curve.
 """)
 n.code("""
 %proofs
-breitWigner : Num -> Num -> Num -> Num where it >= 0
+breitWigner : Num -> Num -> Num -> Num >= 0
 breitWigner mz width m :=
   if mz > 0 && width > 0 then
     let d = m ^ 2 - mz ^ 2 in
@@ -166,7 +166,7 @@ The detector measures each muon's momentum to about a percent, which blurs the p
 """)
 n.code("""
 %proofs
-gaussian : Num -> Num -> Num where it >= 0
+gaussian : Num -> Num -> Num >= 0
 gaussian sigma t := if sigma > 0 then exp (-(t ^ 2) / (2 * sigma ^ 2)) else 0
 
 zWidth := 2.4952
@@ -206,7 +206,7 @@ Invariant mass is called invariant because every observer agrees on it. A boost 
 """)
 n.code("""
 %proofs
-boost : (beta : Num where it > -1 && it < 1) -> { e : Num, px : Num, py : Num, pz : Num } -> { e : Num, px : Num, py : Num, pz : Num }
+boost : (beta : -1 < Num < 1) -> { e : Num, px : Num, py : Num, pz : Num } -> { e : Num, px : Num, py : Num, pz : Num }
 boost beta p :=
   let gamma = 1 / sqrt ((1 - beta) * (1 + beta)) in
   { p with e = gamma * (p.e - beta * p.pz), pz = gamma * (p.pz - beta * p.e) }
@@ -215,11 +215,11 @@ n.md("""
 The invariance itself is a law about all velocities and all four-vectors. Floating-point arithmetic is not exact, and its rounding errors grow with γ² as the velocity nears the speed of light, so the law allows a relative error of 10⁻⁹ γ². Proving it would need the algebra of products, which the solver does not do; it is tested on random velocities and momenta instead:
 """)
 n.code("""
-law massIsInvariant (beta : Num where it > -1 && it < 1) (p : { e : Num, px : Num, py : Num, pz : Num }) :
+law massIsInvariant (beta : -1 < Num < 1) (p : { e : Num, px : Num, py : Num, pz : Num }) :
   let gamma2 = 1 / ((1 - beta) * (1 + beta)) in
   abs (dot (boost beta p) (boost beta p) - dot p p) <= 1e-9 * gamma2 * (1 + p.e ^ 2 + p.px ^ 2 + p.py ^ 2 + p.pz ^ 2)
 
-law gammaAtLeastOne (beta : Num where it > -1 && it < 1) :
+law gammaAtLeastOne (beta : -1 < Num < 1) :
   1 / sqrt ((1 - beta) * (1 + beta)) >= 1
 """)
 n.md("""

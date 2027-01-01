@@ -71,7 +71,7 @@ The output, line by line:
 The compiler asks: *could `b` be zero here?* Inside `ratio`, nothing rules it out. But the answer depends only on what `ratio` is given, so the question can be passed on to whoever calls it. It becomes part of the type, the first line of the output:
 
 ```
-ratio : (a : Num) -> (b : Num where it != 0) -> Num where it == a / b
+ratio : (a : Num) -> (b : Num != 0) -> Num where it == a / b
 ```
 
 Read it from left to right: a number `a`, then a number `b` *where it is not zero*, and a number back, *where it equals `a / b`*. Nobody wrote this type; it was worked out from the code. The first fact is what `ratio` needs. The second is what it computes: for a short formula like this, the type says it, so other code can use it.
@@ -144,11 +144,11 @@ zero := 3 - 3
 p.md("""
 ## Step 6: a fact in a signature is a contract
 
-A signature can ask for a fact. `Num where it != 0` reads "a number, where it is not zero"; `it` stands for the value itself:
+A signature can ask for a fact. `Num != 0` reads "a number that is not zero"; two bounds read as in maths, `0 < Num <= 1`. It is short for `Num where it != 0`, where `it` stands for the value itself; `where` takes any condition, not just bounds:
 """)
 p.code("""
 %proofs
-invert : (Num where it != 0) -> Num
+invert : (Num != 0) -> Num
 invert x := 1 / x
 """)
 p.md("""
@@ -182,9 +182,9 @@ A signature can also promise something about what the function returns, after th
 """)
 p.code("""
 %proofs
-grow : (Num where it > 0) -> Num where it > 0
+grow : (Num > 0) -> Num > 0
 grow x := x * 2 + 1
-shrink : (Num where it > 0) -> Num where it > 0
+shrink : (Num > 0) -> Num > 0
 shrink x := x - 1
 [grow 3, shrink 3]
 """)
@@ -201,7 +201,7 @@ divide : Num -> Num -> Num
 divide a b := a / b
 """)
 p.md("""
-A signature can also say less on purpose: `Num -> Num -> Num where it >= 0` would promise a sign without giving away the formula, so the body could change without changing the contract.
+A signature can also say less on purpose: `Num -> Num -> Num >= 0` would promise a sign without giving away the formula, so the body could change without changing the contract.
 """)
 p.md("""
 ## Step 8: the library states its facts too
@@ -266,7 +266,7 @@ You can also state a fact yourself, with the same `where` as in types: `(e : T w
 p.code("""
 %proofs
 masses := heavy.body_mass_g
-n := (length masses : Num where it > 0)
+n := (length masses : Num > 0)
 [sum masses / n, mean masses]
 """)
 p.md("""
@@ -284,7 +284,7 @@ p.md("""
 """)
 p.code("""
 %proofs
-total : (xs : List Num) -> Num where it >= 0
+total : (xs : List Num) -> Num >= 0
 total xs := match xs with
   | [] -> 0
   | [x, ..rest] -> abs x + total rest
@@ -315,8 +315,8 @@ An effect is a value that the code asks for and a handler provides. Its declarat
 """)
 p.code("""
 %proofs
-effect World = Gravity : Num where it > 0
-fallTime : (Num where it >= 0) -> <World> Num
+effect World = Gravity : Num > 0
+fallTime : (Num >= 0) -> <World> Num
 fallTime h := sqrt (2 * h / Gravity)
 earth := handler
   | Gravity -> resume 9.81
@@ -329,7 +329,7 @@ Sometimes the same fact is needed in several places. `have` states it once: it i
 """)
 p.code("""
 %proofs
-half : (n : Num where it > 0) -> Num where it > 0
+half : (n : Num > 0) -> Num > 0
 half n := n / 2
 both : Num -> Num
 both x :=
@@ -372,7 +372,7 @@ It knows:
 * the facts in the types of library functions (`length`, `map`, `filter`, `abs`, `exp`, `sqrt`, …) and in your own signatures
 * the facts in the types worked out for functions without signatures: what they ask for, and the formula they compute (`logistic` above)
 * the signs of products and quotients (`x * x >= 0` and `x ^ 2 >= 0`; positive divided by positive is positive)
-* facts about each element of a list: every number in `filter (it > 0) xs` is positive, and `List (Num where it >= 0)` says it of a parameter or a result
+* facts about each element of a list: every number in `filter (it > 0) xs` is positive, and `List (Num >= 0)` says it of a parameter or a result
 
 It also checks that a function calling itself does so on a smaller value (Step 13), and it accepts facts you state with `have` (Step 12).
 
@@ -518,10 +518,10 @@ law halfIsSmaller x : x / 2 < x
 l.md("""
 Half of 0 is 0, not smaller; the rule only holds for positive numbers. There are two ways to say so.
 
-**A condition on the parameter.** `(x : Num where it > 0)` limits the law to positive numbers, and the solver uses that fact:
+**A condition on the parameter.** `(x : Num > 0)` limits the law to positive numbers, and the solver uses that fact:
 """)
 l.code("""
-law halfIsSmallerPositive (x : Num where it > 0) : x / 2 < x
+law halfIsSmallerPositive (x : Num > 0) : x / 2 < x
 """)
 l.md("""
 **`implies` in the statement.** `A implies B` reads "if A, then B". Values for which `A` is false do not count against the law. Here, `clamp` limits `x` to the range from `lo` to `hi`, which only makes sense when `lo <= hi`:
@@ -536,7 +536,7 @@ l.md("""
 A condition may name earlier parameters. If `x` lies between `l` and `h`, its distance from `l` is less than the whole range:
 """)
 l.code("""
-law insideRange l (h : Num where it > l) (x : Num where it > l && it < h) :
+law insideRange l (h : Num > l) (x : l < Num < h) :
   x - l < h - l
 """)
 l.md("""
@@ -546,7 +546,7 @@ A refined parameter can make a law about your own code provable. A kinetic energ
 """)
 l.code("""
 energy m v := m * (v * v) / 2
-law energyNonNegative (m : Num where it > 0) v :
+law energyNonNegative (m : Num > 0) v :
   energy m v >= 0
 """)
 l.md("""
@@ -554,7 +554,7 @@ Written as `m * v * v`, the same formula reads as `(m * v) * v`, and the sign of
 """)
 l.code("""
 energy2 m v := m * v * v / 2
-law energyNonNegative2 (m : Num where it > 0) v :
+law energyNonNegative2 (m : Num > 0) v :
   energy2 m v >= 0
 """)
 l.md("""
@@ -570,10 +570,10 @@ law meanInRange (xs : List Num) :
     (minimum xs <= mean xs && mean xs <= maximum xs)
 """)
 l.md("""
-A condition on each element of a list, `List (Num where it >= 0)`, is respected by the tester: every list it draws has only numbers that are not negative.
+A condition on each element of a list, `List (Num >= 0)`, is respected by the tester: every list it draws has only numbers that are not negative.
 """)
 l.code("""
-law sumNotNegative (xs : List (Num where it >= 0)) : sum xs >= 0
+law sumNotNegative (xs : List (Num >= 0)) : sum xs >= 0
 """)
 l.md("""
 ## Step 8: two ways of computing the same thing
@@ -593,7 +593,7 @@ l.md("""
 * They start small and grow during the 300 tests, so a failure is often found among small values first.
 * Common troublemakers come up often: 0, 1, −1, ½.
 * Lists have up to eight elements, and are sometimes empty.
-* A number whose condition gives bounds, such as `(z : Num where it > 0 && it < 0.01)`, is drawn inside them, even when the bounds name earlier parameters (`it > l`).
+* A number whose condition gives bounds, such as `(z : 0 < Num < 0.01)`, is drawn inside them, even when the bounds name earlier parameters (`Num > l`).
 * Values that do not meet a law's conditions are skipped, and do not count among the 300.
 
 ## In short

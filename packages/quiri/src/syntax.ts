@@ -261,6 +261,7 @@ export type Expr =
   | { k: 'match'; scrut: Expr; arms: Arm[]; at: Pos }
   | { k: 'rec'; fields: [string, Expr][]; at: Pos }
   | { k: 'with'; base: Expr; fields: WithField[]; at: Pos }
+  | { k: 'index'; obj: Expr; parts: IndexPart[]; at: Pos }
   | { k: 'without'; base: Expr; labels: string[]; at: Pos }
   | { k: 'field'; obj: Expr; label: string; at: Pos }
   | { k: 'open'; module: string; body: Expr; at: Pos } // stats.( mean xs ): gone after resolveModules
@@ -294,6 +295,14 @@ export interface Arm {
   pat: Pat;
   guard?: Expr;
   body: Expr;
+}
+/** What an index's hidden name ($ixN, for the value being indexed) stands for, as written: messages show that. */
+export const indexText = new Map<string, string>();
+/** One position in xs[...]: a number (from), or a slice from..to (either may be left out: from the start, to the end). */
+export interface IndexPart {
+  from?: Expr;
+  to?: Expr;
+  slice: boolean;
 }
 /** A field in { r with ... }: change an existing field (x = ..) or add a new one (+x = ..). */
 export interface WithField {
@@ -359,6 +368,13 @@ const PREC: Record<string, [number, 'l' | 'r' | 'n']> = {
   '`': [8, 'l'],
   '^': [10, 'r']
 };
+
+/** the last comparison's right side in a chain a < b && b <= c: the value the next comparison starts from */
+function rightmost(e: Expr): Expr {
+  let x = e;
+  while (x.k === 'bin' && x.op === '&&') x = x.r;
+  return x.k === 'bin' ? x.r : x;
+}
 
 /** types whose first arguments are sizes */
 const SIZED: Record<string, number> = { Vec: 1, Matrix: 2, Size: 1 };
@@ -740,11 +756,32 @@ export class Parser {
       if (this.is('<')) eff = this.effRow();
       return { k: 'tfun', from: { k: 'tcon', name: 'Unit', args: [] }, eff, to: this.type() };
     }
+    // bounds written on the type: 0 < Num <= 1, Num > 0, Num<m> != 0 * m; the type stands for the value (it)
+    const it = (at: Pos): Expr => ({ k: 'var', name: 'it', at });
+    let lower: Expr | undefined;
+    if (this.boundBefore()) {
+      const at = this.p.at;
+      const l = this.binary(6);
+      const op = this.next().v; // < or <=
+      lower = { k: 'bin', op: op === '<' ? '>' : '>=', l: it(at), r: l, at };
+    }
     let from = this.typeApp();
     let fact = false;
+    let pred = lower;
+    const cmp = this.boundAfter();
+    if (cmp) {
+      const at = this.p.at;
+      this.next();
+      const b: Expr = { k: 'bin', op: cmp, l: it(at), r: this.binary(6), at };
+      pred = pred ? { k: 'bin', op: '&&', l: pred, r: b, at } : b;
+    }
     if (this.is('where', 'kw') && !this.classClauseNext()) {
       this.next();
-      from = { k: 'tref', base: from, pred: this.binary(2) };
+      const w = this.binary(2);
+      pred = pred ? { k: 'bin', op: '&&', l: pred, r: w, at: w.at } : w;
+    }
+    if (pred) {
+      from = { k: 'tref', base: from, pred };
       fact = true;
     }
     // a -> a where a is Additive (and Ordered), b is Shaped: the classes a type variable must be in, after the type
@@ -768,6 +805,40 @@ export class Parser {
       return { k: 'tfun', from, eff, to: this.type() };
     }
     return from;
+  }
+  /** whether the current token starts right where the one before it ended (Num<m>, xs[0]) */
+  private attached(): boolean {
+    const prev = this.t[this.i - 1];
+    return !!prev && prev.e === this.p.s;
+  }
+  /** a comparison after a type, as a bound on it: > >= <= !=, and < with a space before it (Num<m> is a unit); an
+   *  equality stays a fact (Num where it == 2 * x) */
+  private boundAfter(): string | undefined {
+    const p = this.p;
+    if (p.k !== 'op') return undefined;
+    if (['>', '>=', '<=', '!='].includes(p.v)) return p.v;
+    if (p.v === '<' && !this.attached()) return '<';
+    return undefined;
+  }
+  /** a lower bound before a type: 0 < Num, -1 <= Num, lo < Num (a number, a minus, or a name, then < or <=, then a type) */
+  private boundBefore(): boolean {
+    const t = this.t;
+    let j = this.i;
+    if (t[j]?.v === '-') j++;
+    if (!(t[j]?.k === 'num' || (t[j]?.k === 'id' && t[j + 1]?.k === 'op' && ['<', '<='].includes(t[j + 1].v)))) return false;
+    // scan to the comparison on this level: it must be < or <=, followed by a type name
+    let depth = 0;
+    for (let k = j; k < t.length; k++) {
+      const x = t[k];
+      if (x.v === '(') depth++;
+      else if (x.v === ')') {
+        if (depth === 0) return false;
+        depth--;
+      } else if (depth === 0 && x.k === 'op' && (x.v === '<' || x.v === '<='))
+        return t[k + 1]?.k === 'up' || (t[k + 1]?.k === 'id' && t[k + 1]?.v === 'it');
+      else if (depth === 0 && (x.v === ',' || x.v === '->' || x.k === 'eof')) return false;
+    }
+    return false;
   }
   /** where a is Class: the tokens start a list of classes rather than a fact */
   private classClauseNext(): boolean {
@@ -798,7 +869,9 @@ export class Parser {
     const q = this.moduleUp();
     if (q !== undefined || this.p.k === 'up') {
       const name = q ?? this.next().v;
-      if ((name === 'Num' || name === 'Complex') && this.is('<')) return { k: 'tcon', name, args: [this.unitType()] };
+      // Num<m>: a unit is written attached; Num < 3 with a space is a bound (typeInner)
+      if ((name === 'Num' || name === 'Complex') && this.is('<') && this.attached())
+        return { k: 'tcon', name, args: [this.unitType()] };
       const args: TypeAst[] = [];
       for (let i = 0; i < (SIZED[name] ?? 0); i++) args.push(this.sizeAtom());
       while (this.kind() === 'id' || this.kind() === 'up' || this.is('(') || this.is('{')) args.push(this.typeAtom());
@@ -1126,8 +1199,25 @@ export class Parser {
         p.v === '|>'
           ? ({ k: 'app', fn: r, arg: l, at: p.at, pipe: true } as Expr)
           : { k: 'bin', op: p.v, l, r, at: p.at };
+      // 0 < x <= 1: comparisons that order the same way chain, meaning 0 < x && x <= 1 (the middle is worked out
+      // once per side: quiri code is pure, so that gives the same value)
+      const up = (o: string) => o === '<' || o === '<=',
+        down = (o: string) => o === '>' || o === '>=';
+      while (
+        assoc === 'n' &&
+        this.p.k === 'op' &&
+        ((up(p.v) && up(this.p.v)) || (down(p.v) && down(this.p.v))) &&
+        l.k === 'bin'
+      ) {
+        const q = this.next();
+        const mid = structuredClone(rightmost(l));
+        const r2 = this.binary(prec + 1);
+        l = { k: 'bin', op: '&&', l, r: { k: 'bin', op: q.v, l: mid, r: r2, at: q.at }, at: q.at };
+      }
       if (assoc === 'n' && this.p.k === 'op' && PREC[this.p.v]?.[0] === prec)
-        this.fail('comparisons do not chain; add parentheses');
+        this.fail(
+          'these comparisons do not chain: a chain orders one way (0 < x <= 1, or 9 > y >= 0); add parentheses or &&'
+        );
     }
   }
   /** e ? or e ?? inside an expression (before an operator or a closing bracket): a type trace or a spy on e. */
@@ -1184,7 +1274,12 @@ export class Parser {
   }
   private postfix(): Expr {
     let e = this.atom();
-    while (this.is('.')) {
+    for (;;) {
+      if (this.is('[') && this.attached()) {
+        e = this.index(e);
+        continue;
+      }
+      if (!this.is('.')) break;
       const dot = this.next();
       const at = this.p.at;
       if (e.k === 'var' && this.is('(') && dot.e === this.p.s) {
@@ -1198,6 +1293,29 @@ export class Parser {
       e = { k: 'field', obj: e, label: this.label(), at };
     }
     return e;
+  }
+  /** xs[i], m[i, j], xs[a..b], xs[a..], xs[..b], m[i, ..], m[.., j]: attached brackets (with a space, [..] is a list
+   *  given to a function). The checker turns it into nth, slice, entry, row, column, … by the type of xs. */
+  private index(obj: Expr): Expr {
+    const at = this.expect('[').at;
+    const parts: IndexPart[] = [];
+    do {
+      if (this.is('..')) {
+        this.next();
+        const to = this.is(',') || this.is(']') ? undefined : this.expr();
+        parts.push({ from: undefined, to, slice: true });
+      } else {
+        const a = this.expr();
+        if (this.is('..')) {
+          this.next();
+          const to = this.is(',') || this.is(']') ? undefined : this.expr();
+          parts.push({ from: a, to, slice: true });
+        } else parts.push({ from: a, slice: false });
+      }
+    } while (this.is(',') && this.next());
+    this.expect(']');
+    if (parts.length > 2) this.fail('an index has one position (xs[i]) or two (a matrix: m[i, j])', at);
+    return { k: 'index', obj, parts, at };
   }
   /** | return x -> ...  | op x -> ... */
   private clauses(): { ret?: { pat: Pat; body: Expr }; ops: { op: string; pat: Pat; body: Expr; at: Pos }[] } {

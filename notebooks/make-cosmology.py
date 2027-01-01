@@ -38,9 +38,9 @@ We start with a flat universe, the case the cosmic microwave background favours.
 """)
 n.code("""
 %proofs
-effect Flat = OmegaM : Num where it > 0 && it <= 1 ?
+effect Flat = OmegaM : 0 < Num <= 1 ?
 
-expansion : (z : Num where it >= 0) -> <Flat> Num where it > 0
+expansion : (z : Num >= 0) -> <Flat> Num > 0
 expansion z := sqrt (OmegaM * (1 + z) ^ 3 + 1 - OmegaM)
 """)
 n.md("""
@@ -50,18 +50,18 @@ Whoever runs these functions chooses Ωm, with a handler. `flat om` answers ever
 """)
 n.code("""
 %proofs
-flat : (om : Num where it > 0 && it <= 1) -> (\\-> <Flat | e> a) -> <e> a
+flat : (om : 0 < Num <= 1) -> (\\-> <Flat | e> a) -> <e> a
 flat om := handler
   | OmegaM -> resume om
 """)
 n.md("""
 ## Integrating along the light's path
 
-Simpson's rule on each interval between consecutive redshifts, then running sums. The parameter's type `List (Num where it >= 0)` promises that every redshift is non-negative, which is what each `expansion` call inside needs:
+Simpson's rule on each interval between consecutive redshifts, then running sums. The parameter's type `List (Num >= 0)` promises that every redshift is non-negative, which is what each `expansion` call inside needs:
 """)
 n.code("""
 %proofs
-comoving : (zs : List (Num where it >= 0)) -> <Flat> List Num
+comoving : (zs : List (Num >= 0)) -> <Flat> List Num
 comoving zs :=
   zipWith (\\a b -> (b - a) / 6 * (1 / expansion a + 4 / expansion ((a + b) / 2) + 1 / expansion b)) zs (drop 1 zs)
     |> scanl (+) 0
@@ -88,7 +88,7 @@ fitOffset ds :=
   let offset = sum (map (.w * .r) rows) / sum rows.w in
   { offset, chi2 = sum (map (.w * (.r - offset) ^ 2) rows) }
 
-fitFlat : (om : Num where it > 0 && it <= 1) -> { offset : Num, chi2 : Num }
+fitFlat : (om : 0 < Num <= 1) -> { offset : Num, chi2 : Num }
 fitFlat om :=
   let chi = flat om (comoving redshifts) in
   fitOffset (zipWith (\\s c -> (1 + s.z) * c) sorted (drop 1 chi))
@@ -105,7 +105,7 @@ n.md("""
 The best value is used below wherever a physical Ωm is required, so its range is stated once. The compiler cannot follow a minimum through a list, so this is checked when it is computed; from then on it is a known fact:
 """)
 n.code("""
-omegaMatter : Num where it > 0 && it <= 1
+omegaMatter : 0 < Num <= 1
 omegaMatter := best.omegaM
 """)
 n.code("""
@@ -121,10 +121,10 @@ About 28 % matter and 72 % dark energy. The χ² close to the number of supernov
 The clearest picture compares everything with an **empty** universe, which neither speeds up nor slows down: d_L = z (1 + z/2). A decelerating universe puts distant supernovae closer, so brighter, than that; an accelerating one puts them farther. Below, the supernovae are averaged in bins of redshift and shown relative to the empty universe, with two flat models: the fit, and a universe of matter only (Ωm = 1).
 """)
 n.code("""
-empty : (z : Num where it > 0) -> Num
+empty : (z : Num > 0) -> Num
 empty z := 5 * log10 (z * (1 + z / 2))
 
-modelCurve : (om : Num where it > 0 && it <= 1) -> List { z : Num, dmu : Num }
+modelCurve : (om : 0 < Num <= 1) -> List { z : Num, dmu : Num }
 modelCurve om :=
   let grid = linspace 0 1.5 151 in
   let chi = flat om (comoving grid) in
@@ -158,7 +158,7 @@ n.code("""
 %proofs
 rateSquared om ol z := om * (1 + z) ^ 3 + (1 - om - ol) * (1 + z) ^ 2 + ol
 
-rate : Num -> Num -> Num -> Num where it > 0
+rate : Num -> Num -> Num -> Num > 0
 rate om ol z := let e2 = rateSquared om ol z in if e2 > 0 then sqrt e2 else 1
 
 curved : Num -> Num -> Num
@@ -208,12 +208,12 @@ Two numbers follow from the flat fit. The deceleration parameter q₀ = Ωm/2 �
 """)
 n.code("""
 %proofs
-ageIntegrand : (a : Num where it >= 0 && it <= 1) -> <Flat> Num
+ageIntegrand : (a : 0 <= Num <= 1) -> <Flat> Num
 ageIntegrand a := sqrt a / sqrt (OmegaM + (1 - OmegaM) * a ^ 3)
 
 grid := linspace 0 1 201
 
-ageIntegral : (om : Num where it > 0 && it <= 1) -> Num
+ageIntegral : (om : 0 < Num <= 1) -> Num
 ageIntegral om :=
   flat om (sum (zipWith (\\a b -> (b - a) / 6 * (ageIntegrand a + 4 * ageIntegrand ((a + b) / 2) + ageIntegrand b)) grid (drop 1 grid)))
 """)
@@ -251,13 +251,13 @@ The age agrees with the 13.8 billion years from the cosmic microwave background,
 Two properties any flat universe must have. Close by, every model reduces to Hubble's law d_L ≈ z, with corrections of order z². And distance grows with redshift: farther is fainter. They are tested on random universes and redshifts:
 """)
 n.code("""
-flatDistance : (om : Num where it > 0 && it <= 1) -> (z : Num where it >= 0) -> Num
+flatDistance : (om : 0 < Num <= 1) -> (z : Num >= 0) -> Num
 flatDistance om z := (1 + z) * withDefault 0 (head (reverse (flat om (comoving (linspace 0 z 101)))))
 
-law hubbleLawNearby (om : Num where it > 0 && it <= 1) (z : Num where it > 0 && it < 0.01) :
+law hubbleLawNearby (om : 0 < Num <= 1) (z : 0 < Num < 0.01) :
   abs (flatDistance om z - z) < z ^ 2
 
-law fartherIsFainter (om : Num where it > 0 && it <= 1) (z : Num where it > 0 && it < 1.5) (dz : Num where it > 0.001 && it < 0.5) :
+law fartherIsFainter (om : 0 < Num <= 1) (z : 0 < Num < 1.5) (dz : 0.001 < Num < 0.5) :
   flatDistance om (z + dz) > flatDistance om z
 """)
 n.md("""

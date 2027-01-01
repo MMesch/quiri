@@ -13,29 +13,29 @@ median xs :=
   let s = sortBy (\x -> x) xs in
   let n = length xs in
   let m = floor (n / 2) in
-  if n % 2 == 1 then nth s m else (nth s (m - 1) + nth s m) / 2
+  if n % 2 == 1 then s[m] else (s[m - 1] + s[m]) / 2
 
 -- the sample variance
-variance : (xs : List Num<u> where length xs > 1) -> Num<u^2> where it >= 0
+variance : (xs : List Num<u> where length xs > 1) -> Num<u^2> >= 0
 variance xs :=
   let m = mean xs in
   sum (map (\x -> (x - m) ^ 2) xs) / (length xs - 1)
 
 -- the sample standard deviation
-sd : (xs : List Num<u> where length xs > 1) -> Num<u> where it >= 0
+sd : (xs : List Num<u> where length xs > 1) -> Num<u> >= 0
 sd xs := sqrt (variance xs)
 
 -- the value below which a share q of the values lie (0 the smallest, 1 the largest)
-quantile : (q : Num where it >= 0 && it <= 1) -> (xs : List Num<u> where length xs > 0) -> Num<u>
+quantile : (q : 0 <= Num <= 1) -> (xs : List Num<u> where length xs > 0) -> Num<u>
 quantile q xs :=
   let s = sortBy (\x -> x) xs in
   let i = q * (length xs - 1) in
   let lo = floor i in
   let hi = ceil i in
-  nth s lo + (nth s hi - nth s lo) * (i - lo)
+  s[lo] + (s[hi] - s[lo]) * (i - lo)
 
 -- the Pearson correlation of two lists of the same length
-correlation : (xs : List Num<u>) -> (ys : List Num<v> where length ys == length xs && length xs > 1) -> Num where it >= 0 - 1 && it <= 1
+correlation : (xs : List Num<u>) -> (ys : List Num<v> where length ys == length xs && length xs > 1) -> -1 <= Num <= 1
 correlation xs ys :=
   let mx = mean xs in
   let my = mean ys in

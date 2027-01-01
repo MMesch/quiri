@@ -59,7 +59,7 @@ firstN n s acc :=
     | Some c -> firstN (n - 1) c.tail (append acc [c.head])
 
 -- the first n elements, as a list
-prefix : (n : Num where it >= 0) -> Seq a -> List a
+prefix : (n : Num >= 0) -> Seq a -> List a
 prefix n s := firstN n s []
 
 whilePassing p s acc k :=
@@ -89,7 +89,7 @@ settling tol prev s k :=
     | Some c -> if c.head - prev < tol && prev - c.head < tol then c.head else settling tol c.head c.tail (k + 1)
 
 -- the first element that differs from the one before by less than tol: where an iteration settles
-settle : (Num<u> where it > 0) -> Seq Num<u> -> Num<u>
+settle : (Num<u> > 0) -> Seq Num<u> -> Num<u>
 settle tol s := match uncons s with
   | None -> stop "settle: the sequence is empty"
   | Some c -> settling tol c.head c.tail 0

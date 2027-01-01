@@ -37,6 +37,7 @@ Syntax (part of the language, not library functions)
 Vectors: vec [3, 4] : Vec 2 Num; u + v, u - v, 2 * v, v / 2, sum vs; norm v, norm v ^ 2, dot u v (records of numbers add and scale too)
   norm : a -> Num<units a> where a is Normed measures numbers (norm x = abs x), vectors, matrices, records whose fields share units,
     and your own types (T is Normed = norm t := …); units a, in any type, are the units of a's numbers; abs is for numbers only
+Lists: [1, 2, 3], xs[0] (from 0), xs[1..3] (1 and 2), xs[2..], xs[..2]; m[i, j], m[i, ..] (a row), m[.., j]; "text"[0..2]
 Records: { x = 1, y = 2 }, r.x, { r with x = 5 } (change), { r with +z = 3 } (add), { r with -z } (remove), { r with x = 5, +w = 1, -z }
 Tables: a list of records; rs.name is its column (map .name rs), so stats.median planets.moons
 Rows: .x is \\r -> r.x (map .name rs); parentheses passed as a function make one: filter (.z > 0 && .sigma > 0) sne,
@@ -73,7 +74,7 @@ Modules (import them):
   ui      apps: ui.app { init, update, view } with ui.page, ui.slider, ui.choose, ui.stat, ui.view, ui.card …; ui.program for commands
   calculus  exact derivatives of any quiri function: derivative f x : Num<v/u> for f : Num<u> -> Num<v>;
           derivative (derivative f) x; gradient f [x, y]; minimize f [x0, y0] (BFGS)
-Facts in types: d : Num where it != 0     stats.mean : (xs : List Num where length xs > 0) -> Num
+Facts in types: (d : Num != 0), (p : 0 < Num <= 1), (xs : List Num where length xs > 0); bounds on the type, anything else after where
 Finding things: %help MODULE lists a module, each function with its type and what it does (%help chart); %help NAME one function;
   %find TYPE the functions of every module that fit a type (%find View -> View: the options of charts and scenes);
   in the editor, after |> the suggestions are the functions that take what flows in

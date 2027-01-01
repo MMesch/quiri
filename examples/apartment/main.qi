@@ -264,7 +264,7 @@ slice s :=
   let at2 j = j + cols * rows * z in
   let solid = vlist s.world.solid in let c = vlist s.flow.c in let k = vlist kind in
   let shade f g h = range 0 (cols * rows) |> map (\j -> let i = at2 j in
-      if nth solid i > 0.5 then 0.82 else if nth k i > 1.5 then f else if nth k i > 0.5 then g else h (nth c i)) in
+      if solid[i] > 0.5 then 0.82 else if k[i] > 1.5 then f else if k[i] > 0.5 then g else h (c[i])) in
   { columns = cols, marks = [],
     red = shade 1 0.3 (\v -> 0.05 + 0.5 * v),
     green = shade 0.6 0.55 (\v -> 0.07 + 0.88 * v),
@@ -281,7 +281,7 @@ view s := ui.column [
   ui.text (if s.unstable then "The flow became unstable and started again."
     else "Air changes so far: " ++ show (round (airChanges s * 10) / 10) ++ ". With 30 m³ an hour at each window vent, a real apartment would take about "
       ++ show (round (realMinutes s)) ++ " minutes for this." ++ (if s.processor == "" then "" else " The air is computed on the " ++ (if s.perFrame == gpuSteps then "graphics card." else "CPU (slowly: a browser with WebGPU is much faster)."))),
-  ui.table (range 0 7 |> map (\k -> { room = nth roomNames k, fresh = percent (nth s.shares k) })),
+  ui.table (range 0 7 |> map (\k -> { room = roomNames[k], fresh = percent (s.shares[k]) })),
   ui.choose "Doors" ["Open", "Closed"] (if s.open then "Open" else "Closed") Doors,
   ui.slider "Airflow (%)" 50 150 (s.q * 100) Airflow,
   ui.row [ ui.choose "Show" ["Fresh air", "Stale air"] s.look Look, ui.toggle "Smoke" s.smoke Smoke, ui.button "Start again with stale air" Again ],

@@ -476,7 +476,7 @@ test('effects are declared like types: effect State = Get : Num | Put : Num -> U
   ]);
   assert.match(
     decl,
-    /Fail : Str -> <Fail> a\nGravity : <World> Num where it > 0\nGet : <State> Num\nPut : Num -> <State> Unit/
+    /Fail : Str -> <Fail> a\nGravity : <World> Num > 0\nGet : <State> Num\nPut : Num -> <State> Unit/
   );
   assert.match(braces, /ERROR an effect lists its operations like a type lists its constructors: effect Fail = Op/);
   assert.match(old, /ERROR effects are declared like types now, with capitalized operations: effect Fail = Fail : …/);
@@ -493,7 +493,7 @@ test('an answer given with resume must keep the promise of the operation', async
     'planet2 (-3) (\\-> fall 10)'
   ]);
   assert.match(unchecked, /ERROR check failed: Gravity > 0 \(the answer for 'Gravity'/);
-  assert.match(signed, /planet2 : \(g : Num where it > 0\) -> \(\\-> <World \| e> a\) -> <e> a/);
+  assert.match(signed, /planet2 : \(g : Num > 0\) -> \(\\-> <World \| e> a\) -> <e> a/);
   assert.match(signed, /\[text\] 2\.03/);
   assert.match(wrong, /ERROR -3 > 0 is never true here \(argument 1 of 'planet2'\)/);
 });
@@ -585,7 +585,7 @@ test('imports say nothing, unless asked with ?', async () => {
   assert.equal(quiet, '');
   assert.match(
     asked,
-    /^stats: summary statistics\n {2}sd : \(xs : List Num where length xs > 1\) -> Num where it >= 0/
+    /^stats: summary statistics\n {2}sd : \(xs : List Num where length xs > 1\) -> Num >= 0/
   );
 });
 
@@ -608,8 +608,8 @@ test('inferred facts: what a function needs goes into its type, with the formula
     'down n := if n == 0 then 0 else 1 / n + down (n - 2) ?',
     'positive x := x > 0 ?\nk x := if positive x then 1 / x else 0 ?'
   ]);
-  assert.match(ratio, /ratio : \(a : Num\) -> \(b : Num where it != 0\) -> Num where it == a \/ b/);
-  assert.match(use, /h : \(x : Num where it != 2\) -> Num where it == ratio 1 \(x - 2\)/);
+  assert.match(ratio, /ratio : \(a : Num\) -> \(b : Num != 0\) -> Num where it == a \/ b/);
+  assert.match(use, /h : \(x : Num != 2\) -> Num where it == ratio 1 \(x - 2\)/);
   assert.match(use, /→ x - 2 != 0[\s\S]*the type of 'h' asks for it[\s\S]*✓ 5 != 2/);
   assert.match(bad, /ERROR 0 != 0 is never true here/);
   assert.match(path, /g : \(Num where it > 0 implies it != 1\) -> Num/);
@@ -962,7 +962,7 @@ test('units a: a class method keeps the units of the type it is used at (Normed)
     'norm (Money (-3 * kilogram)) ?',
     'twice x := 2 * norm x ?\ntwice (vec [3 * kilogram, 4 * kilogram]) ?'
   ]);
-  assert.match(ty, /norm : \(x : a\) -> Num<units a> where it >= 0, a is Normed/);
+  assert.match(ty, /norm : \(x : a\) -> Num<units a> >= 0 where a is Normed/);
   assert.match(own, /law nonNegative\n {4}proved/);
   assert.match(use, /norm \(Money \(-3 \* kilogram\)\) : Num<kg>\n\[text\] 3/);
   assert.match(poly, /twice : \(x : a\) -> Num<units a>.*a is Normed[\s\S]*: Num<kg>\n\[text\] 10/);

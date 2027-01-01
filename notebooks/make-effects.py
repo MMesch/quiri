@@ -24,7 +24,7 @@ Two effects, as in the tour. `Fail` stops a computation with a message. `World` 
 """)
 n.code(r"""
 effect Fail = Fail : Str -> a
-effect World = Gravity : Num where it > 0
+effect World = Gravity : Num > 0
 """)
 n.md(r"""
 A function that uses both. Falling from height `h` takes $\sqrt{2h/g}$ seconds, and a negative height is a mistake:
@@ -292,7 +292,7 @@ A classic Monte Carlo estimate of π: throw points into the unit square, and cou
 n.code(r"""
 inside _ := let x = Draw () in let y = Draw () in x ^ 2 + y ^ 2 < 1
 
-estimatePi : (n : Num where it > 0) -> <Random> Num
+estimatePi : (n : Num > 0) -> <Random> Num
 estimatePi n := 4 * length (filter inside (range 0 n)) / n
 """)
 n.md(r"""

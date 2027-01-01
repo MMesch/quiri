@@ -120,8 +120,8 @@ phage := {
 -- ---------------------------------------------------------------- influenza A
 fluR := 50
 fluPoints := spread 375
-haSpikes := range 0 375 |> filter (\i -> i % 5 != 0) |> map (\i -> let d = nth fluPoints i in at (times fluR d) d 1)
-naSpikes := range 0 375 |> filter (\i -> i % 5 == 0) |> map (\i -> let d = nth fluPoints i in at (times fluR d) d 1)
+haSpikes := range 0 375 |> filter (\i -> i % 5 != 0) |> map (\i -> let d = fluPoints[i] in at (times fluR d) d 1)
+naSpikes := range 0 375 |> filter (\i -> i % 5 == 0) |> map (\i -> let d = fluPoints[i] in at (times fluR d) d 1)
 m2 := spread 7 |> map (\d -> let e = unit (plus d (v3 0.31 0.17 0.23)) in at (times (fluR - 1.5) e) e 1)
 -- the eight segments differ in length, so each is a part of its own; they share one id, and so are picked together
 rnpLengths := [62, 58, 54, 50, 46, 42, 38, 34]
@@ -149,7 +149,7 @@ influenza := {
 -- ---------------------------------------------------------------- SARS-CoV-2
 covR := 42
 covPoints := spread 26
-spikes := range 0 26 |> map (\i -> let d = nth covPoints i in
+spikes := range 0 26 |> map (\i -> let d = covPoints[i] in
   let tilt = unit (plus d (v3 (0.35 * (noise i - 0.5)) (0.35 * (noise (i + 50) - 0.5)) (0.35 * (noise (i + 90) - 0.5)))) in
   at (times covR d) tilt 1)
 mDots := spread 340 |> map (\d -> at (times (covR + 0.6) d) d 1)
@@ -201,14 +201,14 @@ tmv := {
     { id = "channel", text = "A hollow channel 4 nm wide runs along the axis of the rod." } ] }
 
 viruses := [coronavirus, influenza, adenovirus, phage, tmv]
-virusNamed n := let found = viruses |> filter (\v -> v.name == n) in if length found == 0 then coronavirus else nth found 0
+virusNamed n := let found = viruses |> filter (\v -> v.name == n) in if length found == 0 then coronavirus else found[0]
 
 -- ---------------------------------------------------------------- the app
 start := { virus = "SARS-CoV-2 (coronavirus)", selected = "", cut = false }
 
-labelOf v id := let ps = v.parts |> filter (\p -> p.id == id) in if length ps == 0 then "" else (nth ps 0).label
-idOf v label := let ps = v.parts |> filter (\p -> p.label == label) in if length ps == 0 then "" else (nth ps 0).id
-noteOf v id := let ns = v.notes |> filter (\n -> n.id == id) in if length ns == 0 then "" else (nth ns 0).text
+labelOf v id := let ps = v.parts |> filter (\p -> p.id == id) in if length ps == 0 then "" else (ps[0]).label
+idOf v label := let ps = v.parts |> filter (\p -> p.label == label) in if length ps == 0 then "" else (ps[0]).id
+noteOf v id := let ns = v.notes |> filter (\n -> n.id == id) in if length ns == 0 then "" else (ns[0]).text
 -- each part's label once (the influenza segments are eight parts with one label)
 labels v := v.parts |> map (.label) |> foldl (\seen l -> if any (\o -> o == l) seen then seen else append seen [l]) []
 copies v id := v.parts |> filter (\p -> p.id == id) |> map (\p -> length p.instances) |> sum

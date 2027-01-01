@@ -54,8 +54,8 @@ brickStiffness mat h :=
   let jac = h.x * h.y * h.z / 8 in
   let dirs = [0, 1, 2] in
   range 0 8 |> flatMap (\i -> dirs |> flatMap (\p -> range 0 8 |> flatMap (\j -> dirs |> map (\q ->
-    let ci = nth corners i in
-    let cj = nth corners j in
+    let ci = corners[i] in
+    let cj = corners[j] in
     let k = gaussPoints |> map (\g ->
       let gi = grad h ci g in
       let gj = grad h cj g in
@@ -65,7 +65,7 @@ brickStiffness mat h :=
 """)
 n.code(r"""
 oneBrick := brickStiffness steel { x = 0.1 * meter, y = 0.1 * meter, z = 0.1 * meter }
-{ entries = length oneBrick, first = (nth oneBrick 0).value, rowSum = oneBrick |> filter (.i == 0 && .p == 0 && .q == 0) |> map (.value) |> sum }
+{ entries = length oneBrick, first = (oneBrick[0]).value, rowSum = oneBrick |> filter (.i == 0 && .p == 0 && .q == 0) |> map (.value) |> sum }
 """)
 n.md(r"""
 576 entries, 24 × 24. A check: moving the whole brick sideways stretches nothing, so the forces it causes add up to zero, and the row sum is zero (up to rounding, against entries of 10⁹ N/m). That is one of the brick's six **rigid motions** (three shifts, three turns) that cost no energy.
@@ -116,7 +116,7 @@ n.code(r"""
 tipLoad := 10000 * newton
 down nd := { x = 0 * newton, y = 0 * newton, z = 0 - tipLoad }
 solveBending m := solveCG (assemble m) (loads m down)
-tipDeflection m u := let us = vlist u in endNodes m |> map (nth us (3 * .id + 2)) |> mean
+tipDeflection m u := let us = vlist u in endNodes m |> map (us[3 * .id + 2]) |> mean
 """)
 n.md(r"""
 Beam theory for comparison. **Euler–Bernoulli**: a beam's end moves δ = P L³ / (3 E I), with I = b h³ / 12. **Timoshenko** adds the bar's shear, P L / (κ G A), with κ = 5/6 for a rectangle; for this stocky bar (length ten times its height) that adds about 1 %:
@@ -164,7 +164,7 @@ How much does each cross-section turn? For the nodes at one x, the angle that be
 n.code(r"""
 angleAt m u ix := let us = vlist u in
   let ns = nodesOf m |> filter (.ix == ix) in
-  sum (ns |> map (.y * nth us (3 * .id + 2) - .z * nth us (3 * .id + 1))) / sum (ns |> map (.y ^ 2 + .z ^ 2))
+  sum (ns |> map (.y * us[3 * .id + 2] - .z * us[3 * .id + 1])) / sum (ns |> map (.y ^ 2 + .z ^ 2))
 saintVenant := torque / ((lame steel).mu * 0.1406 * bar.width ^ 4)
 middle := (angleAt fine twisted 30 - angleAt fine twisted 10) / (20 * fine.h.x)
 { computed = middle as degree / meter, saintVenant = saintVenant as degree / meter, ratio = middle / saintVenant }
@@ -186,7 +186,7 @@ n.code(r"""
 centre := { x = 0, y = 0, z = 0 }
 vonMises m u e := let us = vlist u in
   let l = lame steel in
-  let disp c p = nth us (3 * cornerNode m e c + p) in
+  let disp c p = us[3 * cornerNode m e c + p] in
   let strain p q = corners |> map (let g = grad m.h it centre in (along g q * disp it p + along g p * disp it q) / 2) |> sum in
   let tr = strain 0 0 + strain 1 1 + strain 2 2 in
   let s p q = 2 * l.mu * strain p q + (if p == q then l.lambda * tr else 0 * l.lambda) in
@@ -205,10 +205,10 @@ picture m u scale :=
   let ns = nodesOf m in
   let quads = bricksOf m |> flatMap (\e -> faces |> filter (onSurface m e) |> map (\f -> { e = e, f = f })) in
   let stress = quads |> map (vonMises m u .e / (10 ^ 6 * pascal)) in
-  let place c e = let nd = nth ns (cornerNode m e c) in let k = nd.id in
-    { x = (nd.x + scale * nth us (3 * k)) / meter, y = (nd.y + scale * nth us (3 * k + 1)) / meter, z = (nd.z + scale * nth us (3 * k + 2)) / meter } in
+  let place c e = let nd = ns[cornerNode m e c] in let k = nd.id in
+    { x = (nd.x + scale * us[3 * k]) / meter, y = (nd.y + scale * us[3 * k + 1]) / meter, z = (nd.z + scale * us[3 * k + 2]) / meter } in
   let order f = let cs = faceCorners f in
-    let a = nth cs 0 in let b = nth cs 1 in let c = nth cs 2 in let d = nth cs 3 in [a, b, d, c] in
+    let a = cs[0] in let b = cs[1] in let c = cs[2] in let d = cs[3] in [a, b, d, c] in
   { points = quads |> flatMap (\q -> order q.f |> map (place it q.e)),
     triangles = range 0 (length quads) |> flatMap ([{ a = 4 * it, b = 4 * it + 1, c = 4 * it + 2 }, { a = 4 * it, b = 4 * it + 2, c = 4 * it + 3 }]),
     values = stress |> flatMap (\s -> [s, s, s, s]) }
@@ -313,7 +313,7 @@ step s k :=
   let next = times sponge (2 * s.cur - times sponge s.prev + dt ^ 2 * accel) in
   let us = vlist next in
   { prev = s.cur, cur = next,
-    trace = append s.trace [receivers |> map ({ x = .x, t = t, uz = nth us (3 * .id + 2) })],
+    trace = append s.trace [receivers |> map ({ x = .x, t = t, uz = us[3 * .id + 2] })],
     frames = if k % 25 == 0 then append s.frames [{ t = t, u = next }] else s.frames }
 run := range 0 451 |> foldl step { prev = zero, cur = zero, trace = [], frames = [] }
 { steps = length run.trace, frames = length run.frames, unknowns = 3 * length groundNodes }
@@ -336,7 +336,7 @@ A number to check: when each seismometer from 0.6 to 1.8 km from the source saw 
 """)
 n.code(r"""
 peaks := receivers |> filter (.x - sourceX >= 600 * meter && .x - sourceX <= 1800 * meter) |> map (\nd ->
-  let col = run.trace |> map (nth it nd.ix) in
+  let col = run.trace |> map (it[nd.ix]) in
   { x = nd.x, t = (first (sortBy (0 - abs .uz / mm) col)).t })
 fitSlope ps := correlation (map .x ps) (map .t ps) * sd (map .t ps) / sd (map .x ps)
 { measured = 1 / fitSlope peaks, rayleigh = xi * (speeds rock).s }
@@ -354,10 +354,10 @@ wavePicture f magnify :=
   let us = vlist f.u in
   let front = groundNodes |> filter (.iy == 0) in
   let k = magnify * 100 * meter / peak in
-  { points = front |> map ({ x = (.x + k * nth us (3 * .id)) / km, y = 0, z = (.z + k * nth us (3 * .id + 2)) / km }),
+  { points = front |> map ({ x = (.x + k * us[3 * .id]) / km, y = 0, z = (.z + k * us[3 * .id + 2]) / km }),
     triangles = range 0 quake.nz |> flatMap (\j -> range 0 quake.nx |> flatMap (let a = it + (quake.nx + 1) * j in [{ a = a, b = a + 1, c = a + quake.nx + 2 }, { a = a, b = a + quake.nx + 2, c = a + quake.nx + 1 }])),
-    values = front |> map (nth us (3 * .id + 2) / mm) }
-scene [mesh (wavePicture (nth run.frames 8) 1)] |> palette "coolwarm" |> titled "0.8 s after the push" "displacements magnified; colour: vertical motion" |> colorLabel "mm" |> xLabel "x (km)" |> zLabel "z (km)"
+    values = front |> map (us[3 * .id + 2] / mm) }
+scene [mesh (wavePicture (run.frames[8]) 1)] |> palette "coolwarm" |> titled "0.8 s after the push" "displacements magnified; colour: vertical motion" |> colorLabel "mm" |> xLabel "x (km)" |> zLabel "z (km)"
 """)
 n.md(r"""
 The app plays the whole run: move the time and watch the P wave's half circle outrun the S wave, the Rayleigh wave roll along the top, and the sponge swallow what reaches the edges.
@@ -366,7 +366,7 @@ n.code(r"""
 type Frame = At Num | Magnify Num
 
 waveView s :=
-  let f = nth run.frames s.frame in
+  let f = run.frames[s.frame] in
   ui.page "Seismic waves"
     [ ui.slider "Time (tenths of a second)" 0 (length run.frames - 1) s.frame At,
       ui.slider "Magnified" 0.2 3 s.magnify Magnify ]

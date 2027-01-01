@@ -41,7 +41,7 @@ rate cell t := 0.02 + (if cell.out == outward t then 1.5 * exp (0 - (position t 
 recording := range 0 steps |> map (\t -> zip (range 0 40) cells |> map (\p -> poisson (rate p.snd t) (uniform t p.fst)))
 behaviour := range 0 steps |> map (\t -> [position t, if outward t then 1 else 0])
 
-spikes := range 0 400 |> flatMap (\t -> zip (range 0 40) (nth recording t) |> map ({ t = t, neuron = .fst, count = .snd }))
+spikes := range 0 400 |> flatMap (\t -> zip (range 0 40) (recording[t]) |> map ({ t = t, neuron = .fst, count = .snd }))
 plot [heat .t .neuron .count spikes] |> titled "Spike counts, the first two laps" "cells 0–19 fire on the way out, 20–39 on the way back" |> xLabel "time step" |> yLabel "cell" |> zLabel "spikes"
 """)
 n.md(r"""
@@ -54,7 +54,7 @@ split := 1800
 training := take split recording
 testTimes := range split steps |> filter (it % 3 == 0)
 bin t := let p = position t in if p < 0.4 then "0.0–0.4 m" else if p < 0.8 then "0.4–0.8 m" else if p < 1.2 then "0.8–1.2 m" else "1.2–1.6 m"
-picture title pts := plot [pointsBy .a .b .place (range 0 steps |> filter (it % 4 == 0) |> map (\t -> { a = nth (nth pts t) 0, b = nth (nth pts t) 1, place = bin t }))]
+picture title pts := plot [pointsBy .a .b .place (range 0 steps |> filter (it % 4 == 0) |> map (\t -> { a = pts[t][0], b = pts[t][1], place = bin t }))]
   |> titled title "each dot one moment, coloured by where the rat was" |> xLabel "dimension 1" |> yLabel "dimension 2"
 """)
 n.md(r"""
@@ -63,10 +63,10 @@ n.md(r"""
 **Principal component analysis** (PCA) keeps the directions in which the activity varies most: the eigenvectors of the 40 × 40 covariance matrix with the largest eigenvalues. It is linear, fast, and needs no training:
 """)
 n.code(r"""
-meanRate := range 0 40 |> map (\j -> (training |> map (nth it j) |> sum) / split)
+meanRate := range 0 40 |> map (\j -> (training |> map (it[j]) |> sum) / split)
 centred := recording |> map (\row -> zip row meanRate |> map (.fst - .snd))
 ids := vec (range 0 40)
-covariance := tabulate ids ids (\a b -> (take split centred |> map (\row -> nth row a * nth row b) |> sum) / split)
+covariance := tabulate ids ids (\a b -> (take split centred |> map (\row -> row[a] * row[b]) |> sum) / split)
 top3 := eigen covariance |> reverse |> take 3 |> map (\e -> vlist e.vector)
 pca := centred |> map (\row -> top3 |> map (\v -> zip row v |> map (.fst * .snd) |> sum))
 picture "PCA: the first two components" pca
@@ -107,7 +107,7 @@ The track appears as a smooth line through the colours, with the two directions 
 A picture can flatter. A number: for each moment of the **test quarter**, which no model saw, find the 5 training moments nearest in the embedding and average their positions (k-nearest-neighbour decoding). The mean error, in metres:
 """)
 n.code(r"""
-decode pts t := range 0 split |> sortBy (\j -> zip (nth pts t) (nth pts j) |> map ((.fst - .snd) ^ 2) |> sum) |> take 5 |> map position |> sum |> (\s -> s / 5)
+decode pts t := range 0 split |> sortBy (\j -> zip (pts[t]) (pts[j]) |> map ((.fst - .snd) ^ 2) |> sum) |> take 5 |> map position |> sum |> (\s -> s / 5)
 error pts := (testTimes |> map (\t -> abs (decode pts t - position t)) |> sum) / length testTimes
 { pca = error pca, cebraTime = error timePoints, cebraBehavior = error behaviourPoints, guessingTheMiddle = (testTimes |> map (\t -> abs (0.8 - position t)) |> sum) / length testTimes }
 """)

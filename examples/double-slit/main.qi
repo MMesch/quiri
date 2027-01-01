@@ -53,8 +53,8 @@ isWall d i := let x = xOf i in x >= wallX && x <= wallX + 2 && inSlit d (yOf i) 
 packet k := let g = range 0 n |> map (\i -> let x = xOf i in let y = yOf i in
     if x >= screenX then 0 else exp (0 - ((x - 32) ^ 2 + (y - middle) ^ 2) / 256)) in
   let total = sqrt (sum (map (it * it) g)) in
-  { re = vgen n (\i -> nth g i / total * cos (k * xOf i)),
-    im = vgen n (\i -> nth g i / total * sin (k * xOf i)) }
+  { re = vgen n (\i -> g[i] / total * cos (k * xOf i)),
+    im = vgen n (\i -> g[i] / total * sin (k * xOf i)) }
 
 -- one step of Schrödinger's equation, iħ ∂ψ/∂t = -ħ²/2m ∇²ψ, for the real and the imaginary part in turn
 evolve keep w :=
@@ -107,7 +107,7 @@ measure dens s :=
 
 -- the share of the wave that has reached the detector, and the dots it has made so far
 detect dens s :=
-  let column = range 0 rows |> map (\y -> nth dens (detX + cols * y)) in
+  let column = range 0 rows |> map (\y -> dens[detX + cols * y]) in
   let arrived = s.arrived + sum column * s.k * dt * s.perFrame in
   let due = floor (arrived * perPass) - floor (s.arrived * perPass) in
   let dots = range 0 due |> foldl (\acc _ -> { seed = nextSeed acc.seed, ys = [pick column (uniform acc.seed), ..acc.ys] }) { seed = s.seed, ys = [] } in
@@ -151,14 +151,14 @@ colours s :=
   -- the screen: a dot for each electron that landed on a row (they pile up), over the glow of the arriving waves
   let mostHits = max 1 (maximum s.hits) in
   let mostGlow = maximum s.profile + 0.0000001 in
-  let dot i = if hash i < nth s.hits (yOf i) / 22 then 1 else 0 in
-  let glow i = nth s.profile (yOf i) / mostGlow in
+  let dot i = if hash i < s.hits[yOf i] / 22 then 1 else 0 in
+  let glow i = s.profile[yOf i] / mostGlow in
   let channel screen wall space = range 0 n |> map (\i ->
-    if xOf i >= screenX then screen i else if nth s.wall i == 1 then wall else space i) in
+    if xOf i >= screenX then screen i else if s.wall[i] == 1 then wall else space i) in
   { columns = cols, marks = [],
-    red = channel (\i -> 0.06 + 0.22 * glow i + 0.85 * dot i) 0.32 (\i -> 0.02 + nth bright i * (0.5 + 0.5 * nth cosP i)),
-    green = channel (\i -> 0.06 + 0.16 * glow i + 0.85 * dot i) 0.34 (\i -> 0.03 + nth bright i * (0.5 + 0.5 * (0 - 0.5 * nth cosP i + 0.866 * nth sinP i))),
-    blue = channel (\i -> 0.1 + 0.08 * glow i + 0.7 * dot i) 0.4 (\i -> 0.07 + nth bright i * (0.5 + 0.5 * (0 - 0.5 * nth cosP i - 0.866 * nth sinP i))) }
+    red = channel (\i -> 0.06 + 0.22 * glow i + 0.85 * dot i) 0.32 (\i -> 0.02 + bright[i] * (0.5 + 0.5 * cosP[i])),
+    green = channel (\i -> 0.06 + 0.16 * glow i + 0.85 * dot i) 0.34 (\i -> 0.03 + bright[i] * (0.5 + 0.5 * (0 - 0.5 * cosP[i] + 0.866 * sinP[i]))),
+    blue = channel (\i -> 0.1 + 0.08 * glow i + 0.7 * dot i) 0.4 (\i -> 0.07 + bright[i] * (0.5 + 0.5 * (0 - 0.5 * cosP[i] - 0.866 * sinP[i]))) }
 
 wavelength s := 2 * pi / s.k * cell
 energy s := (hbar * s.k / cell) ^ 2 / (2 * electronMass)

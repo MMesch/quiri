@@ -63,6 +63,16 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Bracket indexing and slices: `xs[i]`, `xs[a..b]` (up to, not including, b), `xs[a..]`, `xs[..b]`, nested `xs[i][j]`;
+  vectors and text alike; matrices `m[i, j]`, a row `m[i, ..]`, a column `m[.., j]`. Brackets attached to a name index
+  it; with a space they are a list (`sum [1, 2]`). Every position is proved in range or checked when the code runs,
+  with messages as written (`length pts[1]`); `xs[-1]` is an error pointing to `last`. New built-ins `slice`, `vat`,
+  `vslice`, `charAt`, `substring`.
+- Bounds on types: `Num > 0`, `0 < Num <= 1`, `Num != 0`, `List (Num >= 0)`, `Num<m> > 2 * meter`; types print in
+  this form too. `where` stays for any other condition and for equalities. A unit is written attached (`Num<m>`), a
+  bound with a space (`Num < 3`).
+- Comparisons chain when they order one way: `0 < x <= 1` means `0 < x && x <= 1`.
+- Notebooks, examples and libraries use the new forms.
 - The site opens its start notebook without the Launcher flashing first (it was shown for about 250 ms), and a
   `?path=` in the address now opens that notebook (the intro used to open in front of it).
 - The notebooks are in folders: `intro.ipynb` at the top, then `language`, `analysis`, `science` and `apps`

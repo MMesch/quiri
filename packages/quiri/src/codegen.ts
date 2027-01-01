@@ -519,6 +519,8 @@ function genNode(e: Expr, c: Ctx): string {
       return `(({${e.labels.map((l, i) => `${key(l)}:$w${i}`).join(',')},...$r})=>$r)(${gen(e.base, c)})`;
     case 'open':
       throw new Error('a local open is resolved before this (resolveModules)');
+    case 'index':
+      throw new Error('an index is resolved by the checker (it becomes a let and a call)');
     case 'field':
       return (e as { col?: boolean }).col
         ? `${gen(e.obj, c)}.map(r=>${prop('r', e.label)})`
@@ -1312,6 +1314,10 @@ function mapKids(x: Expr, f: (e: Expr) => Expr): Expr {
     case 'without':
       y.base = m(x.base);
       break;
+    case 'index':
+      y.obj = m(x.obj);
+      y.parts = x.parts.map(pt => ({ ...pt, from: pt.from && m(pt.from), to: pt.to && m(pt.to) }));
+      break;
     case 'field':
       y.obj = m(x.obj);
       break;
@@ -1357,6 +1363,8 @@ function kids(e: Expr): Expr[] {
       return e.fields.map(([, v]) => v);
     case 'with':
       return [e.base, ...e.fields.map(f => f.value)];
+    case 'index':
+      return [e.obj, ...e.parts.flatMap(pt => [pt.from, pt.to].filter((x): x is Expr => !!x))];
     case 'without':
     case 'field':
       return [e.k === 'field' ? e.obj : e.base];

@@ -171,7 +171,7 @@ The theorem as a law: for random starting states and times, ⟨P⟩ in the symme
 n.code("""
 mixture a b c := normalize (a * packet (0 - 1 * nm) (0.25 * nm) + b * packet (0.5 * nm) (0.2 * nm) + c * packet (1 * nm) (0.3 * nm))
 
-law parityIsConserved (a b c : Num) (t : Num where it >= 0 && it <= 100) :
+law parityIsConserved (a b c : Num) (t : 0 <= Num <= 100) :
   a ^ 2 + b ^ 2 + c ^ 2 > 0.01 implies
     abs (expectAt parity (evolve oscillatorStates (wave (mixture a b c)) (t * femtosecond)) - expect parity (mixture a b c)) < 0.000001
 """)

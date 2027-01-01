@@ -114,9 +114,9 @@ n.md("""
 The textbook formulas, derived by hand, are Γᵗ_tr = 1/(r(r−2)), Γʳ_tt = (r−2)/r³, Γʳ_rr = −1/(r(r−2)), Γʳ_φφ = −(r−2) and Γᵠ_rφ = 1/r. As laws, for any radius outside the horizon:
 """)
 n.code("""
-law christoffelTtr (r : Num where it > 2.1 && it < 1000) : abs ((christoffel r).ttr - 1 / (r * (r - 2))) < 0.000000001
-law christoffelRtt (r : Num where it > 2.1 && it < 1000) : abs ((christoffel r).rtt - (r - 2) / r ^ 3) < 0.000000001
-law christoffelRpp (r : Num where it > 2.1 && it < 1000) : abs ((christoffel r).rpp + (r - 2)) < 0.000000001
+law christoffelTtr (r : 2.1 < Num < 1000) : abs ((christoffel r).ttr - 1 / (r * (r - 2))) < 0.000000001
+law christoffelRtt (r : 2.1 < Num < 1000) : abs ((christoffel r).rtt - (r - 2) / r ^ 3) < 0.000000001
+law christoffelRpp (r : 2.1 < Num < 1000) : abs ((christoffel r).rpp + (r - 2)) < 0.000000001
 """)
 n.md("""
 A state of motion is a record of the three coordinates and their rates of change in proper time. Records add and scale like vectors, so the derivative of a state is a record too, and a fourth-order Runge–Kutta step is written as its formula. `after k f x` applies a step k times:
@@ -171,7 +171,7 @@ n.md("""
 As a law, for random orbits: after 200 steps, E and L have not moved by more than a few parts in a billion.
 """)
 n.code("""
-law noether (r1 : Num where it > 7 && it < 15) (r2 : Num where it > 16 && it < 40) :
+law noether (r1 : 7 < Num < 15) (r2 : 16 < Num < 40) :
   let s0 = startAt r2 (orbitL r1 r2) in
   let s1 = after 200 (rk4 0.5) s0 in
   abs (energy s1 - energy s0) < 0.000001 && abs (angular s1 - angular s0) < 0.00001

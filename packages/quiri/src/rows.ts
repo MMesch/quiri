@@ -160,6 +160,13 @@ function kids(e: Expr, role: Role, scope: Acc[] | null, typeOf: TypeOf, bound: S
     case 'without':
       e.base = w(e.base, 'row');
       return e;
+    case 'index':
+      e.obj = w(e.obj, 'row');
+      for (const pt of e.parts) {
+        if (pt.from) pt.from = w(pt.from, 'row');
+        if (pt.to) pt.to = w(pt.to, 'row');
+      }
+      return e;
     case 'field':
       e.obj = w(e.obj, 'row');
       return e;

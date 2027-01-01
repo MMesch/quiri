@@ -3,7 +3,7 @@
 // ambient one; a handler removes its effect from the body's row).
 import { builtinMember, CLASSES, dispatchIndex, followPath, pathToClass, substTypeAst, typeHead } from './classes.js';
 import { missingCase } from './exhaustive.js';
-import { QuiriError, parseType, type Expr, type Item, type Pat, type Pos, type TypeAst } from './syntax.js';
+import { QuiriError, indexText, parseType, type Expr, type IndexPart, type Item, type Pat, type Pos, type TypeAst } from './syntax.js';
 import {
   BASE_UNITS,
   BOOL,
@@ -49,7 +49,7 @@ import {
   type Type
 } from './types.js';
 import { Q } from './solver.js';
-import { showType as showTypeAst } from './verify.js';
+import { showType as showTypeAst, showExpr as showExprText } from './verify.js';
 import { baseName, importHint } from './modules.js';
 import { DIMENSION_FNS } from './grids.js';
 
@@ -748,6 +748,8 @@ export class Checker {
       }
       case 'with':
         return this.withFields(e, scope, eff);
+      case 'index':
+        return this.indexed(e, scope, eff);
       case 'without': {
         const tb = this.infer(e.base, scope, eff);
         const rest = fresh(true, new Set(e.labels));
@@ -1048,6 +1050,60 @@ export class Checker {
   }
 
   /** { r with x = .. (change), +y = .. (add) }; removals (-z) are a 'without' inside */
+  /** xs[i], xs[a..b], m[i, j], m[i, ..], m[.., j]: by the type of what is indexed, the built-in it stands for (nth,
+   *  slice, vat, vslice, charAt, substring, entry, row, column), checked with its bounds like any call of it. The
+   *  node becomes let $ixN = xs in <that call>, so what is indexed is worked out once. */
+  private ixCount = 0;
+  private indexed(e: Extract<Expr, { k: 'index' }>, scope: Scope, eff: Type): Type {
+    const t = prune(this.infer(e.obj, scope, eff));
+    const at = e.at,
+      direct = e.obj.k === 'var',
+      name = direct ? (e.obj as { name: string }).name : '$ix' + ++this.ixCount;
+    // a plain name is used as it is (so facts about it apply, and messages say its name); anything else is named once
+    const v = (): Expr => (direct ? structuredClone(e.obj) : { k: 'var', name, at });
+    const call = (f: string, ...args: Expr[]): Expr =>
+      args.reduce<Expr>((fn, a) => ({ k: 'app', fn, arg: a, at }), { k: 'var', name: f, at });
+    const kind = t.t === 'con' ? t.name : undefined;
+    const [p, q] = e.parts;
+    for (const part of e.parts)
+      for (const x of [part.from, part.to])
+        if (x && x.k === 'neg' && x.e.k === 'num')
+          this.err(
+            'positions count from 0 at the start; for the last element write last xs, or xs[length xs - 1]',
+            x.at
+          );
+    let body: Expr;
+    if (kind === 'Matrix') {
+      const all = (x?: IndexPart) => !!x && x.slice && !x.from && !x.to;
+      if (!q) return this.err('a matrix takes two positions: m[i, j], a row m[i, ..] or a column m[.., j]', at);
+      if (!p.slice && !q.slice) body = call('entry', p.from!, q.from!, v());
+      else if (!p.slice && all(q)) body = call('row', p.from!, v());
+      else if (all(p) && !q.slice) body = call('column', q.from!, v());
+      else
+        return this.err('a matrix gives one entry m[i, j], a row m[i, ..] or a column m[.., j]; for more, take its rows first (rowsOf m)', at);
+    } else {
+      if (q) return this.err('two positions are for a matrix (m[i, j]); for a list of lists write xs[i][j]', at);
+      const [at1, cut, size] =
+        kind === 'Vec' ? ['vat', 'vslice', 'vlength'] : kind === 'Str' ? ['charAt', 'substring', 'strLen'] : ['nth', 'slice', 'length'];
+      if (!p.slice) body = call(at1, v(), p.from!);
+      else body = call(cut, p.from ?? { k: 'num', v: 0, at }, p.to ?? call(size, v()), v());
+    }
+    const inner = new Scope(scope);
+    if (!direct) {
+      inner.vars.set(name, { vars: [], type: t });
+      const text = showExprText(e.obj);
+      indexText.set(name, /^[A-Za-z0-9_.']+(\[[^\]]*\])*$/.test(text) ? text : `(${text})`);
+    }
+    const result = this.infer(body, direct ? scope : inner, eff);
+    // from here on it is an ordinary call, or let and call (its parts checked above): codegen, the verifier and a later
+    // check see that
+    const node = e as unknown as Record<string, unknown>;
+    const obj = e.obj;
+    for (const k of Object.keys(node)) delete node[k];
+    Object.assign(node, direct ? body : { k: 'let', pat: { k: 'pvar', name, at }, value: obj, body, at });
+    return result;
+  }
+
   private withFields(e: Extract<Expr, { k: 'with' }>, scope: Scope, eff: Type): Type {
     const tb = this.infer(e.base, scope, eff);
     const seen = new Set<string>();

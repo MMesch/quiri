@@ -633,6 +633,17 @@
     ink2: '#666666',
     rule: '#9a9a9a',
     layer: (kind, rows, enc, extra) => ({ $layer: kind, rows, enc, ...extra }),
+    // positions in lists, vectors and text (xs[i], xs[a..b]) that the prover could not show are inside
+    ix: (i, x, what) => {
+      if (!(Number.isInteger(i) && i >= 0 && i < x.length))
+        throw new Error('position ' + i + ' in ' + what + ' ' + x.length + ' (positions count from 0)');
+      return i;
+    },
+    cut: (a, b, x, what) => {
+      if (!(Number.isInteger(a) && Number.isInteger(b) && a >= 0 && a <= b && b <= x.length))
+        throw new Error('positions ' + a + '..' + b + ' of ' + what + ' ' + x.length + ' (from 0; the end is not included)');
+      return x.slice(a, b);
+    },
     chart: layers => ({ $plot: true, layers, o: {} }),
     fn2: (c, u) => ((c.u2 = u), c),
     sparse: (n, es) => {

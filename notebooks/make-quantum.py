@@ -28,7 +28,7 @@ The signature says what goes in and what comes out: a temperature in kelvin, a f
 """)
 n.code("""
 %proofs
-radiance : (t : Num<K> where it > 0) -> (nu : Num<Hz> where it > 0) -> Num<W/(m^2 Hz)> where it > 0
+radiance : (t : Num<K> > 0) -> (nu : Num<Hz> > 0) -> Num<W/(m^2 Hz)> > 0
 radiance t nu := 2 * planck * nu ^ 3 / speedOfLight ^ 2 / (exp (planck * nu / (boltzmann * t)) - 1)
 """)
 n.md("""
@@ -56,7 +56,7 @@ measured := firas
   |> map ({ wavenumber = .wavenumber / cm, intensity = .intensity * megajansky, sigma = .sigma * kilojansky })
   |> filter (.wavenumber > 0 && .sigma > 0) ?
 
-spectrum : (t : Num<K> where it > 0) -> (w : Num<1/m> where it > 0) -> Num<W/(m^2 Hz)> where it > 0
+spectrum : (t : Num<K> > 0) -> (w : Num<1/m> > 0) -> Num<W/(m^2 Hz)> > 0
 spectrum t w := radiance t (speedOfLight * w)
 """)
 n.md("""
@@ -64,7 +64,7 @@ The fit has one parameter, the temperature. For each candidate, χ² sums the sq
 """)
 n.code("""
 %proofs
-chi2At : (t : Num<K> where it > 0) -> Num
+chi2At : (t : Num<K> > 0) -> Num
 chi2At t := sum (map (let r = (.intensity - spectrum t .wavenumber) / .sigma in r ^ 2) measured)
 
 coarse := linspace (2.5 * kelvin) (3 * kelvin) 501 |> map (\\t -> { t, chi2 = chi2At t })
@@ -76,7 +76,7 @@ The coarse scan, in steps of a millikelvin, lands near 2.725 K; the fine one, in
 n.code("""
 lowest := first (sortBy .chi2 fine)
 
-temperature : Num<K> where it > 0
+temperature : Num<K> > 0
 temperature := lowest.t
 
 kelvins := temperature / kelvin
@@ -125,7 +125,7 @@ n.md("""
 That the classical law is an upper bound for every temperature and frequency is a law in the language's sense. It follows from the same inequality, exp x ≥ 1 + x, but through products the solver cannot rearrange, so it is tested. The tester draws plain numbers, so the law attaches the units itself (temperatures in kelvin, wavenumbers in cm⁻¹):
 """)
 n.code("""
-law classicalIsAnUpperBound (t : Num where it > 0.1 && it < 1000) (w : Num where it > 0.1 && it < 1000) :
+law classicalIsAnUpperBound (t : 0.1 < Num < 1000) (w : 0.1 < Num < 1000) :
   radiance (t * kelvin) (speedOfLight * w / cm) <= rayleighJeans (t * kelvin) (speedOfLight * w / cm) * (1 + 1e-9)
 """)
 n.md("""
@@ -139,7 +139,7 @@ Falls to n₁ = 1 make the Lyman series (ultraviolet), to 2 the Balmer series (v
 """)
 n.code("""
 %proofs
-levels : (lower : Num where it >= 1) -> (upper : Num where it > lower) -> Num where it > 0
+levels : (lower : Num >= 1) -> (upper : Num > lower) -> Num > 0
 levels lower upper := (upper - lower) * (upper + lower) / (lower * upper) ^ 2
 """)
 n.md("""
@@ -151,7 +151,7 @@ n.code("""
 nist <- readCsv "hydrogen.csv"
 hydrogen := nist |> map ({ lower = .lower, upper = .upper, medium = .medium, wavelength = .wavelength_A * angstrom }) ?
 
-airIndex : (lambda : Num<m> where it > 200 * nm) -> Num where it > 1
+airIndex : (lambda : Num<m> > 200 * nm) -> Num > 1
 airIndex lambda :=
   let s2 = (micrometer / lambda) ^ 2 in
   1 + 0.0000806051 + 0.02480990 / (132.274 - s2) + 0.000174557 / (39.32957 - s2)
@@ -216,7 +216,7 @@ n.md("""
 Rydberg and Ritz noticed in 1908, before Bohr, that the wavenumber of one line is often the sum of two others: falling from u to m and then from m to l emits the same total as falling from u to l directly. In Bohr's picture that is just energy conservation, and it holds for the formula exactly. The arithmetic is tested for random levels, real numbers included:
 """)
 n.code("""
-law ritzCombination (l : Num where it >= 1 && it < 10) (m : Num where it > l && it < 20) (u : Num where it > m && it < 40) :
+law ritzCombination (l : 1 <= Num < 10) (m : l < Num < 20) (u : m < Num < 40) :
   abs (levels l m + levels m u - levels l u) <= 1e-12
 """)
 n.md("""

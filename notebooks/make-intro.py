@@ -29,6 +29,12 @@ greeting := "hello, " ++ "world"
 primes := [2, 3, 5, 7, 11]
 g * 2
 """)
+md("""
+Square brackets right after a name pick out part of it: `primes[0]` is the first element (positions count from 0), `primes[1..3]` the elements from position 1 up to but not including 3, `primes[2..]` from 2 to the end. A position outside the list is an error, found by the compiler when it can be. With a space, brackets are a list again: `sum [1, 2]` adds a list. A comparison can be chained, as in maths: `0 < x <= 1`.
+""")
+code("""
+{ first = primes[0], last = primes[4], middle = sum primes[1..3], gBetween0And10 = 0 < g <= 10 }
+""")
 
 md("""
 ## Functions
@@ -262,7 +268,7 @@ md("""
 An effect can also provide a **value**. Below, `Gravity` is read like a variable, but whoever handles `World` decides what it is. None of these functions passes gravity along, yet each one's type shows that it needs it (`<World>`). `where it > 0` promises that gravity is positive, which makes the divisions safe (more on that in the proofs notebook).
 """)
 code("""
-effect World = Gravity : Num where it > 0
+effect World = Gravity : Num > 0
 
 flightTime v := 2 * v / Gravity
 peak v := v ^ 2 / (2 * Gravity)
@@ -272,7 +278,7 @@ md("""
 Only the outermost call chooses the planet, with a handler. A clause that ends with `resume v` continues the computation with `v` as the result of the request. `planet g` answers every request for gravity with `g`. Its signature asks for a positive `g`, so its answer keeps `Gravity`'s promise; without it, the compiler would check each answer when the code runs:
 """)
 code("""
-planet : (g : Num where it > 0) -> (\\-> <World | e> a) -> <e> a
+planet : (g : Num > 0) -> (\\-> <World | e> a) -> <e> a
 planet g := handler
   | Gravity -> resume g
 
@@ -385,7 +391,7 @@ code("""
 md("""
 ## Facts in types
 
-A type can also say *which* values are allowed: `Num where it != 0`, or a list `where length xs > 0`. The compiler proves these facts where it can, and checks them when the code runs where it cannot:
+A type can also say *which* values are allowed. A bound goes on the type itself: `Num != 0`, `Num > 0`, or `0 < Num <= 1` for a number between 0 and 1, as in maths. Anything else takes a `where` and the word `it` for the value: a list `where length it > 0`. The compiler proves these facts where it can, and checks them when the code runs where it cannot:
 """)
 code("""
 %type stats.mean
