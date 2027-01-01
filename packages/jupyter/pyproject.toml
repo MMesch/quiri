@@ -19,7 +19,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
 ]
 # the kernel runs quiri in Node.js (18 or later), which must be installed; ipykernel does the protocol
-dependencies = ["ipykernel>=6.20"]
+dependencies = ["ipykernel>=6.20", "quiri-jupyterlab>=0.1.0,<0.2"]
 dynamic = ["version", "description", "authors", "keywords"]
 
 [project.scripts]
@@ -34,14 +34,13 @@ fields = ["description", "authors", "keywords"]
 [tool.hatch.build.targets.sdist]
 # the built extension and the bundled Node server are part of the sdist,
 # so installing from it needs neither npm nor network access
-artifacts = ["quiri_kernel/labextension", "quiri_kernel/server"]
+artifacts = ["quiri_kernel/server"]
 exclude = ["node_modules", "lib", "src"]
 
 [tool.hatch.build.targets.wheel]
 artifacts = ["quiri_kernel/server"]
 
 [tool.hatch.build.targets.wheel.shared-data]
-"quiri_kernel/labextension" = "share/jupyter/labextensions/quiri-jupyter"
 "quiri_kernel/kernelspec" = "share/jupyter/kernels/quiri"
 
 [tool.hatch.build.hooks.version]
@@ -50,9 +49,6 @@ path = "quiri_kernel/_version.py"
 [tool.hatch.build.hooks.jupyter-builder]
 dependencies = ["hatch-jupyter-builder>=0.5"]
 build-function = "hatch_jupyter_builder.npm_builder"
-# built beforehand with npm run build (TypeScript, the labextension and the Node server bundle)
-ensured-targets = [
-    "quiri_kernel/labextension/package.json",
-    "quiri_kernel/server/server.mjs",
-]
-skip-if-exists = ["quiri_kernel/labextension/package.json"]
+# built beforehand with npm run build (the Node server bundle; the JupyterLab extension goes to quiri-jupyterlab)
+ensured-targets = ["quiri_kernel/server/server.mjs"]
+skip-if-exists = ["quiri_kernel/server/server.mjs"]

@@ -71,6 +71,7 @@ push to `main` publishes the demo site:
 |---|---|
 | `packages/quiri` | The language: the compiler, the language service, the runtime, the `ui`/`gpu`/`space` renderers and the `quiri` command line. |
 | `packages/jupyter`, `packages/jupyterlite` | Notebook kernels: one for Jupyter servers, one that runs in the browser. |
+| `packages/jupyterlab` | The JupyterLab extension (editor features, renderers for apps and 3D views), packaged for both kernels. |
 | `notebooks` | The tutorials: their generators (`make-*.py`), the generated notebooks and their data (`content/`), and the scripts that made the data files (`data-sources/`). |
 | `examples` | Apps written in quiri: double slit, wind tunnel, apartment ventilation, viruses in 3D, echoes (finding a cave by its seismic echoes), penguins. |
 | `site` | The build of the demo site. |

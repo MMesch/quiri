@@ -2,7 +2,8 @@
 # sandboxed iframe of a wrapper page.  python3 serve.py PORT [eval|noeval] [sameorigin|opaque]
 import http.server, sys, os, functools
 port, ev, so = int(sys.argv[1]), sys.argv[2], sys.argv[3]
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '_build', 'app')
+# the folder to serve: site/_build/app, or another built site given as the fourth argument
+ROOT = os.path.abspath(sys.argv[4]) if len(sys.argv) > 4 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '_build', 'app')
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' " + ("'unsafe-eval' " if ev == 'eval' else '') +
        "'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net/npm/ https://unpkg.com; "
        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data:; "

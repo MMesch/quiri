@@ -5,7 +5,8 @@ packages/quiri/dist/
 packages/quiri/assets/
 packages/quiri/vendor/
 packages/quiri/src/runtime/text*.ts
-packages/jupyter/quiri_kernel/labextension/
+packages/jupyterlab/quiri_jupyterlab/labextension/
+packages/jupyterlab/quiri_jupyterlab/_version.py
 packages/jupyter/quiri_kernel/server/
 packages/jupyterlite/jupyterlite_quiri_kernel/labextension/
 site/_build/

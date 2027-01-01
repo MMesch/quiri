@@ -36,7 +36,7 @@ cat > "$work/jupyter_lite_config.json" <<EOF
     "output_dir": "$app",
     "no_sourcemaps": true,
     "federated_extensions": [
-      "$root/packages/jupyter/quiri_kernel/labextension",
+      "$root/packages/jupyterlab/quiri_jupyterlab/labextension",
       "$root/packages/jupyterlite/jupyterlite_quiri_kernel/labextension"$extra
     ]
   }

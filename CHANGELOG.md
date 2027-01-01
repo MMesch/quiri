@@ -63,6 +63,9 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- quiri's JupyterLab extension is its own Python package, `quiri-jupyterlab`, which both kernels require:
+  `pip install jupyterlite-quiri-kernel` now brings the editor features and the renderers for apps and 3D views
+  with it. The first release publishes `jupyterlite-quiri-kernel` and `quiri-jupyterlab`; `quiri-kernel` follows.
 - A `maths` module for what goes beyond the core's everyday functions: `gamma`, `lgamma`, `digamma`, `beta`, `erf`,
   `erfc` (about 15 digits), `factorial`, `choose`, `gcd`, `lcm`, `log1p`, `expm1`, `log2`, `cbrt`, `asinh`, `acosh`,
   `atanh`, `hypot`, `clamp`, `lerp`, `mod`, `sign`, `trunc`, `frac`, `radians`, `degrees`, `tau`, `e`. They carry units

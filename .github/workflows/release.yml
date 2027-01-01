@@ -1,10 +1,11 @@
 name: release
-# Publish quiri-kernel and jupyterlite-quiri-kernel to PyPI when a GitHub release is published (Releases > Draft a
-# new release). Nothing is uploaded on an ordinary push. PyPI trusts this workflow through a trusted publisher
-# (no token in the repository): on pypi.org, owner MMesch, repository quiri, workflow release.yml, and one
-# environment per project, since PyPI takes one pending publisher per set of settings: pypi for
-# jupyterlite-quiri-kernel, pypi-quiri-kernel for quiri-kernel. Each upload runs in its own job, in its environment.
-# The version is the one in packages/*/package.json: raise it before a release.
+# Publish to PyPI when a GitHub release is published (Releases > Draft a new release); nothing is uploaded on an
+# ordinary push. For now: jupyterlite-quiri-kernel (quiri in the browser) and quiri-jupyterlab (quiri's JupyterLab
+# extension, which the kernel requires); quiri-kernel (for Jupyter servers) comes later.
+# PyPI trusts this workflow through trusted publishers (no token in the repository): on pypi.org, owner MMesch,
+# repository quiri, workflow release.yml, and one environment per project, since PyPI takes one pending publisher per
+# set of settings: pypi for jupyterlite-quiri-kernel, pypi-quiri-jupyterlab for quiri-jupyterlab. Each upload runs in
+# its own job, in its environment. The versions are the ones in packages/*/package.json: raise them before a release.
 on:
   release:
     types: [published]
@@ -28,32 +29,33 @@ jobs:
       - run: npm test
       - name: Wheels and source archives
         run: |
-          python -m build --wheel --sdist --outdir dist/quiri-kernel packages/jupyter
+          python -m build --wheel --sdist --outdir dist/quiri-jupyterlab packages/jupyterlab
           python -m build --wheel --sdist --outdir dist/jupyterlite-quiri-kernel packages/jupyterlite
           python -m twine check dist/*/*
       - uses: actions/upload-artifact@v4
         with:
-          name: quiri-kernel
-          path: dist/quiri-kernel
+          name: quiri-jupyterlab
+          path: dist/quiri-jupyterlab
       - uses: actions/upload-artifact@v4
         with:
           name: jupyterlite-quiri-kernel
           path: dist/jupyterlite-quiri-kernel
-  quiri-kernel:
+  quiri-jupyterlab:
     needs: build
     runs-on: ubuntu-latest
     environment:
-      name: pypi-quiri-kernel
+      name: pypi-quiri-jupyterlab
     permissions:
       id-token: write # what the trusted publisher checks: no password or token is stored anywhere
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: quiri-kernel
+          name: quiri-jupyterlab
           path: dist
       - uses: pypa/gh-action-pypi-publish@release/v1
   jupyterlite-quiri-kernel:
-    needs: build
+    # after the extension it requires, so that installing it never finds the requirement missing
+    needs: [build, quiri-jupyterlab]
     runs-on: ubuntu-latest
     environment:
       name: pypi

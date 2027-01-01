@@ -54,7 +54,7 @@
   },
   "jupyterlab": {
     "extension": true,
-    "outputDir": "quiri_kernel/labextension",
+    "outputDir": "../jupyterlab/quiri_jupyterlab/labextension",
     "sharedPackages": {
       "quiri": {
         "bundled": true,

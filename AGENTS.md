@@ -17,7 +17,7 @@ All from the repository root unless noted.
 | TypeScript only (enough for tests and notebooks) | `npm run tsc -w quiri` (embeds the runtime files, then tsc) |
 | Lint and format check / format | `npm run lint` / `npm run format` (ESLint + Prettier; `any` is a warning, everything else an error) |
 | Unit tests (134, node:test) and kernel tests (pytest, jupyter_client) | `npm test` |
-| The server kernel in a real JupyterLab | `pip install -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
+| The server kernel in a real JupyterLab | `pip install -e packages/jupyterlab -e packages/jupyter` (or a kernel spec with PYTHONPATH), `jupyter lab --LabApp.expose_app_in_browser=True`, then `node packages/jupyter/test/lab-smoke.mjs http://127.0.0.1:8888 x.ipynb` |
 | Run all notebooks, check intended failures | `npm run check:notebooks` or `node notebooks/check.mjs notebooks/content/language/units.ipynb` |
 | Print every cell's output of one notebook | `node packages/quiri/test/run-notebook-full.mjs notebooks/content/FOLDER/X.ipynb` |
 | Regenerate all notebooks from their generators | `bash notebooks/regenerate.sh` (needs tsc first) |
@@ -75,12 +75,16 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 - `packages/quiri` (npm `quiri`): everything about the language. **No Jupyter imports here**, ever;
   CodeMirror (editor.ts) and React/three (renderers) are fine.
 - `packages/jupyter` (npm `quiri-jupyter`, PyPI `quiri-kernel`, module `quiri_kernel`): the JupyterLab
-  extension (language, diagnostics, values beside lines, literate markdown, app and scene renderers) and the kernel
-  for Jupyter servers: `quiri_kernel/kernel.py` (ipykernel) starts `server/server.mjs` (src/server.ts,
+  extension's source (language, diagnostics, values beside lines, literate markdown, app and scene renderers; built
+  into `packages/jupyterlab`, see below) and the kernel for Jupyter servers: `quiri_kernel/kernel.py` (ipykernel) starts `server/server.mjs` (src/server.ts,
   bundled by build-server.mjs) and talks JSON lines with it. `src/core.ts` is the kernel's core that every
   host shares (requests in: execute, complete, inspect, cells, debug, reactive-*; messages out: stream, display,
   plan, reactive, debug, then a reply), with `src/replies.ts` and `src/debug.ts` under it; no Node, no DOM.
-- `packages/jupyterlite` (npm and PyPI `jupyterlite-quiri-kernel`): the in-browser kernel. Separate because
+- `packages/jupyterlab` (PyPI `quiri-jupyterlab`, module `quiri_jupyterlab`): no source of its own, only the built
+  JupyterLab extension (`outputDir` of packages/jupyter) and its Python packaging, so that both kernels can require
+  it and no file belongs to two packages (pip deletes shared files on upgrade). Its version is read from the built
+  extension's package.json. For a dev JupyterLab: `pip install -e packages/jupyterlab -e packages/jupyter`.
+- `packages/jupyterlite` (npm and PyPI `jupyterlite-quiri-kernel`, requires `quiri-jupyterlab`): the in-browser kernel. Separate because
   `@jupyterlite/services` does not exist in a regular JupyterLab. `kernel.ts` turns Jupyter messages into core
   requests for a host (`host.ts`): `PageHost` (the session in the page, compiled code in a hidden same-origin
   page, `realm.ts`; it loads `setup.ts`, and with it the compiler, by dynamic import when it starts) or

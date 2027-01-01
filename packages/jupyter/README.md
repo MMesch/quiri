@@ -8,7 +8,7 @@ Not on PyPI yet. Until the first release, install it from a checkout of
 [mmesch/quiri](https://github.com/mmesch/quiri), after `npm install && npm run build` there:
 
 ```sh
-pip install ./packages/jupyter    # needs Node.js 18 or later on the machine that runs the kernel
+pip install ./packages/jupyterlab ./packages/jupyter    # needs Node.js 18 or later on the machine that runs the kernel
 jupyter lab
 ```
 

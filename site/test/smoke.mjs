@@ -52,7 +52,10 @@ const ev = async e => (await send('Runtime.evaluate', { expression: e, returnByV
 // headless Chrome has no focused window: without this JupyterLab may have no current notebook, and
 // notebook:run-all-cells (which acts on the current one) does nothing
 await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-await send('Page.navigate', { url: `http://127.0.0.1:${port}/a/x7/index.html` });
+// SMOKE_PLAIN=1: a site served as it is (python3 -m http.server), not through serve.py's wrapper
+await send('Page.navigate', {
+  url: process.env.SMOKE_PLAIN ? `http://127.0.0.1:${port}/lab/index.html` : `http://127.0.0.1:${port}/a/x7/index.html`
+});
 let result = 'no notebook';
 for (let i = 0; i < Number(secs) * 2; i++) {
   await sleep(500);

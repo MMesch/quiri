@@ -18,7 +18,8 @@ classifiers = [
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
 ]
-dependencies = []
+# the editor features and the renderers for apps and 3D views
+dependencies = ["quiri-jupyterlab>=0.1.0,<0.2"]
 dynamic = ["version", "description", "authors", "keywords"]
 
 [tool.hatch.version]

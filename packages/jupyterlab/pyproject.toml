@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.27", "hatch-nodejs-version>=0.3.2", "hatch-jupyter-builder>=0.5"]
+build-backend = "hatchling.build"
+
+[project]
+name = "quiri-jupyterlab"
+description = "quiri in JupyterLab and JupyterLite: syntax colouring, errors while typing, values beside lines, apps and 3D views"
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "the quiri contributors" }]
+keywords = ["jupyterlab-extension", "jupyterlite", "jupyter", "quiri"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Jupyter",
+    "Framework :: Jupyter :: JupyterLab",
+    "Framework :: Jupyter :: JupyterLab :: 4",
+    "Framework :: Jupyter :: JupyterLab :: Extensions",
+    "Framework :: Jupyter :: JupyterLab :: Extensions :: Prebuilt",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+]
+dependencies = []
+dynamic = ["version"]
+
+# the JupyterLab extension quiri-jupyter, built from packages/jupyter (npm run build) into quiri_jupyterlab/labextension;
+# its version is the extension's own
+[tool.hatch.version]
+source = "nodejs"
+path = "quiri_jupyterlab/labextension/package.json"
+
+[tool.hatch.build.targets.sdist]
+# the built extension is part of the sdist, so installing from it needs neither npm nor network access
+artifacts = ["quiri_jupyterlab/labextension"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+"quiri_jupyterlab/labextension" = "share/jupyter/labextensions/quiri-jupyter"
+
+[tool.hatch.build.hooks.version]
+path = "quiri_jupyterlab/_version.py"
+
+[tool.hatch.build.hooks.jupyter-builder]
+dependencies = ["hatch-jupyter-builder>=0.5"]
+build-function = "hatch_jupyter_builder.npm_builder"
+# built beforehand: npm run build (in packages/jupyter, or the whole repository)
+ensured-targets = ["quiri_jupyterlab/labextension/package.json"]
+skip-if-exists = ["quiri_jupyterlab/labextension/package.json"]

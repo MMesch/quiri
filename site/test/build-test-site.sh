@@ -12,7 +12,7 @@ case "$lite" in 0.10.*) ;; *) echo "jupyterlite-core 0.10 is needed (found $lite
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 out="$(realpath -m "$1")"; shift
 work="$(mktemp -d)"
-exts="\"$root/packages/jupyterlite/jupyterlite_quiri_kernel/labextension\", \"$root/packages/jupyter/quiri_kernel/labextension\""
+exts="\"$root/packages/jupyterlite/jupyterlite_quiri_kernel/labextension\", \"$root/packages/jupyterlab/quiri_jupyterlab/labextension\""
 for k in "$@"; do exts="$exts, \"$(realpath "$k")\""; done
 mkdir -p "$work/content"
 python3 - "$work/content/quiri.ipynb" <<'PY'
