@@ -316,7 +316,7 @@ masses := [5.97, 0.642, 4.87, 0.330, 1898]
 md("""
 ## One function, several types
 
-Some functions work on more than one type. `+` adds numbers (with the same units), vectors, matrices and records of numbers; `sum` adds up a list of any of them; `<`, `maximum` and `sortBy` order numbers or text. The types say so with a **class** in front: `sum : Additive a => List a -> a` reads "for any type `a` that can be added". Functions you write get classes too when they need them:
+Some functions work on more than one type. `+` adds numbers (with the same units), vectors, matrices and records of numbers; `sum` adds up a list of any of them; `<`, `maximum` and `sortBy` order numbers or text. The types say so with a **class** after them: `sum : List a -> a where a is Additive` reads "for any type `a` that can be added". Functions you write get classes too when they need them: `bigger` compares, so it works for anything `Ordered`, and `plus a b := a + b` would add numbers, vectors or records alike. As soon as something makes a value a number (`x + 1`, `x * 2`), the type says `Num`. You can write the class in a signature yourself, the same way (`Additive a => …` works too):
 """)
 code("""
 bigger a b := if a > b then a else b ?

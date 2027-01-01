@@ -63,6 +63,14 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- **Classes read after the type, and are inferred**: `sum : List a -> a where a is Additive` (after a fact, with a
+  comma: `(x : a) -> a where it == x + x, a is Additive`); `Additive a => …` is still accepted. `x + x`, `a + b` now
+  give any `Additive` type (numbers, vectors, matrices, records), comparisons any `Ordered` one; anything that makes a
+  value a number (`x + 1`, `x * 2`) keeps `Num`. Type variables are not named like the signature's parameters. A
+  function written for numbers and given a vector says how to accept both.
+- **Class methods called from polymorphic functions are fast**: notebooks remember the instance per type (8.3x JS ->
+  about 2x JS in the new benchmark case); `quiri run`/`build` compile a copy of such a function per type that calls
+  the instance directly (3 s -> 0.12 s for 30 million calls, the same as a direct call).
 - **An arrow written without effects now means none.** `chain : (b -> c) -> (a -> b) -> a -> c` takes pure functions
   only and prints as written; to pass effects through, write `<e>` (`(a -> <e> b) -> a -> <e> b`, as `map` does). A
   signature is a promise for its own function too: `half : Num -> Num` over a body that may fail is an error asking for

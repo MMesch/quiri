@@ -682,7 +682,20 @@ export class Parser {
   }
 
   // ---- types
+  /** classes from where a is Class clauses met inside the type being read: put around the whole type at the end,
+   *  as Additive a => … is */
+  private typeCls: [string, string][] | undefined;
   type(): TypeAst {
+    if (this.typeCls) return this.typeInner();
+    this.typeCls = [];
+    try {
+      const t = this.typeInner();
+      return this.typeCls.length ? { k: 'tcls', cls: this.typeCls, ty: t } : t;
+    } finally {
+      this.typeCls = undefined;
+    }
+  }
+  private typeInner(): TypeAst {
     {
       // Additive a, Ordered k => T
       let j = this.i;
@@ -707,9 +720,25 @@ export class Parser {
       return { k: 'tfun', from: { k: 'tcon', name: 'Unit', args: [] }, eff, to: this.type() };
     }
     let from = this.typeApp();
-    if (this.is('where', 'kw')) {
+    let fact = false;
+    if (this.is('where', 'kw') && !this.classClauseNext()) {
       this.next();
       from = { k: 'tref', base: from, pred: this.binary(2) };
+      fact = true;
+    }
+    // a -> a where a is Additive (and Ordered), b is Shaped: the classes a type variable must be in, after the type
+    // (the same as Additive a => …; the requirement holds for the variable wherever it is in the signature)
+    // after a fact the classes may join it with a comma: Num where it > 0, a is Additive
+    if (this.classClauseNext() || (fact && this.is(',') && this.classListNext(this.i + 1))) {
+      this.next();
+      const cls: [string, string][] = [];
+      do {
+        const v = this.next().v;
+        this.next(); // is
+        do cls.push([this.expectUp(), v]);
+        while (this.p.k === 'id' && this.p.v === 'and' && this.t[this.i + 1]?.k === 'up' && this.next());
+      } while (this.is(',') && this.t[this.i + 1]?.k === 'id' && this.t[this.i + 2]?.v === 'is' && this.next());
+      this.typeCls!.push(...cls);
     }
     if (this.is('->')) {
       this.next();
@@ -718,6 +747,18 @@ export class Parser {
       return { k: 'tfun', from, eff, to: this.type() };
     }
     return from;
+  }
+  /** where a is Class: the tokens start a list of classes rather than a fact */
+  private classClauseNext(): boolean {
+    return this.is('where', 'kw') && this.classListNext(this.i + 1);
+  }
+  private classListNext(i: number): boolean {
+    const t = this.t;
+    return t[i]?.k === 'id' && t[i + 1]?.k === 'id' && t[i + 1]?.v === 'is' && t[i + 2]?.k === 'up';
+  }
+  private expectUp(): string {
+    if (this.p.k !== 'up') this.fail(`expected a class name, found '${this.p.v}'`);
+    return this.next().v;
   }
   private effRow(): EffAst {
     this.expect('<');

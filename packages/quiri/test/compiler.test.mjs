@@ -665,7 +665,7 @@ test('light type classes: Additive and Ordered', async () => {
   ]);
   assert.match(vecs, /\[\[4, 6\], \[11, 22\]\]/);
   assert.match(ord, /\["pear", "apple"\]/);
-  assert.match(fn, /bigger : Ordered a => a -> a -> a\ntotal : Additive a => List a -> a/);
+  assert.match(fn, /bigger : a -> a -> a where a is Ordered\ntotal : List a -> a where a is Additive/);
   assert.match(bad1, /ERROR '<' compares numbers or text, not List Num/);
   assert.match(bad2, /ERROR '\+' adds numbers, .*not Str \(to join text, write \+\+\)/);
 });
@@ -803,7 +803,7 @@ test('classes: declared with laws, instances checked against them, found from ty
     'import linalg (vec, norm)\nv := vec [3, 4]\n[2 * v, v / 2]',
     '2 ** 3'
   ]);
-  assert.match(decl, /area : Shape a => a -> Num\nlabel : Shape a => a -> Str/);
+  assert.match(decl, /area : a -> Num where a is Shape\nlabel : a -> Str where a is Shape/);
   assert.match(inst, /instance Shape Figure: the laws of Shape\nlaw positive/);
   assert.match(use, /\[3, 6\]/);
   assert.match(poly, /rectangle: 6/);
@@ -875,7 +875,7 @@ test('norm and dot follow their argument: numbers, vectors, records of one unit;
     absV,
     /ERROR abs takes a number: for the length write norm v; for each element without its sign, vmap abs v/
   );
-  assert.match(gen, /f : Normed a => \(x : a\) -> Num<units a>/);
+  assert.match(gen, /f : \(x : a\) -> Num<units a>.*a is Normed/);
 });
 
 test('a field of a list of records is its column', async () => {
@@ -898,10 +898,10 @@ test('units a: a class method keeps the units of the type it is used at (Normed)
     'norm (Money (-3 * kilogram)) ?',
     'twice x := 2 * norm x ?\ntwice (vec [3 * kilogram, 4 * kilogram]) ?'
   ]);
-  assert.match(ty, /norm : Normed a => \(x : a\) -> Num<units a> where it >= 0/);
+  assert.match(ty, /norm : \(x : a\) -> Num<units a> where it >= 0, a is Normed/);
   assert.match(own, /law nonNegative\n {4}proved/);
   assert.match(use, /norm \(Money \(-3 \* kilogram\)\) : Num<kg>\n\[text\] 3/);
-  assert.match(poly, /twice : Normed a => \(x : a\) -> Num<units a>[\s\S]*: Num<kg>\n\[text\] 10/);
+  assert.match(poly, /twice : \(x : a\) -> Num<units a>.*a is Normed[\s\S]*: Num<kg>\n\[text\] 10/);
 });
 
 test('? and ?? : a type trace or a spy, at the end or after any step; loads show nothing unless asked', async () => {

@@ -205,8 +205,21 @@ export function showType(t: TypeAst, prec = 0): string {
       return paren(`${showType(t.base, 2)} where ${showExpr(t.pred)}`, 0);
     case 'tbind':
       return `(${t.name} : ${showType(t.ty)})`;
-    case 'tcls':
-      return `${t.cls.map(([c, v]) => `${c} ${v}`).join(', ')} => ${showType(t.ty)}`;
+    case 'tcls': {
+      // the classes after the type (as the checker prints them): … where a is Additive and Ordered, b is Shaped
+      const vs = [...new Set(t.cls.map(([, v]) => v))];
+      const body = showType(t.ty);
+      const clause = vs
+        .map(
+          v =>
+            `${v} is ${t.cls
+              .filter(([, w]) => w === v)
+              .map(([c]) => c)
+              .join(' and ')}`
+        )
+        .join(', ');
+      return `${body}${/ where /.test(body.slice(body.lastIndexOf('->') + 1)) ? ',' : ' where'} ${clause}`;
+    }
   }
 }
 

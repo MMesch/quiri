@@ -313,7 +313,17 @@ export class Checker {
         ab.includes('One') && ab.includes('Many')
           ? '. This optic can focus on several values (or none): use listOf to get them all, or over and set to change them'
           : '';
-      this.err(`${what}: expected ${p.type(expected)}, found ${p.type(found)}${inner}${optic}`, at);
+      // a function written for numbers, given a vector, matrix or record of numbers: its signature could ask for any
+      // Additive type instead
+      const pe = prune(expected),
+        pf = prune(found);
+      const addable = (t: Type) =>
+        (t.t === 'con' && (t.name === 'Vec' || t.name === 'Matrix' || t.name === 'Complex')) || t.t === 'rec';
+      const cls =
+        what.startsWith('argument of') && pe.t === 'con' && pe.name === 'Num' && addable(pf)
+          ? `. ${what.slice('argument of '.length)} takes numbers only: a signature like a -> a where a is Additive takes vectors, matrices and records of numbers as well (with + - and sum)`
+          : '';
+      this.err(`${what}: expected ${p.type(expected)}, found ${p.type(found)}${inner}${optic}${cls}`, at);
     }
   }
 
@@ -1847,68 +1857,86 @@ export class Checker {
       this.unifyAt(res, this.fieldType(e, obj), e.at, `field '${e.label}'`);
     const ps = this.pendingScales.splice(0);
     const pa0 = this.pendingAbs.splice(0);
-    for (const { e, l, r, res } of ps) {
-      const pl = prune(l),
-        pr = prune(r);
-      if ((isCx(pl) || isCx(pr)) && !scalable(pl) && !scalable(pr)) {
-        this.unifyAt(res, this.complexOp(e, l, r, e.op === '/' ? -1 : 1), e.at, `'${e.op}'`);
-        continue;
-      }
-      if (e.op === '+' || e.op === '-') {
-        if (additive(pl) || additive(pr)) {
-          this.unifyAt(l, r, e.r.at, `right of '${e.op}'`);
-          try {
-            needClass(l, 'Additive');
-          } catch {
-            this.err(`'${e.op}' adds ${ADDS}, not ${new Printer().type(prune(l))}`, e.at);
-          }
-        } else {
-          const d = numIn(idxVar('dim'));
-          this.unifyAt(d, l, e.l.at, `left of '${e.op}'`);
-          this.unifyAt(d, r, e.r.at, `right of '${e.op}'`);
+    // a + b with both sides still open: decided after the rest (a later x * 2 may make them numbers). Still open
+    // then: one type variable of class Additive, so add a b := a + b works for numbers, vectors, records … alike
+    const opened = (p: (typeof ps)[number]) =>
+      (p.e.op === '+' || p.e.op === '-') && open(prune(p.l)) && open(prune(p.r));
+    const later = ps.filter(opened);
+    let round: typeof ps = ps.filter(p => !opened(p));
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass === 1) {
+        round = [];
+        for (const q of later) {
+          if (opened(q)) {
+            this.unifyAt(q.l, q.r, q.e.r.at, `right of '${q.e.op}'`);
+            needClass(q.l, 'Additive');
+            this.unifyAt(q.res, q.l, q.e.at, `'${q.e.op}'`);
+          } else round.push(q); // decided meanwhile: as any other
         }
-        this.unifyAt(res, l, e.at, `'${e.op}'`);
-        continue;
       }
-      if (scalable(pl) || (e.op === '*' && scalable(pr))) {
-        const onLeft = scalable(pl);
-        if (onLeft && e.op === '*' && scalable(pr))
-          this.err(
-            `'*' between two ${pl.t === 'rec' ? 'records' : 'vectors or matrices'}: write dot u v for a dot product, matmul for a matrix product`,
-            e.at
+      for (const { e, l, r, res } of round) {
+        const pl = prune(l),
+          pr = prune(r);
+        if ((isCx(pl) || isCx(pr)) && !scalable(pl) && !scalable(pr)) {
+          this.unifyAt(res, this.complexOp(e, l, r, e.op === '/' ? -1 : 1), e.at, `'${e.op}'`);
+          continue;
+        }
+        if (e.op === '+' || e.op === '-') {
+          if (additive(pl) || additive(pr)) {
+            this.unifyAt(l, r, e.r.at, `right of '${e.op}'`);
+            try {
+              needClass(l, 'Additive');
+            } catch {
+              this.err(`'${e.op}' adds ${ADDS}, not ${new Printer().type(prune(l))}`, e.at);
+            }
+          } else {
+            const d = numIn(idxVar('dim'));
+            this.unifyAt(d, l, e.l.at, `left of '${e.op}'`);
+            this.unifyAt(d, r, e.r.at, `right of '${e.op}'`);
+          }
+          this.unifyAt(res, l, e.at, `'${e.op}'`);
+          continue;
+        }
+        if (scalable(pl) || (e.op === '*' && scalable(pr))) {
+          const onLeft = scalable(pl);
+          if (onLeft && e.op === '*' && scalable(pr))
+            this.err(
+              `'*' between two ${pl.t === 'rec' ? 'records' : 'vectors or matrices'}: write dot u v for a dot product, matmul for a matrix product`,
+              e.at
+            );
+          const ds = idxVar('dim'),
+            k = onLeft ? r : l,
+            cx = isCx(prune(k));
+          this.unifyAt(
+            cx ? cxIn(ds) : numIn(ds),
+            k,
+            onLeft ? e.r.at : e.l.at,
+            `${onLeft ? 'right' : 'left'} of '${e.op}' (a number, which scales each element)`
           );
-        const ds = idxVar('dim'),
-          k = onLeft ? r : l,
-          cx = isCx(prune(k));
-        this.unifyAt(
-          cx ? cxIn(ds) : numIn(ds),
-          k,
-          onLeft ? e.r.at : e.l.at,
-          `${onLeft ? 'right' : 'left'} of '${e.op}' (a number, which scales each element)`
-        );
+          this.unifyAt(
+            res,
+            this.scaled(onLeft ? pl : pr, ds, e.op === '*' ? 1 : -1, onLeft ? e.l.at : e.r.at, cx),
+            e.at,
+            `'${e.op}'`
+          );
+          continue;
+        }
+        const dl = idxVar('dim'),
+          dr = idxVar('dim');
+        this.unifyAt(numIn(dl), l, e.l.at, `left of '${e.op}'`);
+        this.unifyAt(numIn(dr), r, e.r.at, `right of '${e.op}'`);
         this.unifyAt(
           res,
-          this.scaled(onLeft ? pl : pr, ds, e.op === '*' ? 1 : -1, onLeft ? e.l.at : e.r.at, cx),
+          numIn(
+            idxSum('dim', [
+              [dl, 1],
+              [dr, e.op === '*' ? 1 : -1]
+            ])
+          ),
           e.at,
           `'${e.op}'`
         );
-        continue;
       }
-      const dl = idxVar('dim'),
-        dr = idxVar('dim');
-      this.unifyAt(numIn(dl), l, e.l.at, `left of '${e.op}'`);
-      this.unifyAt(numIn(dr), r, e.r.at, `right of '${e.op}'`);
-      this.unifyAt(
-        res,
-        numIn(
-          idxSum('dim', [
-            [dl, 1],
-            [dr, e.op === '*' ? 1 : -1]
-          ])
-        ),
-        e.at,
-        `'${e.op}'`
-      );
     }
     for (const { arg, res, at, unitDefault } of pa0) {
       // abs: |z| of a complex number, or a number without its sign

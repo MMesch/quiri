@@ -30,8 +30,10 @@ Syntax (part of the language, not library functions)
     law positive x : area x >= 0
   instance Shape Figure =               an instance: the methods for one type; the class's laws are checked for it
     area f := match f with | Circle r -> 3.14 * r ^ 2 | Rect w h -> abs (w * h)
+  total : List a -> a where a is Additive   classes after the type (Additive a => … too); x + x gives any Additive type,
+    x + 1 a number; a class method in a function used at one type runs that type's instance directly
 Vectors: vec [3, 4] : Vec 2 Num; u + v, u - v, 2 * v, v / 2, sum vs; norm v, norm v ^ 2, dot u v (records of numbers add and scale too)
-  norm : Normed a => a -> Num<units a> measures numbers (norm x = abs x), vectors, matrices, records whose fields share units,
+  norm : a -> Num<units a> where a is Normed measures numbers (norm x = abs x), vectors, matrices, records whose fields share units,
     and your own types (instance Normed T = norm t := …); units a, in any type, are the units of a's numbers; abs is for numbers only
 Records: { x = 1, y = 2 }, r.x, { r with x = 5 } (change), { r with new z = 3 }, { r with set z = 3 }, r without z
 Tables: a list of records; rs.name is its column (map .name rs), so stats.median planets.moons
@@ -76,8 +78,8 @@ Finding things: %help MODULE lists a module, each function with its type and wha
 Magics: %types off|on   %units on|off   %notes on|off   %type EXPR   %why NAME (how a value was computed)   %js ITEM   %proofs CODE   %trust (what is proved, checked when it runs, only tested)   %env   %stats   %reset   %help`;
 
 export const OPERATOR_HELP: Record<string, string> = {
-  '+': 'Additive a => a -> a -> a  (numbers with the same units, vectors, matrices, records of numbers, types with an instance)',
-  '-': 'Additive a => a -> a -> a  (like +)',
+  '+': 'a -> a -> a where a is Additive  (numbers with the same units, vectors, matrices, records of numbers, types with an instance)',
+  '-': 'a -> a -> a where a is Additive  (like +)',
   '*': 'Num<u> -> Num<v> -> Num<u v>  (units multiply); a number times a vector, matrix or record scales it',
   '/': 'Num<u> -> Num<v> -> Num<u/v>  (units divide); a vector, matrix or record divided by a number',
   '%': 'Num<u> -> Num<u> -> Num<u>  (remainder)',
@@ -85,10 +87,10 @@ export const OPERATOR_HELP: Record<string, string> = {
   '++': 'Str -> Str -> Str  (joins text)',
   '==': 'a -> a -> Bool',
   '!=': 'a -> a -> Bool',
-  '<': 'Num<u> -> Num<u> -> Bool',
-  '>': 'Num<u> -> Num<u> -> Bool',
-  '<=': 'Num<u> -> Num<u> -> Bool',
-  '>=': 'Num<u> -> Num<u> -> Bool',
+  '<': 'a -> a -> Bool where a is Ordered  (numbers with the same units, text)',
+  '>': 'a -> a -> Bool where a is Ordered',
+  '<=': 'a -> a -> Bool where a is Ordered',
+  '>=': 'a -> a -> Bool where a is Ordered',
   '&&': 'Bool -> Bool -> Bool  (and)',
   '||': 'Bool -> Bool -> Bool  (or)',
   '|>': 'x |> f is f x: pass a value on to a function',

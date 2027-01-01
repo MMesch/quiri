@@ -634,10 +634,13 @@ export class Printer {
     ts.forEach(go);
     return this;
   }
+  /** names of a signature's parameters: no type variable is given one of them ((a : a) would read badly) */
+  private taken = new Set<string>();
   private name(v: TVar, kind: 't' | 'r' | 'e' | 'u' | 'n'): string {
     let s = this.names.get(v);
     if (!s) {
-      const k = this.n[kind]++;
+      let k = this.n[kind]++;
+      if (kind === 't') while (k < TYPE_LETTERS.length && this.taken.has(TYPE_LETTERS[k])) k = this.n[kind]++;
       const series = kind === 'u' ? ['u', 'v', 'w'] : kind === 'n' ? ['n', 'm', 'k', 'j'] : [];
       s =
         kind === 't'
@@ -657,10 +660,11 @@ export class Printer {
   refined(t: Type, params: { binder?: string; pred?: string }[], result?: string): string {
     this.depth++;
     try {
+      for (const p of params) if (p.binder) this.taken.add(p.binder);
       const body = this.refinedIn(t, params, result);
-      const cs = [...this.constrained].flatMap(v => [...v.cls!].sort().map(c => `${c} ${this.names.get(v)}`));
-      this.constrained.clear();
-      return cs.length ? `${cs.join(', ')} => ${body}` : body;
+      this.taken.clear();
+      // after a fact on the result, the classes join it with a comma: … where it == x + x, a is Additive
+      return body + this.classClause(!!result);
     } finally {
       this.depth--;
     }
@@ -683,15 +687,20 @@ export class Printer {
   }
   private depth = 0;
   private constrained = new Set<TVar>();
-  /** A type; the classes its variables must be in come first, as in Additive a => List a -> a. */
+  /** the classes the variables met must be in, after the type: ' where a is Additive and Ordered, b is Shaped' (the
+   *  shape of the type reads first; Additive a => … is accepted in signatures too) */
+  private classClause(afterFact = false): string {
+    const cs = [...this.constrained].map(v => `${this.names.get(v)} is ${[...v.cls!].sort().join(' and ')}`);
+    this.constrained.clear();
+    return cs.length ? `${afterFact ? ',' : ' where'} ${cs.join(', ')}` : '';
+  }
+  /** A type; the classes its variables must be in come last, as in List a -> a where a is Additive. */
   type(t: Type, prec = 0): string {
     if (this.depth) return this.typeIn(t, prec);
     this.depth++;
     try {
       const body = this.typeIn(t, prec);
-      const cs = [...this.constrained].flatMap(v => [...v.cls!].sort().map(c => `${c} ${this.names.get(v)}`));
-      this.constrained.clear();
-      return cs.length ? `${cs.join(', ')} => ${body}` : body;
+      return body + this.classClause();
     } finally {
       this.depth--;
     }
