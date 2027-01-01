@@ -1101,7 +1101,10 @@ export class Parser {
         };
         continue;
       }
-      l = p.v === '|>' ? { k: 'app', fn: r, arg: l, at: p.at } : { k: 'bin', op: p.v, l, r, at: p.at };
+      l =
+        p.v === '|>'
+          ? ({ k: 'app', fn: r, arg: l, at: p.at, pipe: true } as Expr)
+          : { k: 'bin', op: p.v, l, r, at: p.at };
       if (assoc === 'n' && this.p.k === 'op' && PREC[this.p.v]?.[0] === prec)
         this.fail('comparisons do not chain; add parentheses');
     }

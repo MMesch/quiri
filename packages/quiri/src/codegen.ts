@@ -49,6 +49,8 @@ export interface GenEnv {
   specCopy?: (name: string, head: string, classes: string[]) => string | undefined;
   /** compiling such a copy: methods of these classes found at run time go straight to this type's instance */
   instFor?: { head: string; classes: string[] };
+  /** recorded tracing: an expression's text, for the steps the debugger shows (the session's verify.showExpr) */
+  showExpr?: (e: Expr) => string;
 }
 
 /** What a built app's code generator knows of the whole program (session.ts). */
@@ -150,6 +152,14 @@ class Ctx {
   stepLine(at: { line: number } | undefined): string {
     return `$rt.st.l(${JSON.stringify(this.steps!.cell)},${at?.line ?? 0},${this.locals()})`;
   }
+  /** recorded tracing: e with each step of its chain recording its value (chainSteps), else e as it is */
+  /** outer false: a definition's value (x := …, let x = …): its last step is the value the name shows at the next
+   *  stop, so it is not a stop of its own */
+  traced(e: Expr, outer = true): string {
+    if (!this.steps) return gen(e, this);
+    const t = chainSteps(e, this.showExpr);
+    return gen(outer || (t as unknown as TraceNode).k !== 'vstep' ? t : (t as unknown as TraceNode).e, this);
+  }
   locals(): string {
     const seen = new Set<string>();
     for (const sc of this.scopes) for (const n of sc) if (!n.startsWith('$') && !this.hidden.has(n)) seen.add(n);
@@ -168,7 +178,9 @@ class Ctx {
     this.builtin = g.builtin ?? (() => false);
     this.specCopy = g.specCopy;
     this.instFor = g.instFor;
+    this.showExpr = g.showExpr ?? (() => 'value');
   }
+  showExpr: (e: Expr) => string;
   specCopy?: (name: string, head: string, classes: string[]) => string | undefined;
   instFor?: { head: string; classes: string[] };
   ctorArity: (name: string) => number | undefined;
@@ -263,7 +275,58 @@ function arrow(p: Pat, c: Ctx, body: () => string, stmts = false): string {
   return pre ? `${head}=>{${pre}return ${b}}` : `${head}=>${b.startsWith('{') ? `(${b})` : b}`;
 }
 
+/** A value event around an expression (recorded tracing): made by chainSteps, compiled by gen. */
+interface TraceNode {
+  k: 'vstep';
+  e: Expr;
+  label: string;
+  at: { line: number; col: number };
+}
+const TRIVIAL = new Set(['var', 'num', 'str', 'bool', 'unit', 'lam', 'con']);
+/** The steps of an expression's chain, each recording its value for the debugger: the left side of an operator (or
+ *  the value before |>) first, then the whole, labelled by what it adds (|> filter (…), + x); the arguments of a
+ *  call, then the call. range 1 11 |> filter p |> sum records range 1 11, |> filter p and |> sum: the values a
+ *  pipeline passes on, with no rule of its own for |> (a + b + c gives the partial sums, f >> g the functions). */
+function chainSteps(e: Expr, showExpr: (e: Expr) => string): Expr {
+  const node = (x: Expr, label: string, line: number): Expr =>
+    ({
+      k: 'vstep',
+      e: x,
+      label: label.length > 60 ? label.slice(0, 59) + '…' : label,
+      at: { line, col: 0 }
+    }) as unknown as Expr;
+  const go = (x: Expr): Expr => {
+    if (TRIVIAL.has(x.k)) return x;
+    if (x.k === 'bin') {
+      const l = go(x.l);
+      return node({ ...x, l }, l === x.l ? showExpr(x) : `${x.op} ${showExpr(x.r)}`, x.r.at?.line ?? x.at.line);
+    }
+    if (x.k === 'app') {
+      if ((x as { pipe?: boolean }).pipe) {
+        const arg = go(x.arg);
+        return node({ ...x, arg }, arg === x.arg ? showExpr(x) : `|> ${showExpr(x.fn)}`, x.at.line);
+      }
+      // f a b: each argument's chain, then the call (the partial applications in between are functions)
+      const args: Expr[] = [];
+      let h: Expr = x;
+      while (h.k === 'app' && !(h as { pipe?: boolean }).pipe) {
+        args.unshift(h.arg);
+        h = h.fn;
+      }
+      let acc = h;
+      for (const a of args) acc = { k: 'app', fn: acc, arg: go(a), at: x.at };
+      return node(acc, showExpr(x), x.at.line);
+    }
+    return x; // if, match, let …: their own lines are steps
+  };
+  return go(e);
+}
+
 function gen(e: Expr, c: Ctx): string {
+  if ((e as unknown as TraceNode).k === 'vstep') {
+    const t = e as unknown as TraceNode;
+    return `$rt.st.v(${JSON.stringify(c.steps?.cell ?? '')},${t.at.line},${c.locals()},${JSON.stringify(t.label)},${gen(t.e, c)})`;
+  }
   const id = c.trace?.get(e);
   const out = id === undefined ? genNode(e, c) : `$tr(${id},${genNode(e, c)})`;
   // never before code that starts with { (a comment there would make an arrow's object body a block)
@@ -315,7 +378,7 @@ function genNode(e: Expr, c: Ctx): string {
         if (i === e.params.length) {
           if (!c.steps) return gen(e.body, c);
           // recorded tracing: entering the function is an event, its parameters the locals
-          return `$rt.st.f(${JSON.stringify(frame)},${JSON.stringify(c.steps.cell)},${e.at?.line ?? 0},${c.locals()},()=>${wrap(gen(e.body, c))})`;
+          return `$rt.st.f(${JSON.stringify(frame)},${JSON.stringify(c.steps.cell)},${e.at?.line ?? 0},${c.locals()},()=>${wrap(c.traced(e.body))})`;
         }
         const st = i === e.params.length - 1 ? bodyStmts(e.body, c) : undefined;
         return st ? arrow(e.params[i], c, st, true) : arrow(e.params[i], c, () => go(i + 1));
@@ -413,7 +476,7 @@ function genNode(e: Expr, c: Ctx): string {
         }
       }
       const at = c.steps ? c.stepLine((e.value as { at?: { line: number } }).at ?? e.at) + ',' : '';
-      const v = gen(e.value, c);
+      const v = c.traced(e.value, false);
       if (at) {
         if (e.pat.k === 'pwild') return `(${at}${v},${gen(e.body, c)})`;
         return `(${at}(${arrow(e.pat, c, () => gen(e.body, c))})(${v}))`;
@@ -427,7 +490,7 @@ function genNode(e: Expr, c: Ctx): string {
     }
     case 'if':
       if (c.steps) {
-        const br = (x: Expr) => `(${c.stepLine((x as { at?: { line: number } }).at)},${gen(x, c)})`;
+        const br = (x: Expr) => `(${c.stepLine((x as { at?: { line: number } }).at)},${c.traced(x)})`;
         return `(${gen(e.c, c)}?${br(e.t)}:${br(e.e)})`;
       }
       return `(${gen(e.c, c)}?${gen(e.t, c)}:${gen(e.e, c)})`;
@@ -440,7 +503,7 @@ function genNode(e: Expr, c: Ctx): string {
         pat(a.pat, s, c, conds, binds);
         const pre = binds.length ? `const ${binds.join(',')};` : '';
         const body = () =>
-          c.steps ? `(${c.stepLine((a.body as { at?: { line: number } }).at)},${gen(a.body, c)})` : gen(a.body, c);
+          c.steps ? `(${c.stepLine((a.body as { at?: { line: number } }).at)},${c.traced(a.body)})` : gen(a.body, c);
         const ret = a.guard ? `if(${gen(a.guard, c)})return ${body()}` : `return ${body()}`;
         c.pop();
         const inner = `${pre}${ret}`;
@@ -2016,12 +2079,12 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
         const env = [...c.env];
         return { body: `${destructure(env)}const ${self}=${expr};return ${self}`, env };
       }
-      expr = gen(it.body, c);
+      expr = c.traced(it.body, false); // x := …: the steps of its value, when tracing (its name shows the last)
       break;
     }
     case 'bind':
     case 'expr':
-      expr = gen(it.expr, c);
+      expr = c.traced(it.expr, it.k === 'expr');
       break;
     default:
       return undefined;

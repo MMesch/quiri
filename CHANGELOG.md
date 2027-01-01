@@ -63,6 +63,14 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- **The debugger shows the values a line works out.** Stepping through `range 1 11 |> filter (…) |> map square |>
+  sum` stops at each stage with its value, in Variables under the stage's text (`|> filter (it ^ 2 > 20) = [5, …]`)
+  and beside its line, and the last stop is the cell's result (`|> sum = 355`) instead of an end with nothing shown.
+  The rule is general, not for pipelines only: the left side of an operator, the arguments of a call, then the
+  result (`a + b + c` shows the partial sums; a definition's own value is left to its name at the next stop).
+  Next at the end of a function returns to the caller (it no longer walks through every call `map` makes), Out
+  stops at the value the call gave, the caller's line is the stage it is working on, and values beside lines show
+  inside a function's cell too.
 - **Less to load at start.** The JupyterLite kernel's page side loads 26 KB at start instead of 133 KB (it took its
   constants from a module that pulled in the language service; they are in `constants.ts` now). A session loads
   imports (libraries, files, JavaScript packages) and written-out proofs when first needed: 326 KB at start instead of

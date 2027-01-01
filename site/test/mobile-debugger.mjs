@@ -132,6 +132,15 @@ check(
 );
 await b.screenshot('/tmp/shots/mobile-debugger-' + kernel + '.png');
 await tap(NEXT);
+// quiri stops at the steps a line works out (twice a, in b := twice a + 40): still line 2, with that value
+if (kernel.startsWith('quiri')) {
+  await sleep(600);
+  const stepVars = await b.eval(
+    `document.querySelector('${PAUSED} .jpm-dbg-locals')?.innerText.replace(/\\s+/g, ' ').slice(0, 200) ?? ''`
+  );
+  check('Next stops at the value worked out on line 2 (twice a = 2)', /twice a\s*2/.test(stepVars), stepVars);
+  await tap(NEXT);
+}
 check('Next moves to line 3', await at(K.next), await current());
 await sleep(800);
 const soFar = await b.eval(
@@ -174,7 +183,8 @@ if (K.into) {
   );
   check("Variables so far shows the function's parameter v = 1", /v\b.{0,20}\b1\b/.test(inFn), inFn);
   await tap(step('dbg-out'));
-  check('Out comes back to the cell', await at(K.next), await current());
+  // quiri: back at the value the call gave (twice a, still line 2); others go on to the next line
+  check('Out comes back to the cell', await at(kernel.startsWith('quiri') ? K.stop : K.next), await current());
   await tap(step('dbg-continue'));
   check('Continue finishes', await wait(`!document.querySelector('${PAUSED}')`));
 }

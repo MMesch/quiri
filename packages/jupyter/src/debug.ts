@@ -373,11 +373,12 @@ export class Debugger {
   }
   /** the call stack at the replay's position, innermost first: each frame's function, cell, line and the event
    *  whose locals it shows */
-  private frames(s: Stop): { depth: number; name: string; cell: string; line: number; at: number }[] {
+  private frames(s: Stop): { depth: number; name: string; cell: string; line: number; at: number; from: number }[] {
     const ev = s.ev!,
       pos = s.pos!;
-    const out: { depth: number; name: string; cell: string; line: number; at: number }[] = [];
+    const out: { depth: number; name: string; cell: string; line: number; at: number; from: number }[] = [];
     let at = pos;
+    let line: number | undefined; // the caller's line, when the step it is working out is known
     for (let d = frameOf(ev[pos]); d >= 0; d--) {
       // the event that opened frame d (a function entered at depth d - 1), for its name
       let opener = -1;
@@ -387,12 +388,27 @@ export class Debugger {
             opener = i;
             break;
           }
-      out.push({ depth: d, name: d ? (ev[opener]?.name ?? 'λ') : 'cell', cell: ev[at].cell, line: ev[at].line, at });
+      out.push({
+        depth: d,
+        name: d ? (ev[opener]?.name ?? 'λ') : 'cell',
+        cell: ev[at].cell,
+        line: line ?? ev[at].line,
+        at,
+        from: opener + 1 // this call's first event (0 for the cell)
+      });
       if (d === 0) break;
-      // the caller: where it was when it made this call (its last event before the call)
+      // the caller: where it was when it made this call (its last event before the call) …
       let j = opener - 1;
       while (j >= 0 && (ev[j].k === 'r' || frameOf(ev[j]) !== d - 1)) j--;
       at = j >= 0 ? j : opener;
+      // … shown at the step it is working out: its next value (the recording knows it), such as |> map square on
+      // the line below the last value it finished
+      line = undefined;
+      for (let k = opener + 1; k < ev.length; k++)
+        if (ev[k].k !== 'r' && frameOf(ev[k]) === d - 1) {
+          if (ev[k].k === 'v' && ev[k].cell === ev[at].cell && ev[k].line >= ev[at].line) line = ev[k].line;
+          break;
+        }
     }
     return out;
   }
@@ -401,7 +417,12 @@ export class Debugger {
     if (!s?.ev) return [];
     const f = this.frames(s).find(x => x.depth === depth);
     const rt = (this.session as unknown as { rt: { show: (v: unknown) => string } }).rt;
-    const loc = f ? (s.ev[f.at].loc?.() ?? []) : [];
+    const here = f ? s.ev[f.at] : undefined;
+    // at a value worked out (a step of a pipeline …): that value first, under its text
+    const loc: [string, unknown][] = [
+      ...(here?.k === 'v' ? [[here.text ?? 'value', here.val] as [string, unknown]] : []),
+      ...(here ? (here.loc?.() ?? []) : [])
+    ];
     return loc.map(([name, v]) => {
       let text: string;
       try {
@@ -427,21 +448,28 @@ export class Debugger {
       d = frameOf(here);
     const same = (e: StepEvent) => e.cell === here.cell && e.line === here.line && frameOf(e) === d;
     let next = -1;
+    // Next stays in this call of the function: once it returns (its 'r'), a later call at the same depth (map calling
+    // it again) is not 'here'; Next goes on in the caller
+    let returned = false;
     for (let i = pos + 1; i < ev.length; i++) {
       const e = ev[i];
-      if (e.k === 'r') continue;
+      if (e.k === 'r') {
+        if (e.d === d - 1) returned = true;
+        continue;
+      }
       const fd = frameOf(e);
       const fits =
         how === 'stepIn'
           ? true
           : how === 'next'
-            ? fd <= d
+            ? fd < d || (fd === d && !returned)
             : how === 'stepOut'
               ? fd < d || (d === 0 && this.hitsEvent(e))
               : this.hitsEvent(e);
       if (!fits) continue;
       // two events on one line of one frame (a let and its body on one line) are one stop
-      if (how !== 'continue' && same(e) && i === pos + 1) continue;
+      // (a value worked out is always a stop: it is what the step shows)
+      if (how !== 'continue' && same(e) && i === pos + 1 && e.k !== 'v') continue;
       next = i;
       break;
     }
@@ -462,12 +490,15 @@ export class Debugger {
     return events;
   }
 
-  /** the names the stopped cell defined before the current item */
+  /** the names the stopped cell defined before the current item (after the value just worked out, when the replay
+   *  is at a step of the cell's own code: a pipeline's value after this line) */
   private cellVariables(): Json[] {
     const s = this.stop;
     if (!s) return [];
     const names = s.items.slice(0, s.index).flatMap(it => it.defines);
-    return this.describe(s.cellId, names);
+    const here = s.ev && s.pos !== undefined ? s.ev[s.pos] : undefined;
+    const step = here?.k === 'v' && here.d === 0 ? this.frameLocals(0).slice(0, 1) : [];
+    return [...step, ...this.describe(s.cellId, names)];
   }
 
   /** every name the notebook's cells defined, as of their runs */
@@ -524,6 +555,30 @@ export class Debugger {
     if (a.frameId !== undefined && s && s.cellId === cellId) {
       const at = s.items[s.index].line;
       values = values.filter(v => v.endLine < at);
+    }
+    // the steps worked out so far (a pipeline's value after each line), the last per line: in the innermost frame whose
+    // code is in this cell (the stopped cell itself, or a function from this cell that the replay is in)
+    const f =
+      a.frameId !== undefined && s?.ev && s.pos !== undefined ? this.frames(s).find(x => x.cell === cellId) : undefined;
+    if (f && s?.ev) {
+      const rt = (this.session as unknown as { rt: { show: (v: unknown) => string } }).rt;
+      const byLine = new Map<number, StepEvent>();
+      for (let i = f.from; i <= f.at; i++) {
+        const e = s.ev[i];
+        if (e.k === 'v' && frameOf(e) === f.depth && e.cell === cellId) byLine.set(e.line, e);
+      }
+      for (const [line, e] of byLine) {
+        let text: string;
+        try {
+          text = typeof e.val === 'function' ? '<function>' : rt.show(e.val);
+        } catch {
+          text = String(e.val);
+        }
+        values = [
+          ...values.filter(v => !(v.line <= line && v.endLine >= line)),
+          { line, endLine: line, short: text, full: text } as LineValue
+        ];
+      }
     }
     return {
       cellId,

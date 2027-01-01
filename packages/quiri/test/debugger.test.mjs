@@ -54,10 +54,10 @@ test(
     await req('next'); // line 3: y is known now
     assert.equal(await where(), 'square:3 < λ:2 < cell:2');
     assert.deepEqual(await locals(3), { x: '3', y: '9' });
-    await req('stepOut'); // back in the function given to map: its call for the next element
+    await req('stepOut'); // back in the function given to map, at the value square gave it
     assert.match(await where(), /^λ:2 < cell:2$/);
-    assert.deepEqual(await locals(2), { v: '4' });
-    await req('stepOut'); // back in the cell
+    assert.deepEqual(await locals(2), { 'square v': '0', v: '3' });
+    await req('stepOut'); // back in the cell, at the next line (b's value is b itself there, not a stop of its own)
     assert.equal(await where(), 'cell:3');
     const fin = (await req('continue')).events; // no breakpoint left: the replay ends
     assert.ok(fin.some(e => e.event === 'continued'));
@@ -169,5 +169,61 @@ test(
     // not paused any more: a run of the dependent stops in square, where the breakpoint still is
     assert.ok((await run('use', use)).some(e => e.event === 'stopped'));
     assert.equal(await where(), 'square:1 < cell:1');
+  }
+);
+
+test(
+  'a pipeline steps through the value after each stage; Into a function and Next back to the pipeline',
+  { skip: !existsSync(DEBUG) },
+  async () => {
+    const { Debugger } = await import(DEBUG.href);
+    const s = await newSession();
+    const d = new Debugger(s);
+    let seq = 0;
+    const req = async (command, args = {}) => (await d.request({ seq: ++seq, command, arguments: args })).reply;
+    const o = { log() {}, display() {} };
+    const run = async (id, code) => {
+      d.beforeRun(id);
+      const r = await s.execute(code, o, { cellId: id });
+      return d.afterRun(id, code, 1, r.status === 'ok');
+    };
+    await req('initialize', { clientID: 'test' });
+    await req('attach');
+    await run('sq', 'square x := x * x');
+    const code = 'range 1 11\n  |> filter (it ^ 2 > 20)\n  |> map square\n  |> sum';
+    const { body } = await req('dumpCell', { code });
+    await req('setBreakpoints', { source: { path: body.sourcePath }, breakpoints: [{ line: 1 }] });
+    await run('p', code);
+    const step = async () => {
+      const st = (await req('stackTrace', { threadId: 1 })).body.stackFrames;
+      if (!st.length) return 'finished';
+      const sc = (await req('scopes', { frameId: st[0].id })).body.scopes;
+      const v = (await req('variables', { variablesReference: sc[0].variablesReference })).body.variables[0];
+      return `${st.map(f => `${f.name}:${f.line}`).join(' < ')} ${v ? `${v.name} = ${v.value}` : ''}`.trim();
+    };
+    const seen = [await step()];
+    for (const how of ['next', 'next', 'stepIn', 'next', 'next', 'next', 'next']) {
+      await req(how, { threadId: 1 });
+      seen.push(await step());
+    }
+    assert.deepEqual(seen, [
+      'cell:1',
+      'cell:1 range 1 11 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]',
+      'cell:2 |> filter (it ^ 2 > 20) = [5, 6, 7, 8, 9, 10]',
+      'square:1 < cell:3 x = 5',
+      'square:1 < cell:3 x * x = 25',
+      'cell:3 |> map square = [25, 36, 49, 64, 81, 100]',
+      'cell:4 |> sum = 355',
+      'finished'
+    ]);
+    // beside the lines, at a stop: the value after each stage reached so far
+    await run('p', code);
+    for (const how of ['next', 'next', 'next']) await req(how, { threadId: 1 });
+    const frame = (await req('stackTrace', { threadId: 1 })).body.stackFrames[0];
+    const iv = (await req('inlineValues', { cellId: 'p', frameId: frame.id })).body.values;
+    assert.deepEqual(
+      iv.map(v => `${v.line}:${v.text}`),
+      ['1:[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]', '2:[5, 6, 7, 8, 9, 10]', '3:[25, 36, 49, 64, 81, 100]']
+    );
   }
 );

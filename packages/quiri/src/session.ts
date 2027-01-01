@@ -62,15 +62,19 @@ export const MODULE_RUNTIMES: Record<string, string[]> = {
 /** A built-in whose JavaScript reads one of these runtimes as it is defined (not when called): defined at import. */
 const READS_LATER_RUNTIME = /^\$rt\.(g|b|t|ui|gpu|sp)\b/;
 
-/** One event of a recorded run (codegen steps): a line reached (l), a function entered (c) or left (r), at a
- *  depth (0: the cell itself), with a thunk of the locals then in scope. */
+/** One event of a recorded run (codegen steps): a line reached (l), a value worked out (v: a step of a chain such
+ *  as a pipeline, with its text and value), a function entered (c) or left (r), at a depth (0: the cell itself),
+ *  with a thunk of the locals then in scope. */
 export interface StepEvent {
-  k: 'l' | 'c' | 'r';
+  k: 'l' | 'v' | 'c' | 'r';
   cell: string;
   line: number;
   d: number;
   name?: string;
   loc?: (() => [string, unknown][]) | null;
+  /** v: the step's text (|> filter (…)) and its value */
+  text?: string;
+  val?: unknown;
 }
 export interface Recorder {
   on: boolean;
@@ -79,6 +83,7 @@ export interface Recorder {
   cap: number;
   full: boolean;
   l(cell: string, line: number, loc: (() => [string, unknown][]) | null): void;
+  v<T>(cell: string, line: number, loc: () => [string, unknown][], text: string, val: T): T;
   f<T>(name: string, cell: string, line: number, loc: () => [string, unknown][], body: () => T): T;
 }
 /** At most this many events in one recording: a long loop stops the recording, not the run. */
@@ -94,6 +99,12 @@ function newRecorder(): Recorder {
       if (!this.on) return;
       if (this.ev.length >= this.cap) this.full = true;
       else this.ev.push({ k: 'l', cell, line, d: this.depth, loc });
+    },
+    v(cell, line, loc, text, val) {
+      if (!this.on) return val;
+      if (this.ev.length >= this.cap) this.full = true;
+      else this.ev.push({ k: 'v', cell, line, d: this.depth, loc, text, val });
+      return val;
     },
     f(name, cell, line, loc, body) {
       if (!this.on) return body();
@@ -1077,7 +1088,7 @@ export class Session {
       arity: name => this.arities.get(name),
       builtin: name => !this.definedAt.has(name) && !this.arities.has(name),
       valueOp: n => (this.checker.valueOps.has(n) ? this.checker.opEffect.get(n) : undefined),
-      ...(this.traceSteps && !this.spec ? { steps: { cell: this.current ?? '' } } : {}),
+      ...(this.traceSteps && !this.spec ? { steps: { cell: this.current ?? '' }, showExpr } : {}),
       spec: this.spec,
       gpu: this.spec ?? (this.gpuInfo ??= this.typeInfo()),
       specCopy: (n: string, h: string, cls: string[]) => this.specCopy(n, h, cls)
