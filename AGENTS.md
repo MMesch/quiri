@@ -409,6 +409,9 @@ What made compiled quiri fast (all outside built apps too):
 ## Pitfalls
 
 - `+` on record fields defaults to Num: pin vector fields with `matchSize like`.
+- Never `Math.max(...xs)`, `Math.min(...xs)` or `push(...xs)` over data in runtime or library code: every value
+  goes on the stack, and phones and workers overflow at some thousands. Use `rt.lo`/`rt.hi` or a loop.
+  `check:notebooks` runs with `--stack-size=100` to catch this.
 - Lists are arrays: `[y, ..rest]` in a pattern and `[x, ..xs]` in an expression copy the list, so a
   recursion that walks or builds a long list that way is quadratic. Use map, filter, foldl, sum
   (fused into loops) or range where you can.

@@ -392,57 +392,86 @@ const OPEN = new Set(['(', '[', '{']),
   BLOCK_AFTER = new Set([':=', '=', ':', '->', 'in', 'then', 'else', '(']),
   HOLDS_DEFS = new Set(['class', 'instance', 'type', 'effect', 'handler']);
 export function blockLets(t: Tok[]): Tok[] {
-  if (!t.some((x, i) => x.v === ':=' && i > 0 && t[i - 1].at.line !== t[0].at.line)) return t; // the usual case
-  const first = (i: number) => i > 0 && t[i].k !== 'eof' && t[i].at.line > t[i - 1].at.line;
+  if (!t.length) return t;
+  const n = t.length,
+    line0 = t[0].at.line;
+  let any = false; // the usual case: no := below the first line
+  for (let i = 1; i < n && !any; i++) any = t[i].v === ':=' && t[i].at.line !== line0;
+  if (!any) return t;
+  // one pass over the lines: where each starts, its first := outside brackets, whether it holds a := at all, whether it
+  // holds definitions of its own (Shape is Shaped =, class, instance, type, effect), and its last token
+  const starts: number[] = [],
+    eqs: number[] = [],
+    defs: boolean[] = [],
+    owns: boolean[] = [],
+    lasts: string[] = [],
+    first = new Uint8Array(n);
+  for (let i = 0; i < n && t[i].k !== 'eof';) {
+    const ln = t[i].at.line;
+    let j = i,
+      d = 0,
+      eq = -1,
+      def = false,
+      own = false;
+    for (; j < n && t[j].k !== 'eof' && t[j].at.line === ln; j++) {
+      const x = t[j];
+      if (x.k === 'op') {
+        if (OPEN.has(x.v)) d++;
+        else if (CLOSE.has(x.v)) d--;
+        else if (x.v === ':=') {
+          def = true;
+          if (d === 0 && eq < 0) eq = j;
+        }
+      } else if ((x.k === 'id' && x.v === 'is') || (x.k === 'kw' && HOLDS_DEFS.has(x.v))) own = true;
+    }
+    first[i] = 1;
+    starts.push(i);
+    eqs.push(eq);
+    defs.push(def);
+    owns.push(own);
+    lasts.push(t[j - 1].v);
+    i = j;
+  }
   const before = new Map<number, Tok[]>(),
-    swap = new Map<number, Tok>();
-  for (let i = 1; i < t.length; i++) {
-    if (!first(i) || t[i].at.col <= t[0].at.col) continue;
-    const col = t[i].at.col;
-    // := on this line, outside brackets
-    let eq = -1;
-    for (let j = i, d = 0; j < t.length && t[j].at.line === t[i].at.line && t[j].k !== 'eof'; j++) {
-      if (t[j].k === 'op' && OPEN.has(t[j].v)) d++;
-      else if (t[j].k === 'op' && CLOSE.has(t[j].v)) d--;
-      else if (d === 0 && t[j].v === ':=') {
-        eq = j;
-        break;
-      }
-    }
-    if (eq < 0) continue;
-    // the line above it, one indentation level out
-    let up = i - 1;
-    while (up > 0 && !(first(up) && t[up].at.col < col)) up--;
-    let hasDef = false,
-      owns = false, // a line that holds definitions of its own: Shape is Shaped =, class, instance, type, effect
-      j = up;
-    for (; j + 1 < t.length && t[j + 1].k !== 'eof' && t[j + 1].at.line === t[up].at.line; j++) {
-      hasDef ||= t[j].v === ':=';
-      owns ||= (t[j].v === 'is' && t[j].k === 'id') || (t[j].k === 'kw' && HOLDS_DEFS.has(t[j].v));
-    }
-    if (owns || (!hasDef && t[j].v !== ':=' && !BLOCK_AFTER.has(t[j].v))) continue;
+    swap = new Map<number, Tok>(),
+    open: number[] = []; // the lines above, one per indentation level, innermost last
+  const col0 = t[0].at.col;
+  for (let k = 0; k < starts.length; k++) {
+    const i = starts[k],
+      col = t[i].at.col;
+    while (open.length && t[starts[open[open.length - 1]]].at.col >= col) open.pop();
+    const up = open.length ? open[open.length - 1] : -1;
+    open.push(k);
+    const eq = eqs[k];
+    if (k === 0 || col <= col0 || eq < 0 || up < 0 || owns[up] || !(defs[up] || BLOCK_AFTER.has(lasts[up]))) continue;
     // where its value ends: the next line at this indentation (or further out), or a bracket closing around it
     let end = eq + 1;
-    for (let d = 0; end < t.length; end++) {
+    for (let d = 0; end < n; end++) {
       const x = t[end];
-      if (x.k === 'eof' || (d === 0 && first(end) && x.at.col <= col)) break;
-      if (x.k === 'op' && OPEN.has(x.v)) d++;
-      else if (x.k === 'op' && CLOSE.has(x.v) && --d < 0) break;
+      if (x.k === 'eof' || (d === 0 && first[end] && x.at.col <= col)) break;
+      if (x.k === 'op') {
+        if (OPEN.has(x.v)) d++;
+        else if (CLOSE.has(x.v) && --d < 0) break;
+      }
     }
     const x = t[end];
-    if (!(x && x.k !== 'eof' && first(end) && x.at.col === col))
+    if (!(x && x.k !== 'eof' && first[end] && x.at.col === col))
       throw new QuiriError(
         `after ${t[i].v} := … comes what the block gives: a line below it, at the same indentation as ${t[i].v}`,
         t[i].at
       );
-    const virt = (v: string, k: TokKind, at: Tok): Tok => ({ k, v, at: at.at, s: at.s, e: at.s });
-    (before.get(i) ?? before.set(i, []).get(i)!).push(virt('let', 'kw', t[i]));
+    const virt = (v: string, at: Tok): Tok => ({ k: 'kw', v, at: at.at, s: at.s, e: at.s });
+    (before.get(i) ?? before.set(i, []).get(i)!).push(virt('let', t[i]));
     swap.set(eq, { ...t[eq], v: '=' });
-    (before.get(end) ?? before.set(end, []).get(end)!).unshift(virt('in', 'kw', t[end]));
+    (before.get(end) ?? before.set(end, []).get(end)!).unshift(virt('in', t[end]));
   }
   if (!swap.size) return t;
   const out: Tok[] = [];
-  t.forEach((x, i) => out.push(...(before.get(i) ?? []), swap.get(i) ?? x));
+  for (let i = 0; i < n; i++) {
+    const b = before.get(i);
+    if (b) for (const v of b) out.push(v);
+    out.push(swap.get(i) ?? t[i]);
+  }
   return out;
 }
 

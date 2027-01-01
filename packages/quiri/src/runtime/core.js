@@ -556,7 +556,7 @@
       ),
     rows: c => {
       const ls = rt.leaves(c),
-        n = ls.length ? Math.min(...ls.map(l => l[1].length)) : 0;
+        n = ls.length ? rt.lo(ls.map(l => l[1].length)) : 0;
       return Array.from({ length: n }, (_, i) => {
         const o = {};
         for (const [p, v] of ls) rt.put(o, p, v[i]);
@@ -641,8 +641,22 @@
     },
     cut: (a, b, x, what) => {
       if (!(Number.isInteger(a) && Number.isInteger(b) && a >= 0 && a <= b && b <= x.length))
-        throw new Error('positions ' + a + '..' + b + ' of ' + what + ' ' + x.length + ' (from 0; the end is not included)');
+        throw new Error(
+          'positions ' + a + '..' + b + ' of ' + what + ' ' + x.length + ' (from 0; the end is not included)'
+        );
       return x.slice(a, b);
+    },
+    // the smallest and largest of many numbers, by a loop: Math.min(...xs) puts every value on the stack, which
+    // overflows a phone's (or a worker's) stack at some thousands of values
+    lo: xs => {
+      let m = Infinity;
+      for (const v of xs) if (v < m) m = v;
+      return m;
+    },
+    hi: xs => {
+      let m = -Infinity;
+      for (const v of xs) if (v > m) m = v;
+      return m;
     },
     chart: layers => ({ $plot: true, layers, o: {} }),
     fn2: (c, u) => ((c.u2 = u), c),
@@ -714,9 +728,7 @@
       const n = a.n;
       if (b0.length !== n) throw new Error('solveCG: a ' + n + ' × ' + n + ' matrix and a vector of ' + b0.length);
       if (b0.some(x => x && x.$dual))
-        throw new Error(
-          'a derivative cannot go through solveCG yet: use solve, or write the adjoint'
-        );
+        throw new Error('a derivative cannot go through solveCG yet: use solve, or write the adjoint');
       const b = Float64Array.from(b0);
       const d = new Float64Array(n);
       for (let i = 0; i < n; i++) for (let k = a.ptr[i]; k < a.ptr[i + 1]; k++) if (a.idx[k] === i) d[i] = a.val[k];
@@ -1098,7 +1110,7 @@
             const vals = R.map(r => ({ x: E.x(r), y: E.y(r), z: E.z(r) }))
               .filter(v => typeof v.z === 'number' && isFinite(v.z))
               .map(v => ({ ...v, x0: v.x - dx / 2, x1: v.x + dx / 2, y0: v.y - dy / 2, y1: v.y + dy / 2 }));
-            const m = div ? Math.max(...vals.map(v => Math.abs(v.z)), 1e-12) : 0;
+            const m = div ? Math.max(rt.hi(vals.map(v => Math.abs(v.z))), 1e-12) : 0;
             const scale = div
               ? { domain: [-m, 0, m], range: ['#338ced', '#efefef', '#ec4647'] }
               : { range: ['#cce3fd', '#84b9f3', '#338ced', '#1757ac', '#0e3d7e'] };
@@ -1112,7 +1124,7 @@
                   scale: {
                     ...X.scale,
                     nice: false,
-                    domain: [Math.min(...vals.map(v => v.x0)), Math.max(...vals.map(v => v.x1))]
+                    domain: [rt.lo(vals.map(v => v.x0)), rt.hi(vals.map(v => v.x1))]
                   }
                 },
                 x2: { field: 'x1' },
@@ -1123,7 +1135,7 @@
                     ...Y.scale,
                     nice: false,
                     zero: false,
-                    domain: [Math.min(...vals.map(v => v.y0)), Math.max(...vals.map(v => v.y1))]
+                    domain: [rt.lo(vals.map(v => v.y0)), rt.hi(vals.map(v => v.y1))]
                   }
                 },
                 y2: { field: 'y1' },
@@ -1214,8 +1226,8 @@
       if (hl && !o.height) {
         const xs = hl.rows.map(hl.enc.x),
           ys = hl.rows.map(hl.enc.y),
-          sx = Math.max(...xs) - Math.min(...xs),
-          sy = Math.max(...ys) - Math.min(...ys);
+          sx = rt.hi(xs) - rt.lo(xs),
+          sy = rt.hi(ys) - rt.lo(ys);
         if (sx > 0 && sy > 0) H = Math.round(Math.max(120, Math.min(420, ((W - 56) * sy) / sx)));
       }
       return {

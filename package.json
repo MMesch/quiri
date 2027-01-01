@@ -15,7 +15,7 @@
     "build": "bash build.sh",
     "test": "npm test --workspace quiri && npm run test:kernel",
     "test:kernel": "python3 -m pytest -q packages/jupyter/test",
-    "check:notebooks": "node notebooks/check.mjs",
+    "check:notebooks": "node --stack-size=100 notebooks/check.mjs",
     "check:examples": "for f in examples/*/main.qi; do node packages/quiri/bin/quiri.mjs check \"$f\" || exit 1; done",
     "notebooks": "bash notebooks/regenerate.sh",
     "site": "bash site/build.sh",

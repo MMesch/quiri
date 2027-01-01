@@ -46,8 +46,8 @@ rt => {
         missing: vs.length - n,
         mean,
         sd,
-        min: n ? Math.min(...ok) : NaN,
-        max: n ? Math.max(...ok) : NaN
+        min: n ? ok.reduce((a, b) => (b < a ? b : a)) : NaN,
+        max: n ? ok.reduce((a, b) => (b > a ? b : a)) : NaN
       });
     }
     return out;

@@ -63,6 +63,11 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Fixed on phones: charts over many values (the cebra notebook's spike heat map) failed with "the computation went
+  too deep". The chart code found the smallest and largest value with `Math.min(...values)`, which puts every value on
+  the stack, and phones and Web Workers have small stacks; loops now (`rt.lo`, `rt.hi`). `npm run check:notebooks`
+  runs every notebook with a 100 KB stack, and a test draws a heat map of 300000 cells.
+- The block pass is one forward pass over the lines (30% faster; the same trees on all 531 sources).
 - How was this computed? (jupyterlab-mobile's How tab): a call opens straight onto its inside, a block's locals are
   named steps (`w = 2  := v * 2`), a function's block shows on one line (`w := v * 2, then w`), and an opened node
   comes back as the answer's root, which jupyterlab-mobile needs to show its children. Checked in a phone viewport
