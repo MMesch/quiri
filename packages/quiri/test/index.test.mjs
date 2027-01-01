@@ -83,3 +83,16 @@ test('bounds on types: written and printed as Num > 0 and 0 < Num <= 1; units at
   assert.match(f, /ERROR .*never true/);
   assert.match(g, /safe : \(ys : List \(Num >= 0\)\) -> Num/);
 });
+
+test('a tap in a cell that has not run shows the types of what it uses from cells above that have not run', async () => {
+  const s = await newSession();
+  const a = 'square x := x * x',
+    b = 'hyp p q := sqrt (square p + square q)\nhyp 3 4';
+  s.setCells([
+    ['a', a],
+    ['b', b],
+  ]);
+  assert.equal(s.inspectAt(b, b.indexOf('p +')), 'p : Num');
+  assert.match(s.inspectAt(b, b.indexOf('square')), /^square : Num -> Num/);
+  assert.equal(s.checker.values.has('square'), false, 'the check leaves the session as it was');
+});

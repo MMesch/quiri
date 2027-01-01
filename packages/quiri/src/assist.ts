@@ -11,6 +11,7 @@ import { helpTexts } from './helptexts.js';
 
 import { MODULES, qualified, resolveExpr, resolveModules } from './modules.js';
 import { traceable, traceLines } from './why.js';
+import { plan } from './cells.js';
 import { lex, parseItem, splitItems, type Expr, type Item, type Tok } from './syntax.js';
 import { atOf, messageOf } from './errors.js';
 import { generalize, instantiate, unify, Printer, prune, unitsMode, lin, type Scheme, type Type } from './types.js';
@@ -408,7 +409,22 @@ export function inspectAt0(ses: Session, code: string, cursor: number): string |
   const probe: NonNullable<Checker['probe']> = [];
   const snap = ses.capture();
   ses.checker.probe = probe;
+  // cells above that have not run (or were edited) and that this one needs: checked first, so that a cell
+  // that was not run yet still shows the types of what it uses
+  const self = [...ses.sources].find(([, src]) => src === code)?.[0];
+  const before = self ? plan(ses, self, code).run.map(c => ses.sources.get(c) ?? '') : [];
   try {
+    for (const src of before)
+      for (const it of cellItems(src))
+        try {
+          if (it.k !== 'use') {
+            resolveModules(it, ses.checker.moduleAliases);
+            ses.checker.item(it);
+          }
+        } catch {
+          /* what does not check stays unknown */
+        }
+    probe.length = 0; // only this cell's own positions
     for (const it of cellItems(code)) {
       // the kernel's own reading of the cell (commands and trailing ? set aside)
       try {

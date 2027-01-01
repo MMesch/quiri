@@ -63,6 +63,8 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- The type of a name (a tap, Shift+Tab) in a cell that has not run now shows even when the cell uses names from
+  cells above that have not run either: those are checked first, on a copy, without running anything.
 - Bracket indexing and slices: `xs[i]`, `xs[a..b]` (up to, not including, b), `xs[a..]`, `xs[..b]`, nested `xs[i][j]`;
   vectors and text alike; matrices `m[i, j]`, a row `m[i, ..]`, a column `m[.., j]`. Brackets attached to a name index
   it; with a space they are a list (`sum [1, 2]`). Every position is proved in range or checked when the code runs,
