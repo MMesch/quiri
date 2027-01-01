@@ -23,7 +23,7 @@ export function isPure(ses: Session, name: string): boolean {
   return !effects(b.scheme.type);
 }
 
-/** instance Shape Figure = …: its definitions run as area@Figure (checked against the class's types), then
+/** Figure is Shape = …: its definitions run as area@Figure (checked against the class's types), then
  *  each law of the class is proved or tested for Figure, so a wrong instance is found where it is written. */
 export async function instance(
   ses: Session,
@@ -37,7 +37,7 @@ export async function instance(
   const head = res.name!;
   if (show || ci.laws.length)
     out.log(
-      `instance ${it.cls} ${head}${ci.laws.length ? `: the laws of ${it.cls}` : ''}
+      `${head} is ${it.cls}${ci.laws.length ? `: the laws of ${it.cls}` : ''}
 `,
       'stdout'
     );
@@ -62,7 +62,7 @@ export async function instance(
     } catch (e) {
       if (e instanceof QuiriError)
         throw new QuiriError(
-          `instance ${it.cls} ${head} breaks the law '${l.name}' of ${it.cls}: ${e.message.replace(/^law '[^']*' fails /, 'it fails ')}`,
+          `${head} is ${it.cls}, but it breaks the law '${l.name}' of ${it.cls}: ${e.message.replace(/^law '[^']*' fails /, 'it fails ')}`,
           it.at,
           e.kind
         );

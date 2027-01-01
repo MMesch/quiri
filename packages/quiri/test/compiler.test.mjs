@@ -91,9 +91,9 @@ test('effects: an arrow without effects is pure; <e> passes effects through; sig
 
 test('class methods found at run time: fast paths still see an instance defined again', async () => {
   const [, a, , b] = await results([
-    'class Sized a =\n  size : a -> Num\ntype Box = Box Num\ninstance Sized Box =\n  size (Box n) := n\ntotal : Sized a => List a -> Num\ntotal xs := foldl (\\acc x -> acc + size x) 0 xs',
+    'class Sized a =\n  size : a -> Num\ntype Box = Box Num\nBox is Sized =\n  size (Box n) := n\ntotal : Sized a => List a -> Num\ntotal xs := foldl (\\acc x -> acc + size x) 0 xs',
     'total [Box 1, Box 2, Box 3]',
-    'instance Sized Box =\n  size (Box n) := 10 * n',
+    'Box is Sized =\n  size (Box n) := 10 * n',
     'total [Box 1, Box 2, Box 3]'
   ]);
   assert.match(a, /\b6\b/);
@@ -105,8 +105,8 @@ test('Combine: ++ and empty for text, lists and instances; laws proved for any t
     '"a" ++ "b" ++ empty',
     '[1] ++ [2, 3]',
     'concatAll xs := foldl (\\acc x -> acc ++ x) empty xs\nconcatAll [[1], [2]]',
-    'type Path = Path (List Str)\ninstance Combine Path =\n  concatenate (Path a) (Path b) := Path (a ++ b)\n  empty := Path []\nconcatAll [Path ["x"], Path ["y"]]',
-    'type Bad = Bad (List Str)\ninstance Combine Bad =\n  concatenate (Bad a) (Bad b) := Bad (a ++ b ++ ["x"])\n  empty := Bad []',
+    'type Path = Path (List Str)\nPath is Combine =\n  concatenate (Path a) (Path b) := Path (a ++ b)\n  empty := Path []\nconcatAll [Path ["x"], Path ["y"]]',
+    'type Bad = Bad (List Str)\nBad is Combine =\n  concatenate (Bad a) (Bad b) := Bad (a ++ b ++ ["x"])\n  empty := Bad []',
     'law catAssoc (x y z : a) : (x ++ y) ++ z == x ++ (y ++ z)',
     'double x := x + x\nlaw doubleSum (x y : a) : double (x + y) == double x + double y',
     '1 ++ 2'
@@ -115,7 +115,7 @@ test('Combine: ++ and empty for text, lists and instances; laws proved for any t
   assert.match(b, /\[1, 2, 3\]/);
   assert.match(c, /concatAll : List a -> a where a is Combine[\s\S]*\[1, 2\]/);
   assert.match(d, /Path \["x", "y"\]/);
-  assert.match(e, /ERROR instance Combine Bad breaks the law/);
+  assert.match(e, /ERROR Bad is Combine, but it breaks the law/);
   assert.match(f, /proved, using the laws of Combine/);
   assert.match(g, /law doubleSum\n\s+proved/);
   assert.match(h, /ERROR '\+\+' joins text, lists and types with a Combine instance, not Num \(to add, write \+\)/);
@@ -127,16 +127,16 @@ test('higher-kinded classes: Mappable and Foldable over List, Opt, Vec and own t
     'fmap (\\x -> x + 1) (Some 4)',
     'incAll xs := fmap (\\x -> x + 1) xs\nincAll (vec [1, 2])',
     'total xs := sum (toList xs)\ntotal (Some 5)',
-    'type Pair a = Pair a a\ninstance Mappable Pair =\n  fmap g (Pair x y) := Pair (g x) (g y)\ninstance Foldable Pair =\n  toList (Pair x y) := [x, y]\ntotal (incAll (Pair 1 2))',
-    'type Skew a = Skew a a\ninstance Mappable Skew =\n  fmap g (Skew x y) := Skew (g x) y',
-    'type Twice a = Twice a\ninstance Mappable Twice =\n  fmap g (Twice x) := Twice (g (g x))',
+    'type Pair a = Pair a a\nPair is Mappable =\n  fmap g (Pair x y) := Pair (g x) (g y)\nPair is Foldable =\n  toList (Pair x y) := [x, y]\ntotal (incAll (Pair 1 2))',
+    'type Skew a = Skew a a\nSkew is Mappable =\n  fmap g (Skew x y) := Skew (g x) y',
+    'type Twice a = Twice a\nTwice is Mappable =\n  fmap g (Twice x) := Twice (g (g x))',
     'fmap (\\x -> x) 3'
   ]);
   assert.match(a, /\[2, 4\]/);
   assert.match(b, /Some 5/);
   assert.match(c, /incAll : f Num -> f Num where f is Mappable[\s\S]*\[2, 3\]/);
   assert.match(d, /total : f a -> a where f is Foldable, a is Additive[\s\S]*\b5\b/);
-  assert.match(e, /instance Mappable Pair: the laws of Mappable[\s\S]*\b5$/);
+  assert.match(e, /Pair is Mappable: the laws of Mappable[\s\S]*\b5$/);
   assert.match(f, /ERROR/); // y keeps its old type: not a b -> Skew b for every a, b
   assert.match(g, /ERROR .*less general/);
   assert.match(h, /ERROR argument of 'fmap': expected f a where f is Mappable, found Num/);
@@ -844,31 +844,40 @@ test('literate output: values for {{ expr }} in markdown', async () => {
   assert.deepEqual(again, [{ text: '4' }]);
 });
 
+test('instances read type first (Figure is Shape =); the old order says how to write it', async () => {
+  const [a, b] = await results([
+    'class Named a =\n  nameOf : a -> Str\ntype Cat = Cat Str\nCat is Named =\n  nameOf (Cat n) := n\nnameOf (Cat "Tom")',
+    'instance Named Cat =\n  nameOf (Cat n) := n'
+  ]);
+  assert.match(a, /Tom/);
+  assert.match(b, /ERROR write the type first: Cat is Named =/);
+});
+
 test('classes: declared with laws, instances checked against them, found from types or values', async () => {
   const [decl, inst, use, poly, notIn, bad, money, sums, recs, scaled, pow] = await results([
     'type Figure = Circle Num | Rect Num Num\nclass Shape a =\n  area : a -> Num\n  label : a -> Str\n  law positive x : area x >= 0',
-    'instance Shape Figure =\n  area f := match f with | Circle r -> 3 * r ^ 2 | Rect w h -> abs (w * h)\n  label f := match f with | Circle r -> "circle" | Rect w h -> "rectangle"',
+    'Figure is Shape =\n  area f := match f with | Circle r -> 3 * r ^ 2 | Rect w h -> abs (w * h)\n  label f := match f with | Circle r -> "circle" | Rect w h -> "rectangle"',
     'map area [Circle 1, Rect 2 3]',
     'describe s := label s ++ ": " ++ show (area s)\ndescribe (Rect 2 3)',
     'area 3',
-    'type Bad = Bad Num\ninstance Shape Bad =\n  area (Bad x) := x\n  label b := "bad"',
-    'type Money = Money Num\ninstance Additive Money =\n  add (Money a) (Money b) := Money (a + b)\n  negate (Money a) := Money (0 - a)',
+    'type Bad = Bad Num\nBad is Shape =\n  area (Bad x) := x\n  label b := "bad"',
+    'type Money = Money Num\nMoney is Additive =\n  add (Money a) (Money b) := Money (a + b)\n  negate (Money a) := Money (0 - a)',
     'sum [Money 1, Money 2] - Money 0.5',
     '{ x = 1, y = 2 } + { x = 3, y = 4 }',
     'import linalg (vec, norm)\nv := vec [3, 4]\n[2 * v, v / 2]',
     '2 ** 3'
   ]);
   assert.match(decl, /area : a -> Num where a is Shape\nlabel : a -> Str where a is Shape/);
-  assert.match(inst, /instance Shape Figure: the laws of Shape\nlaw positive/);
+  assert.match(inst, /Figure is Shape: the laws of Shape\nlaw positive/);
   assert.match(use, /\[3, 6\]/);
   assert.match(poly, /rectangle: 6/);
   assert.match(
     notIn,
-    /ERROR argument of 'area': Num is not in class Shape \(its members: Figure; add one with instance Shape Num = …\)/
+    /ERROR argument of 'area': Num is not in class Shape \(its members: Figure; add one with Num is Shape = …\)/
   );
   assert.match(
     bad,
-    /ERROR instance Shape Bad breaks the law 'positive' of Shape: it fails for x = Bad -1: it is false/
+    /ERROR Bad is Shape, but it breaks the law 'positive' of Shape: it fails for x = Bad -1: it is false/
   );
   assert.match(money, /law commutes\n.*held for 300 random values\n[\s\S]*law negateTwice/);
   assert.match(sums, /Money 2.5/);
@@ -937,7 +946,7 @@ test('a field of a list of records is its column', async () => {
 test('units a: a class method keeps the units of the type it is used at (Normed)', async () => {
   const [ty, own, use, poly] = await results([
     '%type norm',
-    'import units (kilogram)\ntype Money = Money Num<kg>\ninstance Normed Money =\n  norm (Money a) := abs a',
+    'import units (kilogram)\ntype Money = Money Num<kg>\nMoney is Normed =\n  norm (Money a) := abs a',
     'norm (Money (-3 * kilogram)) ?',
     'twice x := 2 * norm x ?\ntwice (vec [3 * kilogram, 4 * kilogram]) ?'
   ]);

@@ -84,7 +84,7 @@ export function unitsOfType(t: Type): Type {
   );
 }
 
-/** Instances declared in the notebook (instance Shape Figure = …): set by the checker that is working. */
+/** Instances declared in the notebook (Figure is Shape = …): set by the checker that is working. */
 export const classHook: { member?: (c: string, t: Type) => boolean } = {};
 export function needClass(t: Type, c: string): void {
   t = prune(t);

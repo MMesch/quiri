@@ -139,7 +139,7 @@ test('cell facts: a class defines its methods; an instance uses its class, its t
   const cls = cellFacts('class Shaped a =\n  area2 : a -> Num\n  label : a -> Str');
   assert.deepEqual(cls.defines, ['Shaped', 'area2', 'label']);
   const inst = cellFacts(
-    'instance Shaped Shape =\n  area2 s := area s\n  label s := match s with | Circle r -> "c" | Rect w h -> "r"'
+    'Shape is Shaped =\n  area2 s := area s\n  label s := match s with | Circle r -> "c" | Rect w h -> "r"'
   );
   for (const n of ['Shaped', 'Shape', 'area', 'Circle', 'Rect']) assert.ok(inst.uses.includes(n), n);
   assert.ok(cellFacts('f : geo.Box -> Num\nf b := 1').uses.includes('geo')); // a module's type in a signature
@@ -152,7 +152,7 @@ test('editing a class reruns the cell with its instance (the planner sees the cl
   await order(['t', 'c', 'i']);
   await run('t', 'type Shape = Circle Num | Square Num');
   await run('c', 'class Shaped a =\n  size : a -> Num');
-  await run('i', 'instance Shaped Shape =\n  size s := match s with | Circle r -> r | Square a -> a');
+  await run('i', 'Shape is Shaped =\n  size s := match s with | Circle r -> r | Square a -> a');
   const r = await run('c', 'class Shaped a =\n  size : a -> Num\n  sides : a -> Num');
   assert.deepEqual(r.rerun, ['i']);
 });

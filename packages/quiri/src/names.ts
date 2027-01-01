@@ -110,7 +110,7 @@ export function cellLabel(code: string): { label?: string; names: string[] } {
       add(it.name);
     else if (it.k === 'instance')
       add(
-        `instance ${it.cls}${(it.ty as { k: string; name?: string }).k === 'tcon' ? ` ${(it.ty as { name: string }).name}` : ''}`
+        `${(it.ty as { k: string; name?: string }).k === 'tcon' ? (it.ty as { name: string }).name : 'a type'} is ${it.cls}`
       );
     else if (it.k === 'use') imports.push(it.module);
     else if (it.k === 'import') imports.push(it.alias);

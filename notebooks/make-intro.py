@@ -336,10 +336,10 @@ class Shaped a =
   law nonNegative x : area2 x >= 0
 """)
 md("""
-An **instance** gives the methods for one type. When it is defined, every law of the class is proved or tested on random values of that type, so a wrong instance is caught where it is written rather than where it is used. (`Shape` is the type from *Variants and matching*.) This first try fails on purpose:
+An **instance** gives the methods for one type, written `Shape is Shaped =`, the same words as `where a is Shaped` in a type. When it is defined, every law of the class is proved or tested on random values of that type, so a wrong instance is caught where it is written rather than where it is used. (`Shape` is the type from *Variants and matching*.) This first try fails on purpose:
 """)
 code("""
-instance Shaped Shape =
+Shape is Shaped =
   area2 s := area s
   label s := match s with | Circle r -> "circle" | Rect w h -> "rectangle" | Square a -> "square"
 """)
@@ -347,7 +347,7 @@ md("""
 The law fails, and the message names a value that breaks it: a rectangle with one negative side, whose area is negative. Nothing in the type stops that, so the check found a real gap, and either the area or the type should change. Here the area takes the absolute value, and the law holds:
 """)
 code("""
-instance Shaped Shape =
+Shape is Shaped =
   area2 s := abs (area s)
   label s := match s with | Circle r -> "circle" | Rect w h -> "rectangle" | Square a -> "square"
 """)

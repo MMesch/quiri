@@ -333,7 +333,7 @@ export type Item =
       laws: Extract<Item, { k: 'law' }>[];
       at: Pos;
     }
-  // instance Shape Figure = (one per line) area f := …
+  // Figure is Shape = (one per line) area f := …
   | { k: 'instance'; cls: string; ty: TypeAst; defs: Extract<Item, { k: 'def' }>[]; at: Pos }
   | { k: 'expr'; expr: Expr; at: Pos };
 
@@ -439,7 +439,14 @@ export class Parser {
     if (this.is('type', 'kw')) return this.typeDecl();
     if (this.is('effect', 'kw')) return this.effectDecl();
     if (this.is('class', 'kw')) return this.classDecl();
-    if (this.is('instance', 'kw')) return this.instanceDecl();
+    if (this.is('instance', 'kw')) {
+      const c = this.t[this.i + 1],
+        ty = this.t[this.i + 2];
+      this.fail(
+        `write the type first: ${ty?.k === 'up' ? ty.v : 'T'} is ${c?.k === 'up' ? c.v : 'C'} = (then the methods, one per line)`
+      );
+    }
+    if (this.p.k === 'up' && this.instanceAhead()) return this.instanceDecl();
     if (this.is('proof', 'kw')) {
       this.next();
       const name = this.ident();
@@ -620,15 +627,29 @@ export class Parser {
     return { k: 'class', name, param, methods, laws, at };
   }
 
-  /** instance Shape Figure = then, one per line, the methods' definitions (area f := …) */
+  /** Figure is Shape = on its own line: an instance (the type, then the class), not an expression */
+  private instanceAhead(): boolean {
+    const line = this.p.at.line;
+    for (let j = this.i + 1; j < this.t.length && this.t[j].at.line === line; j++) {
+      const t = this.t[j];
+      if (t.k === 'id' && t.v === 'is') return this.t[j + 1]?.k === 'up' && this.t[j + 2]?.v === '=';
+      if (t.v === '=' || t.v === ':=' || t.v === ':') return false;
+    }
+    return false;
+  }
+
+  /** Figure is Shape = then, one per line, the methods' definitions (area f := …); the type reads like the
+   *  classes in a signature (where a is Shape) */
   private instanceDecl(): Item {
-    const at = this.next().at;
-    if (this.p.k !== 'up') this.fail('expected a class name: instance Shape Figure = …');
-    const cls = this.next().v;
+    const at = this.p.at;
     const ty = this.typeAtom();
+    if (!(this.p.k === 'id' && this.p.v === 'is'))
+      this.fail('an instance names one type, then is and the class: Figure is Shape = …');
+    this.next();
+    const cls = this.next().v;
     this.expect('=');
     const defs: Extract<Item, { k: 'def' }>[] = [];
-    for (const m of this.members(`instance ${cls}`)) {
+    for (const m of this.members(`${(ty as { name?: string }).name ?? 'the type'} is ${cls}`)) {
       if (m.k !== 'def') this.fail(`an instance defines the class's methods, like name x := …`, m.at);
       defs.push(m);
     }

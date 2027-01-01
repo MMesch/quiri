@@ -28,15 +28,15 @@ Syntax (part of the language, not library functions)
   class Shape a =                       a class: methods (one per line) and laws that every instance must pass
     area : a -> Num
     law positive x : area x >= 0
-  instance Shape Figure =               an instance: the methods for one type; the class's laws are checked for it
+  Figure is Shape =                     an instance: the methods for one type; the class's laws are checked for it
     area f := match f with | Circle r -> 3.14 * r ^ 2 | Rect w h -> abs (w * h)
-  fmap g c, toList c                  any container (List, Opt, Vec n, your own: instance Mappable T / Foldable T); f a in a type
+  fmap g c, toList c                  any container (List, Opt, Vec n, your own: T is Mappable / T is Foldable); f a in a type
     is a container f of a's: fmap : (a -> b) -> f a -> f b where f is Mappable
   total : List a -> a where a is Additive   classes after the type (Additive a => … too); x + x gives any Additive type,
     x + 1 a number; a class method in a function used at one type runs that type's instance directly
 Vectors: vec [3, 4] : Vec 2 Num; u + v, u - v, 2 * v, v / 2, sum vs; norm v, norm v ^ 2, dot u v (records of numbers add and scale too)
   norm : a -> Num<units a> where a is Normed measures numbers (norm x = abs x), vectors, matrices, records whose fields share units,
-    and your own types (instance Normed T = norm t := …); units a, in any type, are the units of a's numbers; abs is for numbers only
+    and your own types (T is Normed = norm t := …); units a, in any type, are the units of a's numbers; abs is for numbers only
 Records: { x = 1, y = 2 }, r.x, { r with x = 5 } (change), { r with +z = 3 } (add), { r with -z } (remove), { r with x = 5, +w = 1, -z }
 Tables: a list of records; rs.name is its column (map .name rs), so stats.median planets.moons
 Rows: .x is \\r -> r.x (map .name rs); parentheses passed as a function make one: filter (.z > 0 && .sigma > 0) sne,
@@ -86,7 +86,7 @@ export const OPERATOR_HELP: Record<string, string> = {
   '/': 'Num<u> -> Num<v> -> Num<u/v>  (units divide); a vector, matrix or record divided by a number',
   '%': 'Num<u> -> Num<u> -> Num<u>  (remainder)',
   '^': 'Num<u> -> Num -> Num<u^n>  (a power; a literal exponent scales the units)',
-  '++': 'a -> a -> a where a is Combine  (joins text, lists, and your own types with instance Combine T = concatenate …, empty …)',
+  '++': 'a -> a -> a where a is Combine  (joins text, lists, and your own types with T is Combine = concatenate …, empty …)',
   '==': 'a -> a -> Bool',
   '!=': 'a -> a -> Bool',
   '<': 'a -> a -> Bool where a is Ordered  (numbers with the same units, text)',
@@ -117,7 +117,7 @@ export const KEYWORD_HELP: Record<string, string> = {
   resume: 'resume v: continue the handled computation, with v as the answer of the operation',
   class:
     'class C a = methods (one per line, like area : a -> Num) and laws: a family of types that share these methods',
-  instance: 'instance C T = the methods for the type T, one per line; the laws of C are proved or tested for T',
+  is: 'T is C = the methods of class C for the type T, one per line; the laws of C are proved or tested for T (in a type: where a is C)',
   effect: 'effect E = Op : T | Other : T2 declares an effect and its operations, like a type and its constructors',
   import:
     'import m, import m as a, import m (x, y), import m (*): use a library module, or your file m.qi beside the notebook',

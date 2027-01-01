@@ -303,7 +303,7 @@ export class Checker {
             ? own.join(', ')
             : 'no type yet';
         this.err(
-          `${what}: ${ty} is not in class ${c} (its members: ${members}${CLASSES[c] ? '' : `; add one with instance ${c} ${ty.split(' ')[0]} = …`})`,
+          `${what}: ${ty} is not in class ${c} (its members: ${members}${CLASSES[c] ? '' : `; add one with ${ty.split(' ')[0]} is ${c} = …`})`,
           at
         );
       }
@@ -2059,7 +2059,7 @@ export class Checker {
     return { kind: 'class', name: it.name, defines: it.methods.map(m => m.name) };
   }
 
-  /** instance Shape Figure = definitions: checked against the class's method types at Figure (by the session,
+  /** Figure is Shape = definitions: checked against the class's method types at Figure (by the session,
    *  which runs them as ordinary definitions named area@Figure), then against the class's laws */
   private instanceItem(it: Extract<Item, { k: 'instance' }>): ItemResult {
     const ci = this.classes.get(it.cls);
@@ -2071,7 +2071,7 @@ export class Checker {
         it.at
       );
     const head = it.ty.k === 'tcon' ? it.ty.name : undefined;
-    if (!head) this.err(`an instance is for a named type, like instance ${it.cls} Figure`, it.at);
+    if (!head) this.err(`an instance is for a named type, like Figure is ${it.cls} = …`, it.at);
     if (!this.types.has(head)) this.err(`unknown type '${head}'${hintFor(head, [...this.types.keys()])}`, it.at);
     if (it.ty.k === 'tcon' && it.ty.args.some(a => a.k !== 'tvar' && a.k !== 'tsize'))
       this.err(`an instance is for all of ${head}: write its parameters as variables, like ${head} a`, it.at);
@@ -2088,7 +2088,7 @@ export class Checker {
     const missing = ci.methods.filter(m => !defined.has(m.name));
     if (missing.length)
       this.err(
-        `instance ${it.cls} ${head} needs ${missing.map(m => `${m.name} : ${showTypeAst(substTypeAst(m.ty, ci.param, it.ty))}`).join(' and ')}`,
+        `${head} is ${it.cls} needs ${missing.map(m => `${m.name} : ${showTypeAst(substTypeAst(m.ty, ci.param, it.ty))}`).join(' and ')}`,
         it.at
       );
     this.instances.set(it.cls, new Set([...(this.instances.get(it.cls) ?? []), head]));
