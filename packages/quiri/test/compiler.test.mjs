@@ -121,6 +121,27 @@ test('Combine: ++ and empty for text, lists and instances; laws proved for any t
   assert.match(h, /ERROR '\+\+' joins text, lists and types with a Combine instance, not Num \(to add, write \+\)/);
 });
 
+test('higher-kinded classes: Mappable and Foldable over List, Opt, Vec and own types; f a in types', async () => {
+  const [a, b, c, d, e, f, g, h] = await results([
+    'fmap (\\x -> x * 2) [1, 2]',
+    'fmap (\\x -> x + 1) (Some 4)',
+    'incAll xs := fmap (\\x -> x + 1) xs\nincAll (vec [1, 2])',
+    'total xs := sum (toList xs)\ntotal (Some 5)',
+    'type Pair a = Pair a a\ninstance Mappable Pair =\n  fmap g (Pair x y) := Pair (g x) (g y)\ninstance Foldable Pair =\n  toList (Pair x y) := [x, y]\ntotal (incAll (Pair 1 2))',
+    'type Skew a = Skew a a\ninstance Mappable Skew =\n  fmap g (Skew x y) := Skew (g x) y',
+    'type Twice a = Twice a\ninstance Mappable Twice =\n  fmap g (Twice x) := Twice (g (g x))',
+    'fmap (\\x -> x) 3'
+  ]);
+  assert.match(a, /\[2, 4\]/);
+  assert.match(b, /Some 5/);
+  assert.match(c, /incAll : f Num -> f Num where f is Mappable[\s\S]*\[2, 3\]/);
+  assert.match(d, /total : f a -> a where f is Foldable, a is Additive[\s\S]*\b5\b/);
+  assert.match(e, /instance Mappable Pair: the laws of Mappable[\s\S]*\b5$/);
+  assert.match(f, /ERROR/); // y keeps its old type: not a b -> Skew b for every a, b
+  assert.match(g, /ERROR .*less general/);
+  assert.match(h, /ERROR argument of 'fmap': expected f a where f is Mappable, found Num/);
+});
+
 test('errors: positions and suggestions', async () => {
   const [a, b, c] = await results(['1 + "a"', 'r := { length_mm = 1 }\nr.lenght_mm', 'xs := [{ a = 1 }]\nxs.a']);
   assert.match(a, /ERROR right of '\+': expected Num, found Str/);
@@ -540,7 +561,7 @@ test('tap a token to see its type: names, locals, fields, accessors, numbers, te
   assert.match(at('mean ('), /^mean : \(xs : List Num where length xs > 0\) -> Num/);
   assert.match(s.inspectAt('import stats (median)', 8), /^stats : module, summary statistics/);
   assert.match(s.inspectAt('import stats (median)', 16), /^stats\.median : /);
-  assert.match(s.inspectAt('x := "a" ++ "b"', 10), /^\+\+ : Str -> Str -> Str/);
+  assert.match(s.inspectAt('x := "a" ++ "b"', 10), /^\+\+ : a -> a -> a where a is Combine/);
   assert.match(s.inspectAt('y := if true then 1 else 2', 6), /^if: /);
 });
 

@@ -30,6 +30,8 @@ Syntax (part of the language, not library functions)
     law positive x : area x >= 0
   instance Shape Figure =               an instance: the methods for one type; the class's laws are checked for it
     area f := match f with | Circle r -> 3.14 * r ^ 2 | Rect w h -> abs (w * h)
+  fmap g c, toList c                  any container (List, Opt, Vec n, your own: instance Mappable T / Foldable T); f a in a type
+    is a container f of a's: fmap : (a -> b) -> f a -> f b where f is Mappable
   total : List a -> a where a is Additive   classes after the type (Additive a => … too); x + x gives any Additive type,
     x + 1 a number; a class method in a function used at one type runs that type's instance directly
 Vectors: vec [3, 4] : Vec 2 Num; u + v, u - v, 2 * v, v / 2, sum vs; norm v, norm v ^ 2, dot u v (records of numbers add and scale too)

@@ -783,7 +783,14 @@ export class Parser {
       while (this.kind() === 'id' || this.kind() === 'up' || this.is('(') || this.is('{')) args.push(this.typeAtom());
       return { k: 'tcon', name, args };
     }
-    return this.typeAtom();
+    // f a: a type variable applied to types (f stands for a type that takes arguments, like List or Opt)
+    const head = this.typeAtom();
+    if (head.k === 'tvar' && (this.kind() === 'id' || this.kind() === 'up' || this.is('(') || this.is('{'))) {
+      const args: TypeAst[] = [];
+      while (this.kind() === 'id' || this.kind() === 'up' || this.is('(') || this.is('{')) args.push(this.typeAtom());
+      return { k: 'tcon', name: '$app', args: [head, ...args] };
+    }
+    return head;
   }
   /** <kg m^2/s^2>: factors side by side (or with *) multiply; everything after / divides */
   private unitType(): TypeAst {

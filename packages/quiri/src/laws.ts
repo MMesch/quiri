@@ -45,7 +45,16 @@ export async function instance(
     const l = ci.laws[i];
     const law: Extract<Item, { k: 'law' }> = {
       ...l,
-      params: l.params.map((p, j) => (ci.ofClass[i][j] ? { ...p, ty: it.ty } : p))
+      params: l.params.map((p, j) => {
+        const oc = ci.ofClass[i][j];
+        if (oc === true) return { ...p, ty: it.ty };
+        // f a, for an instance of a type that takes arguments (Mappable List): tested on List Num
+        if (typeof oc === 'number' && it.ty.k === 'tcon') {
+          const num = { k: 'tcon' as const, name: 'Num', args: [] };
+          return { ...p, ty: { ...it.ty, args: [...it.ty.args, ...Array.from({ length: oc }, () => num)] } };
+        }
+        return p;
+      })
     };
     // a law that fails is this instance's error: shown at the instance (the law itself is written with the class)
     try {
@@ -146,6 +155,8 @@ export function headOf(ses: Session, v: unknown, method: string): string {
   if (v && typeof v === 'object') {
     const o = v as { $?: unknown; $mat?: boolean; $cx?: boolean };
     if (o.$mat) return 'Matrix';
+    if ((o as { $grid?: unknown }).$grid) return 'Grid';
+    if ((o as { $seq?: unknown }).$seq) return 'Seq';
     if (o.$cx) return 'Complex';
     if (typeof o.$ === 'string') return ses.checker.ctors.get(o.$)?.type ?? o.$;
     return 'record';

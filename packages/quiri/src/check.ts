@@ -118,7 +118,9 @@ export interface ClassInfo {
   param: string;
   methods: { name: string; ty: TypeAst }[];
   laws: Extract<Item, { k: 'law' }>[];
-  ofClass: boolean[][];
+  /** per law, per parameter: of the class's type (true), or f a with f the class's variable (the number of
+   *  arguments: the instance's type applied to that many numbers), else false */
+  ofClass: (boolean | number)[][];
 }
 
 interface ResumeCtx {
@@ -343,6 +345,12 @@ export class Checker {
         case 'tvar':
           return v(a.name, false);
         case 'tcon': {
+          // f a (an applied type variable); once f is replaced by a type (an instance's List), List a
+          if (a.name === '$app') {
+            const [h, ...rest] = a.args;
+            if (h.k === 'tcon' && h.name !== '$app') return go({ ...h, args: [...h.args, ...rest] });
+            return { t: 'con', name: '$app', args: a.args.map(go) };
+          }
           if (a.name === 'Num') return a.args.length === 1 && a.args[0].k === 'tunit' ? numIn(go(a.args[0])) : NUM;
           if (a.name === 'Complex') return a.args.length === 1 && a.args[0].k === 'tunit' ? cxIn(go(a.args[0])) : CX;
           const canon = this.typeNames.get(a.name);
@@ -2046,6 +2054,10 @@ export class Checker {
       const r = this.itemInner(l);
       return (r.paramTypes ?? []).map(t => {
         const p = prune(t);
+        if (p.t === 'con' && p.name === '$app') {
+          const h = prune(p.args[0]);
+          return h.t === 'var' && !!h.v.cls?.has(it.name) ? p.args.length - 1 : false;
+        }
         return p.t === 'var' && !!p.v.cls?.has(it.name);
       });
     });

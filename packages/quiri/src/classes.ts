@@ -12,7 +12,9 @@ export const CLASSES: Record<string, string> = {
   Additive: 'numbers (with any units), vectors, matrices and records of them, and types with an instance: + - and sum',
   Ordered: 'numbers (with any units) and text: < <= > >=, maximum, minimum, and the keys of sortBy',
   Normed: 'numbers, vectors, matrices and records whose numbers share their units, and types with an instance: norm',
-  Combine: 'text, lists and types with an instance: ++ (concatenate) and empty'
+  Combine: 'text, lists and types with an instance: ++ (concatenate) and empty',
+  Mappable: 'List, Opt, Vec n and types with an instance: fmap (map over what is inside)',
+  Foldable: 'List, Opt, Vec n and types with an instance: toList (the values inside, in order)'
 };
 
 classRules.Additive = (t, need) => {
@@ -50,13 +52,22 @@ classRules.Normed = t => {
 const BUILTIN_HEADS: Record<string, string[]> = {
   Additive: ['Num', 'Complex', 'Vec', 'Matrix'],
   Normed: ['Num', 'Complex', 'Vec', 'Matrix'],
-  Combine: ['Str', 'List']
+  Combine: ['Str', 'List'],
+  Mappable: ['List', 'Opt', 'Vec'],
+  Foldable: ['List', 'Opt', 'Vec']
 };
 export const builtinMember = (cls: string, head: string): boolean => !!BUILTIN_HEADS[cls]?.includes(head);
 // ++ joins text and lists (of anything); empty is "" and []
 classRules.Combine = (t: Type) => {
   t = prune(t);
   return t.t === 'con' && (t.name === 'Str' || t.name === 'List');
+};
+// containers: a type that takes its element last (f in f a); Vec n once its size is given
+classRules.Mappable = classRules.Foldable = (t: Type) => {
+  t = prune(t);
+  return (
+    t.t === 'con' && (t.name === 'List' || t.name === 'Opt' ? !t.args.length : t.name === 'Vec' && t.args.length === 1)
+  );
 };
 classRules.Ordered = (t: Type) => {
   t = prune(t);
@@ -72,14 +83,21 @@ classRules.Ordered = (t: Type) => {
 /** The name an instance is found by: a named type's name ('record' for a record), or undefined if not known yet. */
 export function typeHead(t: Type): string | undefined {
   const p = prune(t);
-  return p.t === 'con' ? p.name : p.t === 'rec' ? 'record' : undefined;
+  return p.t === 'con' ? (p.name === '$app' ? undefined : p.name) : p.t === 'rec' ? 'record' : undefined;
 }
+/** f a with f a type variable of the class: the value's whole type is where its instance is found from */
+const appOfClass = (p: Type, cls: string): boolean => {
+  if (p.t !== 'con' || p.name !== '$app') return false;
+  const h = prune(p.args[0]);
+  return h.t === 'var' && !!h.v.cls?.has(cls);
+};
 
 type Step = 'from' | 'to' | number;
 /** Where a class's variable is in a method's type, as steps (into a function's parameter or result, a type's argument). */
 export function pathToClass(t: Type, cls: string): Step[] | undefined {
   const p = prune(t);
   if (p.t === 'var') return p.v.cls?.has(cls) ? [] : undefined;
+  if (appOfClass(p, cls)) return [];
   if (p.t === 'fun') {
     const a = pathToClass(p.from, cls);
     if (a) return ['from', ...a];
@@ -109,7 +127,7 @@ export function dispatchIndex(t: Type, cls: string): number {
   let p = prune(t);
   for (let i = 0; p.t === 'fun'; i++, p = prune(p.to)) {
     const a = prune(p.from);
-    if (a.t === 'var' && a.v.cls?.has(cls)) return i;
+    if ((a.t === 'var' && a.v.cls?.has(cls)) || appOfClass(a, cls)) return i;
   }
   return -1;
 }

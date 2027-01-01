@@ -361,6 +361,14 @@ map describe shapes
 """)
 md("""
 Classes follow PureScript and Haskell, with three differences. Laws are checked, not just written down; there is one instance per type, found from the type's name alone; and `+`, `*` and units stay with the type checker, so `2 * v` keeps the vector's units right. A type of your own can join `Additive` too, with `add` and `negate`, and then `+`, `-` and `sum` work on it.
+
+### Containers: one map for lists, options and vectors
+
+A class can also be about a type that holds values, like `List`, `Opt` or `Vec 3`. In `fmap : (a -> b) -> f a -> f b where f is Mappable`, the `f` stands for such a container, so `f a` is "an `f` of `a`s". `fmap` changes every value inside and keeps the container; `toList` (class `Foldable`) lists the values inside. A function written with them works for every container:
+""")
+code("""
+total xs := sum (toList xs)
+[fmap (\\x -> x * 2) [1, 2, 3], toList (fmap (\\x -> x + 1) (Some 4)), [total (vec [1, 2, 3]), total (Some 5)]]
 """)
 
 md("""

@@ -378,6 +378,13 @@ export class Session {
     // the built-in members of Combine: text and lists (++ is $rt.cat, which calls concatenate for a type of one's own)
     this.env['concatenate@Str'] = (a: string) => (b: string) => a + b;
     this.env['concatenate@List'] = (a: unknown[]) => (b: unknown[]) => a.concat(b);
+    // the built-in members of Mappable and Foldable: lists and vectors are arrays, an option is Some or None
+    const some = (o: { $: string; _0?: unknown }) => o.$ === 'Some';
+    this.env['fmap@List'] = this.env['fmap@Vec'] = (g: (x: unknown) => unknown) => (xs: unknown[]) => xs.map(x => g(x));
+    this.env['fmap@Opt'] = (g: (x: unknown) => unknown) => (o: { $: string; _0?: unknown }) =>
+      some(o) ? { $: 'Some', _0: g(o._0) } : o;
+    this.env['toList@List'] = this.env['toList@Vec'] = (xs: unknown[]) => xs;
+    this.env['toList@Opt'] = (o: { $: string; _0?: unknown }) => (some(o) ? [o._0] : []);
     this.env['empty@Str'] = '';
     this.env['empty@List'] = [];
     // empty where no type is known at run time (code for any Combine type, outside a copy made for one type): a

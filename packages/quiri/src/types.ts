@@ -324,6 +324,11 @@ export function fixSkolems(t: Type): void {
 
 export function prune(t: Type): Type {
   while (t.t === 'var' && t.v.ref) t = t.v.ref;
+  // f a, with f known to be a type that takes arguments (List, or Vec 3): that type applied (List a, Vec 3 a)
+  if (t.t === 'con' && t.name === '$app') {
+    const h = prune(t.args[0]);
+    if (h.t === 'con') return prune({ t: 'con', name: h.name, args: [...h.args, ...t.args.slice(1)] });
+  }
   return t;
 }
 
@@ -410,6 +415,24 @@ export function unify(a: Type, b: Type): void {
   if (isIdx(a) || isIdx(b)) return unifyIdx(a, b);
   if (a.t === 'var') return bind(a.v, b);
   if (b.t === 'var') return bind(b.v, a);
+  if (a.t === 'con' && b.t === 'con' && (a.name === '$app' || b.name === '$app')) {
+    // f a against List Num: f is List, a is Num; against Vec 3 Num: f is Vec 3 (the last arguments match f's)
+    const [x, y] = a.name === '$app' ? [a, b] : [b, a];
+    const xs = x.args.slice(1);
+    if (y.name === '$app') {
+      const ys = y.args.slice(1);
+      if (xs.length !== ys.length) throw new UnifyError(a, b);
+      unify(x.args[0], y.args[0]);
+      xs.forEach((t, i) => unify(t, ys[i]));
+      return;
+    }
+    const k = xs.length,
+      n = y.args.length;
+    if (n < k || y.name === 'Num' || y.name === 'Complex') throw new UnifyError(a, b);
+    unify(x.args[0], { t: 'con', name: y.name, args: y.args.slice(0, n - k) });
+    xs.forEach((t, i) => unify(t, y.args[n - k + i]));
+    return;
+  }
   if (a.t === 'con' && b.t === 'con') {
     if (a.name === b.name && (a.name === 'Num' || a.name === 'Complex'))
       return unify(a.args[0] ?? DIMLESS, b.args[0] ?? DIMLESS);
@@ -640,7 +663,10 @@ export class Printer {
     let s = this.names.get(v);
     if (!s) {
       let k = this.n[kind]++;
-      if (kind === 't') while (k < TYPE_LETTERS.length && this.taken.has(TYPE_LETTERS[k])) k = this.n[kind]++;
+      const used = new Set(this.names.values());
+      if (kind === 't')
+        while (k < TYPE_LETTERS.length && (this.taken.has(TYPE_LETTERS[k]) || used.has(TYPE_LETTERS[k])))
+          k = this.n[kind]++;
       const series = kind === 'u' ? ['u', 'v', 'w'] : kind === 'n' ? ['n', 'm', 'k', 'j'] : [];
       s =
         kind === 't'
@@ -727,7 +753,19 @@ export class Printer {
           return prec >= 2 ? `(${s})` : s;
         }
         if (!t.args.length) return t.name;
-        const s = `${t.name} ${t.args.map(a => this.type(a, 2)).join(' ')}`;
+        if (t.name === '$app') {
+          // f a: a variable that takes arguments is named f, g, h …
+          const h = prune(t.args[0]);
+          if (h.t === 'var' && !this.names.has(h.v)) {
+            const used = new Set(this.names.values());
+            const letter = ['f', 'g', 'h', 'k'].find(l => !used.has(l) && !this.taken.has(l)) ?? `f${this.names.size}`;
+            this.names.set(h.v, letter);
+          }
+        }
+        const s =
+          t.name === '$app'
+            ? t.args.map(a => this.type(a, 2)).join(' ') // f a
+            : `${t.name} ${t.args.map(a => this.type(a, 2)).join(' ')}`;
         return prec > 1 ? `(${s})` : s;
       }
       case 'fun': {

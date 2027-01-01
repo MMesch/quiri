@@ -63,6 +63,11 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- **Higher-kinded types: `Mappable` and `Foldable`.** A type variable can take arguments: `f a` is a container `f`
+  of `a`s. `fmap : (a -> <e> b) -> f a -> <e> f b where f is Mappable` maps over lists, options, vectors and your own
+  types (`instance Mappable Pair = fmap g (Pair x y) := …`, checked against identity and composition); `toList`
+  (`Foldable`) lists the values inside. Functions using them are generic: `total xs := sum (toList xs)` is
+  `f a -> a where f is Foldable, a is Additive`. Variables that take arguments are named f, g, h.
 - **`++` is a class, `Combine`**: it joins text, lists and types of your own (`instance Combine T = concatenate …,
   empty …`), with `empty` as the neutral value; instances are checked against associativity and `empty` changing
   nothing. Functions using it are generic (`concatAll : List a -> a where a is Combine`); `empty` in them is the

@@ -435,6 +435,12 @@ class Combine a =
   law associative x y z : concatenate (concatenate x y) z == concatenate x (concatenate y z)
   law emptyLeft x : concatenate empty x == x
   law emptyRight x : concatenate x empty == x
+class Mappable f =
+  fmap : (a -> <e> b) -> f a -> <e> f b
+  law identity xs : fmap (\\x -> x) xs == xs
+  law composes xs : fmap (\\x -> x * 2) (fmap (\\x -> x + 1) xs) == fmap (\\x -> (x + 1) * 2) xs
+class Foldable f =
+  toList : f a -> List a
 ${BAYES_PRELUDE}`;
 
 /** The runtime library: evaluated once in the page where cells run; returns $rt. */
