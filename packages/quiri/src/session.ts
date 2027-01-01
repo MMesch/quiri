@@ -1309,6 +1309,10 @@ export class Session {
     return assist.inspectAt(this, code, cursor);
   }
 
+  /** How a value was computed, one level of the tree at a time (derive.ts, loaded when first asked) */
+  async derivation(q: import('./derive.js').DerivationQuery) {
+    return (await import('./derive.js')).derivation(this, q);
+  }
   whySteps(name: string): string[] {
     return assist.whySteps(this, name);
   }

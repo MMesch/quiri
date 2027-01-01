@@ -16,6 +16,8 @@ export const KERNEL_INFO = {
   debugger: true,
   supported_features: ['debugger'],
   inline_values: true,
+  // how a value was computed (the debug request derivation), also without a debug session
+  derivation: true,
   banner: `quiri ${VERSION}: a typed functional language with row-typed records and effects, compiled to JavaScript. %help for help.`,
   help_links: [] as { text: string; url: string }[]
 };

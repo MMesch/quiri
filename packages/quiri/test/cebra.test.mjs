@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newSession, run } from './node-session.mjs';
 
-const text = async (s, cells) => (await run(s, cells)).map(({ r, out }) => (r.status === 'error' ? 'ERROR ' + r.evalue : out.join('\n')));
+const text = async (s, cells) =>
+  (await run(s, cells)).map(({ r, out }) => (r.status === 'error' ? 'ERROR ' + r.evalue : out.join('\n')));
 
 test('cebra: a behaviour model of place cells puts nearby positions close together', async () => {
   const s = await newSession();

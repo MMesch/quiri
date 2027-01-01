@@ -251,6 +251,8 @@ export class Debugger {
           return { reply: fail('quiri cells run to the end; set a breakpoint to stop in one'), events };
         case 'inlineValues':
           return { reply: ok(this.inlineValues(a)), events };
+        case 'derivation':
+          return { reply: ok(await this.derivation(a)), events };
         case 'evaluate':
           return { reply: fail('not available: the values are in Variables and beside the lines'), events };
         case 'modules':
@@ -566,6 +568,26 @@ export class Debugger {
           typeof v === 'number' ? (Number.isInteger(v) ? 'int' : 'float') : typeof v === 'boolean' ? 'bool' : undefined;
         return py ? { name: n, value, type: py, variablesReference: 0 } : { name: n, value, variablesReference: 0 };
       });
+  }
+
+  /** derivation: how a value was computed, a level at a time (a long press on a value). Arguments: the value's place
+   *  (source.path or code, and line, column from 1) or a name, or a node of an earlier answer to open. */
+  private async derivation(a: Json): Promise<Json> {
+    const path =
+      String((a.source as Json | undefined)?.path ?? '') || (a.code !== undefined ? pathOf(String(a.code)) : '');
+    const cellId = (a.cellId as string | undefined) ?? (path ? this.cellOf.get(path) : undefined);
+    const r = await this.session.derivation({
+      name: a.name as string | undefined,
+      node: a.node as string | undefined,
+      cellId,
+      line: a.line as number | undefined,
+      column: a.column as number | undefined
+    });
+    // places as the client knows them: the cell's path (as in breakpoints) besides its id
+    const paths = new Map([...this.cellOf].map(([p, id]) => [id, p]));
+    const place = (n: { source?: { cellId: string; line: number } }) =>
+      n.source ? { ...n, source: { path: paths.get(n.source.cellId) ?? '', cellId: n.source.cellId, line: n.source.line } } : n;
+    return { ...(r.root ? { root: place(r.root) } : {}), nodes: r.nodes.map(place) };
   }
 
   /** inlineValues: the cell's values from its last run (or up to the stop, with frameId) */

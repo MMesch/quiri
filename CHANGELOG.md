@@ -63,6 +63,12 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- How a value was computed, as a tree opened one level at a time: the debug request `derivation` (announced as
+  `derivation: true` in the kernel info, answered also without a debug session). A value opens into its definition's
+  steps with their values and the notebook values it used; a call of a notebook function opens into that function's
+  steps with the same arguments (only the outermost call of a recursive function is traced, so each level shows its
+  own values). Pure code is worked out again in a snapshot; values read from outside are not run again. For a long
+  press on a value in jupyterlab-mobile; `derive.ts`, loaded on the first request.
 - The `cebra` module: CEBRA embeddings (Schneider, Lee and Mathis, Nature 2023) trained in the notebook, with the
   reference model (offset10), InfoNCE loss and sampling: `cebra.train` (CEBRA-Time), `cebra.trainWith` (CEBRA-Behavior),
   `cebra.embed`, `cebra.losses`, `cebra.defaults`. On a graphics card (WebGPU or WebGL) it trains with TensorFlow.js,

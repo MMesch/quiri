@@ -147,6 +147,12 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   notebook), `site/test/mobile-debugger.mjs PORT [quiri|quiri-page|xpython]` (jupyterlab-mobile's debugger in a phone
   viewport with touch events: Step through beside a cell, breakpoints, Next, Into, Out, Variables; and its values
   beside lines at desktop size) and `test_debugger` (server).
+  `derivation` (custom, kernel-neutral; `derivation: true` in the kernel info): how a value was computed, a level at a
+  time. Arguments: a place (source.path or code, line, column from 1), a name, or a node id of an earlier reply;
+  reply `{ root?, nodes }`, each node `{ id, label, value, kind, code?, expandable, source?: { path, cellId, line } }`.
+  quiri answers from `derive.ts` (dynamic import): it works a definition out again with codegen's `trace` in a snapshot
+  (as `%why` does), a call with its arguments under another name (so recursion calls the untraced original and only
+  the outermost call is recorded), and leaves out steps the compiler fused away. Tests: `test/derive.test.mjs`.
   `inlineValues` text is the value alone, as is fullText, with the defined name in `name`: the line itself starts with
   the name (`a := x`), so `a = 1` beside it said the name twice. jupyterlab-mobile's spec leaves the text to the kernel.
   Where jupyterlab-mobile shows values in a cell (`.jpm-dbg-value`), quiri's own hints hide (CSS `:has`).
