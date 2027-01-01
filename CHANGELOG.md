@@ -63,6 +63,9 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Type lines no longer repeat a definition's formula: `square x := x * x` shows `square : Num -> Num`, not
+  `square : (x : Num) -> Num where it == x * x`. The prover still knows and uses the formula; what a function asks
+  for still shows, in the short form (`ratio : Num -> (Num != 0) -> Num`). Written signatures show as written.
 - Running a quiri notebook no longer counts as editing it: while its code and text are as they were when it was
   opened or saved, it counts as saved, so closing it after a run asks nothing (the new outputs aren't saved; on a
   JupyterLite site a saved copy would also stay in the browser in place of the published notebook). A real edit asks

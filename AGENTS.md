@@ -39,7 +39,8 @@ While working, run only what the change touches (seconds, not minutes):
 | one notebook | `node notebooks/check.mjs notebooks/content/language/units.ipynb` |
 | the kernels (`packages/jupyter`, `packages/jupyterlite`) | `npm run build`, then `python3 -m pytest -q packages/jupyter/test -k debugger` |
 
-Before calling a change done, the full set: `npm run build`, `npm test`, `npm run lint`,
+Before calling a change done, the full set: `npm run build`, `npm test`, `npm run lint` (its exit code: it is ESLint and
+then Prettier's check, and CI fails on either),
 `npm run check:notebooks`, `npm run check:examples` and `npm run bench` (`--update` only on a full run).
 
 **Size and speed only go down.** `bench/run.mjs` measures bundle sizes (exact; +1% fails; what loads at start

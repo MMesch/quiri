@@ -30,11 +30,8 @@ test('inference: functions, records with rows, variants', async () => {
     'norm p := sqrt (p.x * p.x + p.y * p.y)\nnorm { x = 3, y = 4, z = 9 }',
     'type Shape = Circle Num | Rect Num Num\narea s := match s with\n  | Circle r -> 3 * r * r\n  | Rect w h -> w * h\nmap area [Circle 1, Rect 2 3]'
   ]);
-  assert.match(a, /square : \(x : Num\) -> Num where it == x \* x\n\[text\] \[1, 4, 9\]/);
-  assert.match(
-    b,
-    /norm : \(p : \{ x : Num, y : Num \| r \}\) -> Num where it == sqrt \(p\.x \* p\.x \+ p\.y \* p\.y\)\n\[text\] 5/
-  );
+  assert.match(a, /square : Num -> Num\n\[text\] \[1, 4, 9\]/);
+  assert.match(b, /norm : \{ x : Num, y : Num \| r \} -> Num\n\[text\] 5/);
   assert.match(c, /area : Shape -> Num\n\[text\] \[3, 6\]/);
 });
 
@@ -340,7 +337,7 @@ test('units: inferred, combined, checked; exp needs none', async () => {
   assert.match(fall, /2\.019/);
   assert.match(bad, /ERROR right of '\+': the units m and s differ/);
   assert.match(expBad, /ERROR argument of 'exp': the units 1 \(no units\) and m differ/);
-  assert.match(kin, /kinetic : \(m : Num<u>\) -> \(v : Num<v>\) -> Num<u v\^2> where it == m \* v \^ 2 \/ 2/);
+  assert.match(kin, /kinetic : Num<u> -> Num<v> -> Num<u v\^2>$/m);
   assert.match(planck, /Num<J s>/);
 });
 
@@ -602,17 +599,17 @@ test('inferred facts: what a function needs goes into its type, with the formula
     'down n := if n == 0 then 0 else 1 / n + down (n - 2) ?',
     'positive x := x > 0 ?\nk x := if positive x then 1 / x else 0 ?'
   ]);
-  assert.match(ratio, /ratio : \(a : Num\) -> \(b : Num != 0\) -> Num where it == a \/ b/);
-  assert.match(use, /h : \(x : Num != 2\) -> Num where it == ratio 1 \(x - 2\)/);
+  assert.match(ratio, /ratio : Num -> \(Num != 0\) -> Num$/m);
+  assert.match(use, /h : \(Num != 2\) -> Num$/m);
   assert.match(use, /→ x - 2 != 0[\s\S]*the type of 'h' asks for it[\s\S]*✓ 5 != 2/);
   assert.match(bad, /ERROR 0 != 0 is never true here/);
   assert.match(path, /g : \(Num where it > 0 implies it != 1\) -> Num/);
-  assert.match(stated, /f : \(xs : List a where length it > 1\) -> Num where it == 10 \/ \(length xs - 1\)/);
+  assert.match(stated, /f : \(List a where length it > 1\) -> Num$/m);
   assert.match(stated, /✓ … - 1 != 0[\s\S]*using the fact stated on line 2/); // line 2 of the cell (line 1 is %proofs)
   assert.match(top, /ERROR length \[\] > 1 is never true here \(a stated fact\): this would always fail/);
   assert.match(sig, /✗ b != 0[\s\S]*the signature could ask for it: b != 0/);
   assert.match(rec, /down : Num -> Num$/m); // recursive: checked inside, nothing lifted
-  assert.match(pred, /positive : \(x : Num\) -> Bool where it == \(x > 0\)\nk : Num -> Num$/m);
+  assert.match(pred, /positive : Num -> Bool\nk : Num -> Num$/m);
 });
 
 test('short functions with it, () as a pattern, and handlers that delay their argument', async () => {
@@ -900,7 +897,7 @@ test('+ and * on operands not known yet: decided by the types the item ends with
   ]);
   assert.match(mom, /\[6, 8\]/);
   assert.match(pairs, /\{ e = 4, px = 6 \}/);
-  assert.match(plain, /f : \(x : Num\) -> \(y : Num\) -> Num where it == x \* y \+ 1/);
+  assert.match(plain, /f : Num -> Num -> Num$/m);
 });
 
 test('a section like (2 ^) points to the short function (2 ^ it)', async () => {
@@ -933,7 +930,7 @@ test('norm and dot follow their argument: numbers, vectors, records of one unit;
     absV,
     /ERROR abs takes a number: for the length write norm v; for each element without its sign, vmap abs v/
   );
-  assert.match(gen, /f : \(x : a\) -> Num<units a>.*a is Normed/);
+  assert.match(gen, /f : a -> Num<units a> where a is Normed/);
 });
 
 test('a field of a list of records is its column', async () => {
@@ -959,7 +956,7 @@ test('units a: a class method keeps the units of the type it is used at (Normed)
   assert.match(ty, /norm : \(x : a\) -> Num<units a> >= 0 where a is Normed/);
   assert.match(own, /law nonNegative\n {4}proved/);
   assert.match(use, /norm \(Money \(-3 \* kilogram\)\) : Num<kg>\n\[text\] 3/);
-  assert.match(poly, /twice : \(x : a\) -> Num<units a>.*a is Normed[\s\S]*: Num<kg>\n\[text\] 10/);
+  assert.match(poly, /twice : a -> Num<units a> where a is Normed[\s\S]*: Num<kg>\n\[text\] 10/);
 });
 
 test('? and ?? : a type trace or a spy, at the end or after any step; loads show nothing unless asked', async () => {

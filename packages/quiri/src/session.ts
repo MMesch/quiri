@@ -831,8 +831,14 @@ export class Session {
   }
   /** The type of a definition, with the facts inferred for it when it has no written signature. */
   defLine(name: string, t: Type): string {
-    const inf = this.verifier.inferred.get(name);
-    if (!inf) return this.typeLine(name, t);
+    const inf0 = this.verifier.inferred.get(name);
+    if (!inf0) return this.typeLine(name, t);
+    // a result fact that only says what the body says (it == x * x) is left out of the line: the definition is right
+    // there, and the prover keeps using the fact
+    const r = inf0.result as (Expr & { op?: string; l?: Expr }) | undefined;
+    const restates = r?.k === 'bin' && r.op === '==' && r.l?.k === 'var' && (r.l as { name: string }).name === 'it';
+    const inf = restates ? { ...inf0, result: undefined } : inf0;
+    if (!inf.result && inf.params.every(p => !p.pred)) return this.typeLine(name, t);
     const vars = (e: Expr, out: Set<string>) =>
       JSON.stringify(e, (_, v) => {
         if (v && v.k === 'var') out.add(v.name);
