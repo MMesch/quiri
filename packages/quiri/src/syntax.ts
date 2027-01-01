@@ -895,7 +895,8 @@ export class Parser {
     const t = this.t;
     let j = this.i;
     if (t[j]?.v === '-') j++;
-    if (!(t[j]?.k === 'num' || (t[j]?.k === 'id' && t[j + 1]?.k === 'op' && ['<', '<='].includes(t[j + 1].v)))) return false;
+    if (!(t[j]?.k === 'num' || (t[j]?.k === 'id' && t[j + 1]?.k === 'op' && ['<', '<='].includes(t[j + 1].v))))
+      return false;
     // scan to the comparison on this level: it must be < or <=, followed by a type name
     let depth = 0;
     for (let k = j; k < t.length; k++) {
@@ -1640,7 +1641,8 @@ export class Parser {
       };
       while (!this.is('}')) {
         const nx = this.peek();
-        const word = this.p.k === 'id' && (this.p.v === 'new' || this.p.v === 'set') && ['id', 'up', 'str', 'kw'].includes(nx.k);
+        const word =
+          this.p.k === 'id' && (this.p.v === 'new' || this.p.v === 'set') && ['id', 'up', 'str', 'kw'].includes(nx.k);
         if (word)
           this.fail(
             this.p.v === 'new'
@@ -1672,7 +1674,7 @@ export class Parser {
       const rest: Expr = removed.length ? { k: 'without', base, labels: removed, at } : base;
       return fs.length ? { k: 'with', base: rest, fields: fs, at } : rest;
     }
-    if (this.is('without', 'kw')) this.fail("to remove a field write { r with -field }");
+    if (this.is('without', 'kw')) this.fail('to remove a field write { r with -field }');
     if (this.is('|')) return this.fail('to add a field write { r with +field = ... }');
     return this.fail("expected 'with' after the record");
   }

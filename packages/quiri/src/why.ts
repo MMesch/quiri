@@ -48,9 +48,16 @@ export class Provenance {
     const rest = o.src.replace(/^[^]*?(:=|<-)/, '');
     // a block (locals on their own lines, then the result): the locals, then what it gives
     const lines = /^[ \t]*\n/.test(rest)
-      ? rest.trim().split('\n').map(l => l.trim()).filter(Boolean)
+      ? rest
+          .trim()
+          .split('\n')
+          .map(l => l.trim())
+          .filter(Boolean)
       : [rest.trim()];
-    const text = lines.length > 1 && /:=/.test(lines[0]) ? `${lines.slice(0, -1).join(', ')}, then ${lines[lines.length - 1]}` : lines.join(' ');
+    const text =
+      lines.length > 1 && /:=/.test(lines[0])
+        ? `${lines.slice(0, -1).join(', ')}, then ${lines[lines.length - 1]}`
+        : lines.join(' ');
     return `${o.kind === 'bind' ? '<-' : ':='} ${shorten(text, 90)}`;
   }
 
