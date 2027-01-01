@@ -54,13 +54,19 @@ node packages/quiri/bin/quiri.mjs check examples/wind-tunnel/main.qi   # types, 
 node packages/quiri/bin/quiri.mjs build examples/double-slit/main.qi -o out/double-slit   # an app as a web page
 ```
 
-(quiri also runs in notebooks, which is how its tutorials are written: there are kernels for Jupyter and
-for JupyterLite, in `packages/jupyter` and `packages/jupyterlite`, each with its own README.)
+quiri also runs in notebooks, which is how its tutorials are written. For a JupyterLite site (quiri in the browser,
+with no server):
+
+```sh
+pip install jupyterlite-quiri-kernel
+jupyter lite build
+```
+
+A kernel for Jupyter servers is in `packages/jupyter`; it is not on PyPI yet (see its README).
 
 ## Demo
 
-Once GitHub Pages is turned on for the repository (Settings > Pages > Source: GitHub Actions), every
-push to `main` publishes the demo site:
+Try it in the browser, nothing to install:
 
 - the tutorials, as notebooks that run in the browser: https://mmesch.github.io/quiri/
 - the example apps: https://mmesch.github.io/quiri/apps/

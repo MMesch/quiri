@@ -3,7 +3,7 @@
 All notable changes to quiri are listed here. Versions follow [semantic versioning](https://semver.org);
 before 1.0, a minor version may change the language.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2027-01-01)
 
 The first public version.
 
