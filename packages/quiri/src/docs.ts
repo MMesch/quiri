@@ -1,4 +1,4 @@
-import { LIBRARY_INDEX } from './libs/index.js';
+import { LIBRARY_DOCS } from './libs/docs.js';
 // One line about each library function, for %help MODULE, %find TYPE and completion. A key "module.name"
 // is that module's name; a plain key is a core name. The type comes from the checker, so a line here says
 // only what the function does, not what it takes.
@@ -286,7 +286,7 @@ export const DOCS: Record<string, string> = {
 };
 
 // the help lines of the libraries written in quiri: the comment above each signature
-for (const lib of LIBRARY_INDEX) for (const [n, doc] of Object.entries(lib.docs)) DOCS[`${lib.module}.${n}`] = doc;
+Object.assign(DOCS, LIBRARY_DOCS); // the libraries' help lines (compile-libs.mjs)
 
 /** The line for a name as written (stats.mean, or mean). */
 export function docOf(name: string): string | undefined {

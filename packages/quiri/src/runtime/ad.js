@@ -311,6 +311,7 @@ rt => {
     };
     return g;
   };
+  ar.lift = lift; // for the maths module's functions (runtime/maths.js)
   const f1 = {};
   f1.exp = lift(Math.exp, x => f1.exp(x));
   f1.log = lift(Math.log, x => ar.div(1, x));

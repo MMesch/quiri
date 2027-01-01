@@ -63,6 +63,17 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- A `maths` module for what goes beyond the core's everyday functions: `gamma`, `lgamma`, `digamma`, `beta`, `erf`,
+  `erfc` (about 15 digits), `factorial`, `choose`, `gcd`, `lcm`, `log1p`, `expm1`, `log2`, `cbrt`, `asinh`, `acosh`,
+  `atanh`, `hypot`, `clamp`, `lerp`, `mod`, `sign`, `trunc`, `frac`, `radians`, `degrees`, `tau`, `e`. They carry units
+  and facts (`maths.mod : (a : Num<u>) -> (b : Num<u> > 0) -> 0 <= Num<u> < b`) and derivatives go through them.
+  `sqrt`, `exp`, `sin`, `pi` and the rest stay in the core and are also `maths.exp`, so `maths.( gamma 0.5 + sqrt 2 )`
+  reads as one formula. Written as a library over primitives: nothing of it loads until `import maths`.
+- `%help NAME` finds library functions before their module is imported, and lists every module that has the name
+  (`%help gamma`: the maths function and the bayes distribution). Facts on named parameters print short:
+  `(b : Num > 0)`, `-1 <= Num <= 1`.
+- Libraries are smaller: their help lines load with the help texts instead of at start, and the syntax trees kept for
+  inlining leave out source positions and skip wrappers of primitives (compiled libraries -7%, with maths added).
 - Type lines no longer repeat a definition's formula: `square x := x * x` shows `square : Num -> Num`, not
   `square : (x : Num) -> Num where it == x * x`. The prover still knows and uses the formula; what a function asks
   for still shows, in the short form (`ratio : Num -> (Num != 0) -> Num`). Written signatures show as written.

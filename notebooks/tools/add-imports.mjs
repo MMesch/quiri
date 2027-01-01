@@ -20,6 +20,7 @@ const ORDER = [
   'bayes',
   'lazy',
   'calculus',
+  'maths',
   'tables',
   'ui',
   'gpu',
@@ -40,7 +41,11 @@ for (const path of process.argv.slice(2)) {
   // a name comes from the first module that has it (optics.view, not ui.view); ui is always written ui.…
   const taken = new Set();
   const lines = ORDER.filter(m => !QUALIFIED_ONLY.has(m))
-    .map(m => [m, MODULES[m].names.filter(n => used.has(n) && !taken.has(n) && taken.add(n))])
+    // a module's copies of core names (maths.exp) need no import
+    .map(m => [
+      m,
+      MODULES[m].names.filter(n => !MODULES[m].core?.includes(n) && used.has(n) && !taken.has(n) && taken.add(n))
+    ])
     .filter(([, ns]) => ns.length)
     .map(([m, ns]) => `import ${m} (${ns.join(', ')})`);
   if (lines.length) {

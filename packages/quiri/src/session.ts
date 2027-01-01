@@ -49,7 +49,8 @@ const RUNTIME_FILES: Record<string, () => Promise<{ TEXT: string }>> = {
   gpu: () => import('./runtime/text-gpu.js'),
   ui: () => import('./runtime/text-ui.js'),
   tables: () => import('./runtime/text-tables.js'),
-  cebra: () => import('./runtime/text-cebra.js')
+  cebra: () => import('./runtime/text-cebra.js'),
+  maths: () => import('./runtime/text-maths.js')
 };
 /** Which runtimes a module needs, in order (space reads grids; ui.scene packs space's scenes). */
 export const MODULE_RUNTIMES: Record<string, string[]> = {
@@ -59,7 +60,8 @@ export const MODULE_RUNTIMES: Record<string, string[]> = {
   gpu: ['gpu'],
   ui: ['grids', 'space', 'ui'],
   tables: ['tables'],
-  cebra: ['cebra']
+  cebra: ['cebra'],
+  maths: ['maths']
 };
 /** A built-in whose JavaScript reads one of these runtimes as it is defined (not when called): defined at import. */
 const READS_LATER_RUNTIME = /^\$rt\.(g|b|t|ui|gpu|sp)\b/;
@@ -417,19 +419,22 @@ export class Session {
     // neutral value that ++ leaves out
     this.env.empty = this.rt.EMPTY;
     // the library outside the core lives in modules, under qualified names (stats.mean)
-    for (const [m, { names }] of Object.entries(MODULES))
+    for (const [m, { names, core }] of Object.entries(MODULES))
       if (!FILE_MODULES.has(m))
         for (const n of names) {
           if (this.checker.values.has(qualified(m, n))) continue; // a builtin already named with its module (ui.row: the core has row)
           if (LIBRARY_NAMES.has(qualified(m, n))) continue; // from a library: on the module's first import
           const b = this.checker.values.get(n),
-            q = qualified(m, n);
+            q = qualified(m, n),
+            keep = !!core?.includes(n); // in the core too (maths.exp is exp): copied, not moved
           if (!b) throw new Error(`module ${m}: no '${n}' in the library`);
           this.checker.values.set(q, b);
-          this.checker.values.delete(n);
           this.env[q] = this.env[n];
-          delete this.env[n];
-          this.verifier.rename(n, q);
+          if (!keep) {
+            this.checker.values.delete(n);
+            delete this.env[n];
+          }
+          this.verifier.rename(n, q, keep);
         }
     // what libraries see: the core as it is now (their helpers live apart from the notebook's names)
     this.libScope = Object.assign(Object.create(null), this.env);
@@ -1173,6 +1178,7 @@ export class Session {
       this.loadedLibraries.add(module);
     }
     (await importsLib()).exposeLibrary(this, module, entry.names);
+    this.libCache = undefined; // its names are in scope now: help and %find list them
   }
 
   /** %sourcemaps on (or quiri build --sourcemap): each definition's JavaScript carries a source map to its cell,
@@ -1254,6 +1260,7 @@ export class Session {
       else if (r === 'ui') this.rt.ui = made;
       else if (r === 'tables') this.rt.t = made;
       else if (r === 'cebra') this.rt.cebra = made;
+      else if (r === 'maths') this.rt.m = made;
       this.loadedRuntimes.add(r);
     }
     for (const [n, js] of this.laterBuiltins) {

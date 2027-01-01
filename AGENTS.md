@@ -204,7 +204,8 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 - `libs/<name>/` the libraries written in quiri: `*.qi` source and `lib.json` (`module`, `about`,
   optional `after: [...]`). `compile-libs.mjs` (part of `npm run tsc`) compiles them after tsc into
   generated files (`src/libs/*.ts` and `lib/libs/*.js`, not committed): `index` (module, about, exported
-  names, their help: what a session knows before an import), `files` (module -> dynamic import) and
+  names: what a session knows before an import; their help lines are in `docs` (`libs/docs.ts`), which only the help
+  texts import), `files` (module -> dynamic import) and
   `lib-<module>` (each definition's JavaScript, signatures as written, tree, arity). A library loads on its
   module's first import (`Session.loadLibraries`): its definitions, helpers included, go into `libScope`
   (the core's names as at the end of init), apart from the notebook's names; each import puts the exported
@@ -254,6 +255,11 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   gradient). Software graphics (SwiftShader) count as no card; `globalThis.quiriCebraEngine = 'gpu'|'cpu'` forces one.
   Both engines gave the same loss (4.11476 and 4.11484) on the notebook's data. Long training breathes and sees Stop
   through `rt.out.breathe` and `rt.out.stopped`. Model values have the opaque type `Cebra`.
+- `maths.ts` and `libs/maths` the maths module: a library (`maths.qi`, each export a wrapper of a primitive in its
+  lib.json) over `runtime/maths.js` (Lanczos gamma, series and continued-fraction erf, digamma; each one-argument
+  function lifted with `rt.ar.lift` so derivatives go through). A module's `core` field (MODULES) lists core names it
+  also offers: the session copies them to `maths.exp` instead of moving them, and help, %find and import listings
+  leave the copies out.
 - `gpu.ts` the GPU built-ins; its runtime (`rt.gpu`: device, buffer pool, resident results, error
   scope) is `runtime/gpu.js`.
 - `bin/quiri.mjs` the command line: run, check, build (`--sourcemap`, `--general` reach the page as

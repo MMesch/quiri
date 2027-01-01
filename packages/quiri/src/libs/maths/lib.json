@@ -1,0 +1,118 @@
+{
+  "module": "maths",
+  "about": "more mathematics: gamma, lgamma, digamma, beta, erf, erfc, factorial, choose, gcd, lcm, log1p, expm1, log2, cbrt, asinh, acosh, atanh, hypot, clamp, lerp, mod, sign, trunc, frac, radians, degrees, tau, e (and the core's sqrt, exp, sin, … as maths.sqrt, …)",
+  "primitives": {
+    "primGamma": {
+      "type": "Num -> Num",
+      "js": "x=>$rt.m.gamma(x)"
+    },
+    "primLgamma": {
+      "type": "(Num > 0) -> Num",
+      "js": "x=>$rt.m.lgamma(x)"
+    },
+    "primDigamma": {
+      "type": "Num -> Num",
+      "js": "x=>$rt.m.digamma(x)"
+    },
+    "primBeta": {
+      "type": "(Num > 0) -> (Num > 0) -> Num > 0",
+      "js": "a=>b=>$rt.m.beta(a,b)"
+    },
+    "primErf": {
+      "type": "Num -> Num where it >= 0 - 1 && it <= 1",
+      "js": "x=>$rt.m.erf(x)"
+    },
+    "primErfc": {
+      "type": "Num -> Num where it >= 0 && it <= 2",
+      "js": "x=>$rt.m.erfc(x)"
+    },
+    "primFactorial": {
+      "type": "(Num >= 0) -> Num >= 1",
+      "js": "x=>$rt.m.factorial(x)"
+    },
+    "primChoose": {
+      "type": "(Num >= 0) -> (Num >= 0) -> Num >= 0",
+      "js": "n=>k=>$rt.m.choose(n,k)"
+    },
+    "primGcd": {
+      "type": "Num -> Num -> Num >= 0",
+      "js": "a=>b=>$rt.m.gcd(a,b)"
+    },
+    "primLcm": {
+      "type": "Num -> Num -> Num >= 0",
+      "js": "a=>b=>$rt.m.lcm(a,b)"
+    },
+    "primLog1p": {
+      "type": "(x : Num where x > 0 - 1) -> Num",
+      "js": "x=>$rt.m.log1p(x)"
+    },
+    "primExpm1": {
+      "type": "Num -> Num where it > 0 - 1",
+      "js": "x=>$rt.m.expm1(x)"
+    },
+    "primLog2": {
+      "type": "(Num > 0) -> Num",
+      "js": "x=>$rt.m.log2(x)"
+    },
+    "primCbrt": {
+      "type": "Num<u^3> -> Num<u>",
+      "js": "x=>$rt.m.cbrt(x)"
+    },
+    "primAsinh": {
+      "type": "Num -> Num",
+      "js": "x=>$rt.m.asinh(x)"
+    },
+    "primAcosh": {
+      "type": "(Num >= 1) -> Num >= 0",
+      "js": "x=>$rt.m.acosh(x)"
+    },
+    "primAtanh": {
+      "type": "(x : Num where x > 0 - 1 && x < 1) -> Num",
+      "js": "x=>$rt.m.atanh(x)"
+    },
+    "primHypot": {
+      "type": "Num<u> -> Num<u> -> Num<u> >= 0",
+      "js": "a=>b=>$rt.m.hypot(a,b)"
+    },
+    "primClamp": {
+      "type": "(lo : Num<u>) -> (hi : Num<u> where hi >= lo) -> Num<u> -> Num<u> where it >= lo && it <= hi",
+      "js": "lo=>hi=>x=>$rt.m.clamp(lo,hi,x)"
+    },
+    "primLerp": {
+      "type": "Num<u> -> Num<u> -> Num -> Num<u>",
+      "js": "a=>b=>t=>$rt.m.lerp(a,b,t)"
+    },
+    "primMod": {
+      "type": "(a : Num<u>) -> (b : Num<u> where b > 0) -> Num<u> where it >= 0 && it < b",
+      "js": "a=>b=>$rt.m.mod(a,b)"
+    },
+    "primSign": {
+      "type": "Num<u> -> Num where it >= 0 - 1 && it <= 1",
+      "js": "x=>$rt.m.sign(x)"
+    },
+    "primTrunc": {
+      "type": "Num -> Num",
+      "js": "x=>$rt.m.trunc(x)"
+    },
+    "primFrac": {
+      "type": "Num -> Num where it >= 0 && it < 1",
+      "js": "x=>$rt.m.frac(x)"
+    },
+    "primRadians": {
+      "type": "Num -> Num",
+      "js": "x=>$rt.m.radians(x)"
+    },
+    "primDegrees": {
+      "type": "Num -> Num",
+      "js": "x=>$rt.m.degrees(x)"
+    },
+    "primTau": {
+      "type": "Num where it > 6.28 && it < 6.29",
+      "js": "2*Math.PI"
+    },
+    "primE": {
+      "type": "Num where it > 2.71 && it < 2.72",
+      "js": "Math.E"
+    }
+  }
+}

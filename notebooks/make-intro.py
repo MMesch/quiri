@@ -176,10 +176,11 @@ The long form is still needed when a function works with two rows at once, a row
 md("""
 ## Modules
 
-Everything so far is in the **core**, which is always there: numbers, lists, text, records, `Opt`, printing. The rest of the library lives in **modules**, and a notebook says which ones it uses, so a reader can tell where each name comes from:
+Everything so far is in the **core**, which is always there: numbers and the everyday functions on them (`sqrt`, `exp`, `log`, `sin`, `cos`, `pi`, …), lists, text, records, `Opt`, printing. The rest of the library lives in **modules**, and a notebook says which ones it uses, so a reader can tell where each name comes from:
 
 | module | for |
 |---|---|
+| `maths` | beyond the everyday functions: `gamma`, `erf`, `factorial`, `choose`, `log1p`, `hypot`, `clamp`, `mod`, `tau` … |
 | `stats` | `mean`, `median`, `sd`, `quantile`, `correlation` … |
 | `frames` | tables from files: `readCsv`, `readColumns`, `rows`, `columns`, Apache Arrow |
 | `chart` | `plot` and its layers, titles, axes |
@@ -198,6 +199,13 @@ import chart (*)
 """)
 code("""
 stats.median planets.moons
+""")
+md("""
+`maths` also offers the core's everyday functions under its name, so `maths.( gamma 0.5 ^ 2 + sqrt 2 )` reads as one formula from one place: inside `maths.( … )` every name of the module is at hand without its prefix.
+""")
+code("""
+import maths
+maths.( gamma 0.5 ^ 2 + sqrt 2 )
 """)
 md("""
 ## Charts

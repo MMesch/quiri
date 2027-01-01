@@ -76,7 +76,7 @@ test('bounds on types: written and printed as Num > 0 and 0 < Num <= 1; units at
     s
   );
   assert.match(a, /half : \(n : Num > 0\) -> Num > 0/);
-  assert.match(b, /fit : \(om : 0 < Num <= 1\) -> \(x : Num where x > om\) -> Num/);
+  assert.match(b, /fit : \(om : 0 < Num <= 1\) -> \(x : Num > om\) -> Num/);
   assert.match(c, /ERROR 2 > 0 && 2 <= 1 is never true here \(argument 1 of 'fit'\)/);
   assert.match(d, /long : \(d : Num<m> > 2 m\) -> Num<m>|long : \(d : Num<m> > 2 \* meter\) -> Num<m>/);
   assert.match(e, /inv : \(Num != 0\) -> Num/);

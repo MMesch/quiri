@@ -20,6 +20,13 @@ export async function magic(ses: Session, magicLine: string, rest: string, out: 
       // %help stats: the module's library, if it has one, so its types can be shown before an import
       const what = arg.trim();
       if (MODULES[what]) await ses.loadLibraries(what);
+      else if (what) {
+        // %help stats.mean or %help mean: the libraries that have the name, loaded so their types show
+        const base = what.includes('.') ? what.slice(what.indexOf('.') + 1) : what;
+        for (const l of LIBRARY_INDEX)
+          if (l.names.includes(base) && (!what.includes('.') || what.startsWith(l.module + '.')))
+            await ses.loadLibraries(l.module);
+      }
       out.log(what ? ses.helpFor(what) : help.HELP, 'stdout');
       break;
     }

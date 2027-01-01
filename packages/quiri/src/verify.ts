@@ -203,8 +203,17 @@ export function showType(t: TypeAst, prec = 0): string {
       return `{ ${t.fields.map(([l, ft]) => `${l} : ${showType(ft)}`).join(', ')}${t.tail ? ` | ${t.tail}` : ''} }`;
     case 'tref':
       return paren(boundedType(showType(t.base, 2), showExpr(t.pred)), 0);
-    case 'tbind':
+    case 'tbind': {
+      // (b : Num where b > 0) reads (b : Num > 0): a fact about the parameter alone, in the short form
+      if (t.ty.k === 'tref') {
+        const pred = showExpr(t.ty.pred);
+        if (!/\bit\b/.test(pred) && new RegExp(`\\b${t.name}\\b`).test(pred)) {
+          const short = boundedType(showType(t.ty.base, 2), pred.replace(new RegExp(`\\b${t.name}\\b`, 'g'), 'it'));
+          if (!short.includes(' where ')) return `(${t.name} : ${short})`;
+        }
+      }
       return `(${t.name} : ${showType(t.ty)})`;
+    }
     case 'tcls': {
       // the classes after the type (as the checker prints them): … where a is Additive and Ordered, b is Shaped
       const vs = [...new Set(t.cls.map(([, v]) => v))];

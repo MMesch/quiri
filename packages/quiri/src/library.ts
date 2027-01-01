@@ -27,15 +27,14 @@ export interface CompiledLibrary {
   primitives?: Record<string, string>;
 }
 
-/** What a session knows of a library before it is imported (libs/index.ts): its module's names and help.
+/** What a session knows of a library before it is imported (libs/index.ts): its module's names (their help lines
+ *  are in libs/docs.ts, loaded with the help texts).
  *  The library itself (libs/<module>.ts) is loaded on the module's first import. */
 export interface LibraryIndexEntry {
   module: string;
   about: string;
   /** the exported names, in order */
   names: string[];
-  /** help line per exported name */
-  docs: Record<string, string>;
   /** libraries to load first (lib.json "after") */
   after?: string[];
 }

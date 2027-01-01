@@ -13,13 +13,14 @@ import { BAYES_NAMES, CEBRA_NAMES, SPACE_NAMES, UI_NAMES } from './builtin-names
 import type { Expr, Item, Pat, Pos } from './syntax.js';
 import { QuiriError } from './syntax.js';
 import { AD_NAMES } from './ad.js';
+import { MATHS_CORE, MATHS_NAMES } from './maths.js';
 import { TABLE_NAMES } from './tables.js';
 import { GPU_NAMES } from './gpu.js';
 import { LIBRARY_INDEX } from './libs/index.js';
 
 export const MODULES: Record<
   string,
-  { about: string; names: string[]; types?: string[]; hidden?: Record<string, string> }
+  { about: string; names: string[]; types?: string[]; hidden?: Record<string, string>; core?: string[] }
 > = {
   frames: {
     about: 'tables from files: CSV, columns, Apache Arrow',
@@ -183,6 +184,12 @@ export const MODULES: Record<
       'probabilistic models: distributions, Sample and Factor, inference (enumerate, importance, rejection, mh, smc)',
     names: BAYES_NAMES
   },
+  maths: {
+    about:
+      "more mathematics: gamma, lgamma, digamma, beta, erf, erfc, factorial, choose, gcd, lcm, log1p, expm1, log2, cbrt, asinh, acosh, atanh, hypot, clamp, lerp, mod, sign, trunc, frac, radians, degrees, tau, e (and the core's sqrt, exp, sin, … under maths. too)",
+    names: MATHS_NAMES,
+    core: MATHS_CORE
+  },
   calculus: {
     about: 'exact derivatives of quiri functions (automatic differentiation): derivative, gradient, minimize',
     names: AD_NAMES
@@ -217,14 +224,16 @@ export const MODULES: Record<
 for (const lib of LIBRARY_INDEX) {
   const own = lib.names;
   const builtIn = (MODULES[lib.module]?.names ?? []).filter(n => !own.includes(n));
-  MODULES[lib.module] = { about: lib.about, names: [...builtIn, ...own] };
+  MODULES[lib.module] = { ...MODULES[lib.module], about: lib.about, names: [...builtIn, ...own] };
 }
 /** names that come from a library (loaded on the module's first import), as module.name */
 export const LIBRARY_NAMES = new Set(LIBRARY_INDEX.flatMap(l => l.names.map(n => `${l.module}.${n}`)));
 
 /** module of each member */
 export const MODULE_OF = new Map<string, string>(
-  Object.entries(MODULES).flatMap(([m, { names }]) => names.map(n => [n, m] as [string, string]))
+  Object.entries(MODULES).flatMap(([m, { names, core }]) =>
+    names.filter(n => !core?.includes(n)).map(n => [n, m] as [string, string])
+  )
 );
 export const qualified = (module: string, name: string) => `${module}.${name}`;
 /** a qualified name's own name: stats.mean -> mean */

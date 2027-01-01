@@ -75,6 +75,9 @@ Modules (import them):
   tables  summarise .species (\\rows -> { n = length rows }) t, tally .island t, innerJoin .id a b, describe t
   space   3D views to turn: scene [points3 .x .y .z rs, path3, surface f x0 x1 y0 y1, mesh m, isosurface level grid] |> palette "inferno"
   ui      apps: ui.app { init, update, view } with ui.page, ui.slider, ui.choose, ui.stat, ui.view, ui.card …; ui.program for commands
+  maths   beyond the core's sqrt, exp, log, sin …: maths.gamma, lgamma, digamma, beta, erf, erfc, factorial, choose, gcd, lcm,
+          log1p, expm1, log2, cbrt, asinh, acosh, atanh, hypot, clamp lo hi x, lerp a b t, mod a b, sign, trunc, frac,
+          radians, degrees, tau, e; maths.( gamma 0.5 + sqrt 2 ) for a formula from one place
   calculus  exact derivatives of any quiri function: derivative f x : Num<v/u> for f : Num<u> -> Num<v>;
           derivative (derivative f) x; gradient f [x, y]; minimize f [x0, y0] (BFGS)
 Facts in types: (d : Num != 0), (p : 0 < Num <= 1), (xs : List Num where length xs > 0); bounds on the type, anything else after where

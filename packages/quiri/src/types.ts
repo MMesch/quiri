@@ -878,7 +878,10 @@ export const show = (t: Type): string => new Printer().scan(t).type(t);
  *  two comparisons of it with something that does not mention it (Num > 0, 0 < Num <= 1, Num != 0), otherwise
  *  T where P (an equality too: Num where it == x * y reads better than Num == x * y). */
 export function boundedType(base: string, pred: string): string {
-  const parts = pred.split(' && ').map(p => /^it (>=|<=|!=|>|<) (.+)$/.exec(p.trim()));
+  // a bound written 0 - 1 (as facts write negative numbers) reads -1
+  const parts = pred
+    .split(' && ')
+    .map(p => /^it (>=|<=|!=|>|<) (.+)$/.exec(p.trim().replace(/^(it \S+ )0 - (\d[\d.e]*)$/, '$1-$2')));
   if (parts.every(m => m && !/\bit\b/.test(m[2]) && !/ (\|\||&&|implies) /.test(m[2]))) {
     const ms = parts as RegExpExecArray[];
     if (ms.length === 1) return `${base} ${ms[0][1]} ${ms[0][2]}`;

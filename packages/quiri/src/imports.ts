@@ -80,12 +80,12 @@ export async function importModule(
   // import chart (*) under %types on: the names on one line (all their types only when asked with ?)
   if (it.names === '*' && !asked) {
     out.log(
-      `${it.module}: ${mod.about}; ${names.length} names: ${names.join(', ')} (end the import with ? for their types)\n`,
+      `${it.module}: ${mod.about}; ${names.length} names: ${names.filter(n => !mod.core?.includes(n)).join(', ')} (end the import with ? for their types)\n`,
       'stdout'
     );
     return;
   }
-  const shown = names.length ? names : mod.names;
+  const shown = names.length ? names : mod.names.filter(n => !mod.core?.includes(n)); // not the core's copies (maths.exp)
   const typeOf = (n: string) =>
     (ses.inspect(names.length ? n : qualified(it.module, n))?.replace(`${it.module}.`, `${it.alias}.`) ?? n).split(
       '\n'
@@ -303,6 +303,11 @@ export async function compileLibrary(
   ses.captureGen = (name, body) => bodies.set(name, body);
   const r = await ses.run(src, SILENT).finally(() => (ses.captureGen = undefined));
   if (r.status === 'error') throw new Error(`library ${module}: ${r.traceback.join('\n')}`);
+  const usesPrimitive = (d: Item) => {
+    if (d.k !== 'def') return false;
+    const fv = freeVars(d.body, new Set(d.params.map(p => (p as { name: string }).name)));
+    return !fv || [...fv].some(v => v in primitives);
+  };
   const items = [...bodies].map(([name, body]) => {
     const s = sigs.get(name);
     const d = ses.inlineAsts.get(name);
@@ -311,7 +316,8 @@ export async function compileLibrary(
       name,
       body,
       ...(s ? { sig: s.sig, doc: s.doc } : {}),
-      ...(d && inlinable(d) ? { ast: d } : {}),
+      // a tree for inlining, unless its body calls a primitive: a notebook cannot reach those, so it is never inlined
+      ...(d && inlinable(d) && !usesPrimitive(d) ? { ast: d } : {}),
       ...(arity !== undefined ? { arity } : {})
     };
   });
@@ -337,9 +343,24 @@ function nodes(v: unknown): number {
   return n;
 }
 
+/** A library's stored syntax trees come without source positions (compile-libs.mjs): each node gets line 0 back,
+ *  once, since code that reads a tree expects one. */
+function withPositions(lib: CompiledLibrary): void {
+  const at = { line: 0, col: 0 };
+  const walk = (v: unknown): void => {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v)) return v.forEach(walk);
+    const o = v as Record<string, unknown>;
+    if (typeof o.k === 'string' && !o.at) o.at = at;
+    for (const x of Object.values(o)) if (x && typeof x === 'object' && x !== at) walk(x);
+  };
+  for (const it of lib.items) if (it.ast && !(it.ast as { at?: unknown }).at) walk(it.ast);
+}
+
 /** Load a compiled library: each definition's value from its JavaScript; the exported names' types
  *  from their signatures, as for built-ins. */
 export function loadLibrary(ses: Session, lib: CompiledLibrary): void {
+  withPositions(lib);
   for (const [name, js] of Object.entries(lib.primitives ?? {}))
     ses.env[name] = ses.realm.fn(['$rt'], `return ${js}`)(ses.rt);
   for (const it of lib.items) {
@@ -356,6 +377,7 @@ export function loadLibrary(ses: Session, lib: CompiledLibrary): void {
 /** A compiled library's definitions, evaluated into scope (the session's libScope): its helpers stay there,
  *  apart from the notebook's names. Types and inlining are set up per exported name by exposeLibrary. */
 export function loadLibraryInto(ses: Session, lib: CompiledLibrary, scope: Record<string, unknown>): void {
+  withPositions(lib);
   for (const [name, js] of Object.entries(lib.primitives ?? {}))
     scope[name] = ses.realm.fn(['$rt'], `return ${js}`)(ses.rt);
   for (const it of lib.items) {

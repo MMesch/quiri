@@ -108,7 +108,8 @@ export function complete(
 /** Every library function: the core's, then each module's (qualified, as stats.mean). */
 export function libNames(ses: Session): { name: string; module?: string }[] {
   if (ses.libCache) return ses.libCache;
-  const inModule = new Set(Object.values(MODULES).flatMap(m => m.names));
+  // a module's copies of core names (maths.exp) are listed as the core's
+  const inModule = new Set(Object.values(MODULES).flatMap(m => m.names.filter(n => !m.core?.includes(n))));
   const core = [...BUILTINS.map(b => b[0]), ...Object.keys(helpTexts()?.docs.DOCS ?? {})].filter(
     n =>
       !n.includes('.') &&
@@ -119,6 +120,7 @@ export function libNames(ses: Session): { name: string; module?: string }[] {
   );
   const mods = Object.entries(MODULES).flatMap(([m, d]) =>
     d.names
+      .filter(n => !d.core?.includes(n))
       .map(n => ({ name: qualified(m, n), module: m }))
       .filter(x => ses.checker.values.get(x.name)?.kind === 'value')
   );
@@ -238,7 +240,10 @@ export function libLine(ses: Session, n: string, module?: string): string {
 export function helpFor(ses: Session, what: string): string {
   const mod = MODULES[what];
   if (mod) {
-    const names = mod.names.map(n => qualified(what, n)).filter(n => schemeOfName(ses, n));
+    const names = mod.names
+      .filter(n => !mod.core?.includes(n)) // the core's copies (maths.exp) are listed with the core
+      .map(n => qualified(what, n))
+      .filter(n => schemeOfName(ses, n));
     const groups = new Map<string, string[]>();
     for (const n of names) {
       let t = prune(schemeOfName(ses, n)!.type),
@@ -286,8 +291,11 @@ export function helpFor(ses: Session, what: string): string {
       .join('\n\n');
     return `${what}: ${mod.about}${isImported(ses, what) ? '' : `\n(import ${what} (*) to use these names directly, or import ${what} and write ${what}.name)`}\n\n${body}\n\n%find TYPE lists the functions of every module that fit a type: %find View -> View\n`;
   }
-  const lib = libNames(ses).find(l => l.name === what || l.name.endsWith(`.${what}`));
-  if (lib) return libLine(ses, lib.name, lib.module).trimStart() + '\n';
+  // the name itself, or every module that has it (gamma: the maths function and the bayes distribution)
+  const all = libNames(ses),
+    exact = all.find(l => l.name === what),
+    hits = exact ? [exact] : all.filter(l => l.name.endsWith(`.${what}`));
+  if (hits.length) return hits.map(l => libLine(ses, l.name, l.module).trimStart()).join('\n') + '\n';
   return `%help: '${what}' is not a module or a library function. The modules: ${Object.keys(MODULES).join(', ')}.\n%help alone shows the whole language; %find TYPE finds functions by their type.\n`;
 }
 
