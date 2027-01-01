@@ -8,7 +8,7 @@ import { newSession } from './node-session.mjs';
 const o = { log() {}, display() {} };
 const lines = async (s, q, depth = 0, out = []) => {
   const r = await s.derivation(q);
-  if (r.root) out.push(`${r.root.label} = ${r.root.value}`);
+  if (r.root && !q.node) out.push(`${r.root.label} = ${r.root.value}`);
   for (const n of r.nodes) {
     out.push(
       `${'  '.repeat(depth + 1)}${n.label} = ${n.value}${n.source ? ' @' + n.source.cellId + ':' + n.source.line : ''}`
@@ -24,8 +24,9 @@ test('derivation: steps with their values, into a function of another cell, and 
   await s.execute('ball := { name = "ball", mass = 0.45, vel = vec [3, 4] }', o, { cellId: 'b' });
   await s.execute('fast := speed ball * 2\nslow := fast / 4', o, { cellId: 'c' });
   const t = (await lines(s, { cellId: 'c', line: 1, column: 2 })).map(l => l.trimStart());
-  assert.deepEqual(t.slice(0, 3), ['fast = 10', 'speed ball = 5', 'inside speed = 5 @a:1']);
-  assert.ok(t[3].startsWith('p = { name = "ball"'));
+  // a call opens straight onto its inside; a tap on it goes to the function (its cell and line)
+  assert.deepEqual(t.slice(0, 2), ['fast = 10', 'speed ball = 5 @a:1']);
+  assert.ok(t[2].startsWith('p = { name = "ball"'));
   assert.ok(t.includes('p.vel = [3, 4]'));
   assert.ok(t.includes('ball = { name = "ball", mass = 0.45, vel = [3, 4] } @b:1'));
   // a name under the finger (column) wins over the name the line defines
@@ -37,7 +38,7 @@ test('derivation: a recursive call shows its own values, not those of an inner c
   const s = await newSession();
   await s.execute('fib n := if n < 2 then n else fib (n - 1) + fib (n - 2)\nf10 := fib 10', o, { cellId: 'd' });
   const t = (await lines(s, { name: 'f10' })).map(l => l.trimStart());
-  const i = t.indexOf('inside fib = 55 @d:1');
+  const i = t.indexOf('fib 10 = 55 @d:1');
   assert.deepEqual(t.slice(i + 1, i + 4), ['n = 10', 'n < 2 = false', 'fib (n - 1) + fib (n - 2) = 55']);
 });
 
@@ -73,8 +74,26 @@ test(
     assert.match(r.body.root.source.path, /\.py$|\.qi$|\d+/);
     const call = r.body.nodes[0];
     assert.equal(call.label, 'double 21');
-    const inside = (await req({ node: call.id })).body.nodes.find(n => n.kind === 'call');
-    const steps = (await req({ node: inside.id })).body.nodes.map(n => `${n.label} = ${n.value}`);
+    const steps = (await req({ node: call.id })).body.nodes.map(n => `${n.label} = ${n.value}`);
     assert.deepEqual(steps, ['x = 21']);
   }
 );
+
+test("derivation: a block's locals are named steps", async () => {
+  const s = await newSession();
+  await s.execute('twice v :=\n  w := v * 2\n  w\nb := twice 1 + 40', o, { cellId: 'f' });
+  const t = (await lines(s, { name: 'b' })).map(l => l.trimStart());
+  assert.deepEqual(t.slice(0, 4), ['b = 42', 'twice 1 = 2 @f:1', 'v = 1', 'w = 2']);
+  const call = (await s.derivation({ name: 'b' })).nodes[0];
+  const w = (await s.derivation({ node: call.id })).nodes.find(n => n.label === 'w');
+  assert.equal(w.code, ':= v * 2');
+});
+
+test('derivation: an opened node comes back as root with its children', async () => {
+  const s = await newSession();
+  await s.execute('twice v := v * 2\nb := twice 1 + 40', o, { cellId: 'g' });
+  const call = (await s.derivation({ name: 'b' })).nodes[0];
+  const r = await s.derivation({ node: call.id });
+  assert.equal(r.root?.id, call.id);
+  assert.equal(r.root?.label, 'twice 1');
+});

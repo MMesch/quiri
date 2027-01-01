@@ -14,6 +14,7 @@
 //
 // Node ids: v:<name> a notebook value; s:<n> a step worked out earlier; c:<n> the inside of a call.
 import { genItem } from './codegen.js';
+import { bodyText } from './why.js';
 import { showExpr } from './verify.js';
 import { Printer, prune } from './types.js';
 import { rowExpressions } from './rows.js';
@@ -50,6 +51,8 @@ interface Step {
   children: Step[];
   /** a call of a notebook function with all its arguments: the function and its arguments' step ids */
   call?: { fn: string; args: number[] };
+  /** the value of a local (s := … in a block, let s = … in): shown as s = value, with its code */
+  local?: string;
 }
 interface Worked {
   steps: Step[];
@@ -58,24 +61,37 @@ interface Worked {
 type Entry = { worked: Worked; step: Step } | { fn: string; args: unknown[] };
 
 const MAX_STEPS = 60;
-const caches = new WeakMap<Session, { entries: Map<string, Entry>; next: number }>();
+type Cache = { entries: Map<string, Entry>; next: number; shown: Map<string, DerivationNode> };
+const caches = new WeakMap<Session, Cache>();
 
-export async function derivation(ses: Session, q: DerivationQuery): Promise<{ root?: DerivationNode; nodes: DerivationNode[] }> {
+export async function derivation(
+  ses: Session,
+  q: DerivationQuery
+): Promise<{ root?: DerivationNode; nodes: DerivationNode[] }> {
   let cache = caches.get(ses);
-  if (!cache) caches.set(ses, (cache = { entries: new Map(), next: 0 }));
+  if (!cache) caches.set(ses, (cache = { entries: new Map(), next: 0, shown: new Map() }));
   const D = new Deriver(ses, cache);
-  if (q.node) return { nodes: D.children(q.node) };
+  const keep = (r: { root?: DerivationNode; nodes: DerivationNode[] }) => {
+    for (const n of r.root ? [r.root, ...r.nodes] : r.nodes) cache!.shown.set(n.id, n);
+    return r;
+  };
+  // a node opened: its children, and the node itself as root (clients may expect one with every answer)
+  if (q.node) {
+    const root = cache.shown.get(q.node) ?? (q.node.startsWith('v:') ? D.valueNode(q.node.slice(2)) : undefined);
+    return keep({ ...(root ? { root } : {}), nodes: D.children(q.node) });
+  }
   const name = q.name ?? D.nameAt(q.cellId, q.line, q.column);
   if (!name || !ses.why.has(name)) return { nodes: [] };
   // a new question: the steps worked out for earlier ones are not needed any more
   cache.entries.clear();
-  return { root: D.valueNode(name), nodes: D.children('v:' + name) };
+  cache.shown.clear();
+  return keep({ root: D.valueNode(name), nodes: D.children('v:' + name) });
 }
 
 class Deriver {
   constructor(
     private ses: Session,
-    private cache: { entries: Map<string, Entry>; next: number }
+    private cache: Cache
   ) {}
 
   private show(v: unknown): string {
@@ -101,7 +117,9 @@ class Deriver {
     if (!rec || !line) return undefined;
     const text = rec.code.split('\n')[line - 1] ?? '';
     if (column !== undefined) {
-      const t = lex(text, 0, { tolerant: true }).find(x => x.k === 'id' && x.at.col <= column && column <= x.at.col + x.v.length);
+      const t = lex(text, 0, { tolerant: true }).find(
+        x => x.k === 'id' && x.at.col <= column && column <= x.at.col + x.v.length
+      );
       if (t && this.ses.why.has(t.v)) return t.v;
     }
     const m = /^([a-z_][A-Za-z0-9_']*)\b[^=\n]*(:=|<-)/.exec(text);
@@ -144,7 +162,7 @@ class Deriver {
   valueNode(name: string): DerivationNode {
     const o = this.ses.why.origin(name)!;
     const v = this.ses.env[name];
-    const code = this.short(o.src.replace(/^[^]*?(:=|<-)\s*/, ''));
+    const code = this.short(bodyText(o.src));
     const kind = o.kind === 'bind' ? 'input' : o.params > 0 ? 'function' : 'value';
     return {
       id: 'v:' + name,
@@ -166,8 +184,11 @@ class Deriver {
     if ('fn' in e) return this.callChildren(e.fn, e.args);
     const out = this.shown(e.worked, e.step.children).map(s => this.stepNode(e.worked, s));
     if (e.step.call && !this.effectful(e.step.call.fn) && e.step.call.args.every(a => e.worked.values.has(a))) {
+      const args = e.step.call.args.map(a => e.worked.values.get(a));
+      // nothing else to show (twice a): the call opens straight onto its inside
+      if (!out.length) return this.callChildren(e.step.call.fn, args);
       const key = 'c:' + this.cache.next++;
-      this.cache.entries.set(key, { fn: e.step.call.fn, args: e.step.call.args.map(a => e.worked.values.get(a)) });
+      this.cache.entries.set(key, { fn: e.step.call.fn, args });
       out.push({
         id: key,
         label: `inside ${e.step.call.fn}`,
@@ -191,8 +212,11 @@ class Deriver {
     this.cache.entries.set(key, { worked, step: s });
     return {
       id: key,
-      label: this.short(showExpr(s.e), 70),
+      label: s.local ?? this.short(showExpr(s.e), 70),
       value: worked.values.has(s.id) ? this.show(worked.values.get(s.id)) : '(not reached)',
+      ...(s.local ? { code: ':= ' + this.short(showExpr(s.e), 70) } : {}),
+      // a call of a notebook function: a tap goes to the function
+      ...(s.call ? { source: this.where(s.call.fn) } : {}),
       kind: 'step',
       expandable: this.shown(worked, s.children).length > 0 || !!s.call
     };
@@ -204,7 +228,8 @@ class Deriver {
     const out: DerivationNode[] = [];
     if (o.kind === 'def' && o.params === 0) {
       const worked = this.work(name, undefined);
-      if (worked && 'note' in worked) out.push({ id: 'n:' + name, label: worked.note, value: '', kind: 'note', expandable: false });
+      if (worked && 'note' in worked)
+        out.push({ id: 'n:' + name, label: worked.note, value: '', kind: 'note', expandable: false });
       else if (worked) out.push(...this.shown(worked, worked.steps).map(s => this.stepNode(worked, s)));
     }
     for (const u of o.uses) if (this.ses.why.has(u)) out.push(this.valueNode(u));
@@ -217,9 +242,16 @@ class Deriver {
     // what it was called with, by parameter name
     const params = this.params(fn);
     args.forEach((a, i) =>
-      out.push({ id: `a:${fn}:${i}`, label: params[i] ?? `argument ${i + 1}`, value: this.show(a), kind: 'step', expandable: false })
+      out.push({
+        id: `a:${fn}:${i}`,
+        label: params[i] ?? `argument ${i + 1}`,
+        value: this.show(a),
+        kind: 'step',
+        expandable: false
+      })
     );
-    if (worked && 'note' in worked) out.push({ id: 'n:' + fn, label: worked.note, value: '', kind: 'note', expandable: false });
+    if (worked && 'note' in worked)
+      out.push({ id: 'n:' + fn, label: worked.note, value: '', kind: 'note', expandable: false });
     else if (worked) out.push(...this.shown(worked, worked.steps).map(s => this.stepNode(worked, s)));
     const o = this.ses.why.origin(fn);
     for (const u of o?.uses ?? []) if (this.ses.why.has(u) && !this.isFunction(u)) out.push(this.valueNode(u));
@@ -248,7 +280,8 @@ class Deriver {
         return b && b.kind === 'value' ? b.scheme.type : undefined;
       });
       const res = ses.checker.item(it);
-      if (args === undefined && !res.pure) return { note: 'it reads from outside the notebook, so it is not worked out again' };
+      if (args === undefined && !res.pure)
+        return { note: 'it reads from outside the notebook, so it is not worked out again' };
       const { steps, ids } = this.steps(it.body, new Set(it.params.flatMap(p => (p.k === 'pvar' ? [p.name] : []))));
       const values = new Map<number, unknown>();
       ses.rt.tr = (i: number, v: unknown) => {
@@ -293,6 +326,18 @@ class Deriver {
         case 'lam':
         case 'handler':
           return;
+        case 'let': {
+          // a local (s := v in a block): its value is a step named s
+          if (e.pat?.k === 'pvar' && e.value?.k !== 'lam') {
+            locals.add(e.pat.name);
+            go(e.value, into, true);
+            const last = into[into.length - 1];
+            if (last && last.e === e.value) last.local = e.pat.name;
+            else add(e.value, into, { local: e.pat.name });
+          } else go(e.value, into, true);
+          go(e.body, into, true);
+          return;
+        }
         case 'app': {
           let f = e;
           const args: Expr[] = [];

@@ -45,19 +45,7 @@ export class Provenance {
   step(name: string): string | undefined {
     const o = this.origins.get(name);
     if (!o) return undefined;
-    const rest = o.src.replace(/^[^]*?(:=|<-)/, '');
-    // a block (locals on their own lines, then the result): the locals, then what it gives
-    const lines = /^[ \t]*\n/.test(rest)
-      ? rest
-          .trim()
-          .split('\n')
-          .map(l => l.trim())
-          .filter(Boolean)
-      : [rest.trim()];
-    const text =
-      lines.length > 1 && /:=/.test(lines[0])
-        ? `${lines.slice(0, -1).join(', ')}, then ${lines[lines.length - 1]}`
-        : lines.join(' ');
+    const text = bodyText(o.src);
     return `${o.kind === 'bind' ? '<-' : ':='} ${shorten(text, 90)}`;
   }
 
@@ -173,4 +161,18 @@ export function traceLines(
   };
   go(body, 0);
   return out;
+}
+
+/** A definition's right-hand side on one line: a block (locals on their own lines, then the result) reads
+ *  'locals, then result'; any other line break is a space. */
+export function bodyText(src: string): string {
+  const rest = src.replace(/^[^]*?(:=|<-)/, '');
+  const lines = rest
+    .trim()
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean);
+  return /^[ \t]*\n/.test(rest) && lines.length > 1 && /:=/.test(lines[0])
+    ? `${lines.slice(0, -1).join(', ')}, then ${lines[lines.length - 1]}`
+    : lines.join(' ');
 }

@@ -63,6 +63,10 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- How was this computed? (jupyterlab-mobile's How tab): a call opens straight onto its inside, a block's locals are
+  named steps (`w = 2  := v * 2`), a function's block shows on one line (`w := v * 2, then w`), and an opened node
+  comes back as the answer's root, which jupyterlab-mobile needs to show its children. Checked in a phone viewport
+  by a new browser test, together with the type popup, long press to edit and ✓.
 - Blocks: a definition's own names on indented lines, the result last, written like the notebook's:
   `hyp p q :=` / `  s := p * p + q * q` / `  sqrt s`. Locals can be functions (`sq y := y * y`) or patterns
   (`{ x, y } := p`), blocks nest, and they work inside a lambda. A block without its result line is an error that

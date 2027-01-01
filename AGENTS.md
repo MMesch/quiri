@@ -156,6 +156,10 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   `derivation` (custom, kernel-neutral; `derivation: true` in the kernel info): how a value was computed, a level at a
   time. Arguments: a place (source.path or code, line, column from 1), a name, or a node id of an earlier reply;
   reply `{ root?, nodes }`, each node `{ id, label, value, kind, code?, expandable, source?: { path, cellId, line } }`.
+  A call with nothing else to show opens straight onto its inside (its parameters, then its steps; the step carries the
+  function's place), a block's local is a step named by it (`w = 2`, code `:= v * 2`), and a `{ node }` answer
+  carries the opened node as `root` too (jupyterlab-mobile needs one, #26). Browser test: `site/test/mobile-how.mjs PORT`
+  (type popup, How tab, types inside functions and in cells not run, long press and ✓).
   quiri answers from `derive.ts` (dynamic import): it works a definition out again with codegen's `trace` in a snapshot
   (as `%why` does), a call with its arguments under another name (so recursion calls the untraced original and only
   the outermost call is recorded), and leaves out steps the compiler fused away. Tests: `test/derive.test.mjs`.
