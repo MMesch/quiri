@@ -157,7 +157,18 @@ function sizes() {
     const wdir = join(lite, 'quiri/worker');
     if (existsSync(wdir)) {
       const wf = readdirSync(wdir).filter(f => f.endsWith('.js'));
-      out['jupyterlite worker at start'] = sized(readFileSync(join(wdir, 'worker.js')));
+      // at start: worker.js and every chunk it imports statically (shared code moves into chunks when other code is
+      // loaded later by dynamic import)
+      const start = new Set();
+      const visit = f => {
+        if (start.has(f) || !existsSync(join(wdir, f))) return;
+        start.add(f);
+        const text = readFileSync(join(wdir, f), 'utf8');
+        for (const m of text.matchAll(/(?:^|[;}\s])(?:import|export)\s*(?:[^"';]*?from\s*)?"\.\/([^"]+\.js)"/g))
+          visit(m[1]);
+      };
+      visit('worker.js');
+      out['jupyterlite worker at start'] = sized(Buffer.concat([...start].map(f => readFileSync(join(wdir, f)))));
       out['jupyterlite worker, all files'] = sized(Buffer.concat(wf.map(f => readFileSync(join(wdir, f)))));
     }
   }

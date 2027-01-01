@@ -5,25 +5,7 @@ import type { ExecuteResult, Session } from 'quiri/lib/session.js';
 import { cellFacts } from 'quiri/lib/names.js';
 import { messageOf } from 'quiri/lib/errors.js';
 
-export const VERSION = '0.1.0';
-
-export const KERNEL_INFO = {
-  language_info: {
-    name: 'quiri',
-    version: VERSION,
-    mimetype: 'text/x-quiri',
-    file_extension: '.quiri',
-    codemirror_mode: 'quiri'
-  },
-  protocol_version: '5.3',
-  // the Jupyter Debug Protocol (debug.ts): both the old flag and JEP 92's list; values beside lines also
-  // without a debug session (a request jupyterlab-mobile's debugger may send whenever a kernel says so)
-  debugger: true,
-  supported_features: ['debugger'],
-  inline_values: true,
-  banner: `quiri ${VERSION}: a typed functional language with row-typed records and effects, compiled to JavaScript. %help for help.`,
-  help_links: [] as { text: string; url: string }[]
-};
+export { KERNEL_INFO, VERSION } from './constants.js';
 
 /** The run plan the notebook front end can act on (jupyterlab-mobile's RUN_PLAN.md), or none. */
 export function planOf(result: ExecuteResult, cellId?: string): Record<string, unknown> | undefined {
@@ -35,7 +17,7 @@ export function planOf(result: ExecuteResult, cellId?: string): Record<string, u
 
 // ---- jupyterlab-reactive's cell graph protocol (its PROTOCOL.md): the notebook opens a comm with this target,
 // sends its cells, and plans runs itself from the facts the kernel reports about each cell.
-export const REACTIVE_TARGET = 'jupyterlab_reactive';
+export { REACTIVE_TARGET } from './constants.js';
 const REACTIVE_VERSION = 1;
 
 export class Reactive {

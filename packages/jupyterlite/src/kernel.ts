@@ -1,6 +1,6 @@
 // The quiri kernel for JupyterLite: Jupyter messages in, requests to the kernel's core (quiri-jupyter's core.ts)
 // out, wherever the session runs: a Web Worker (the page stays free while a cell runs) or this page (host.ts).
-import { KERNEL_INFO, VERSION, REACTIVE_TARGET } from 'quiri-jupyter/lib/replies.js';
+import { KERNEL_INFO, VERSION, REACTIVE_TARGET } from 'quiri-jupyter/lib/constants.js';
 import type { CoreMessage } from 'quiri-jupyter/lib/core.js';
 import { KernelMessage } from '@jupyterlab/services';
 import { BaseKernel, type IKernel } from '@jupyterlite/services';

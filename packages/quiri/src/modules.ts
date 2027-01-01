@@ -1,4 +1,4 @@
-import { SPACE_NAMES } from './space.js';
+import { BAYES_NAMES, SPACE_NAMES, UI_NAMES } from './builtin-names.js';
 // Modules: a small core is always in scope; the rest of the library is imported.
 //
 //   import stats                  stats.mean xs
@@ -12,10 +12,8 @@ import { SPACE_NAMES } from './space.js';
 
 import type { Expr, Item, Pat, Pos } from './syntax.js';
 import { QuiriError } from './syntax.js';
-import { BAYES_NAMES } from './bayes.js';
 import { AD_NAMES } from './ad.js';
 import { TABLE_NAMES } from './tables.js';
-import { UI_NAMES } from './ui.js';
 import { GPU_NAMES } from './gpu.js';
 import { LIBRARY_INDEX } from './libs/index.js';
 

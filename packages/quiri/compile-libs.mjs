@@ -59,7 +59,7 @@ for (const name of order) {
   for (const m of order.slice(order.indexOf(name) + 1)) delete MODULES[meta[m].module];
   const session = new Session(realm, {}, undefined, { libraries: false });
   await session.init();
-  for (const lib of compiled) session.loadLibrary(lib);
+  for (const lib of compiled) await session.loadLibrary(lib);
   const t0 = performance.now();
   const lib = await session.compileLibrary(module, about, src, primitives);
   const exported = lib.items.filter(it => it.sig).length;

@@ -203,11 +203,14 @@ export interface Stats {
   jsBytes: number;
 }
 
-import { checkProof } from './proofs.js';
 import * as cells from './cells.js';
 import type { Delta, Snapshot } from './cells.js';
 import * as laws from './laws.js';
-import * as imports from './imports.js';
+// loaded when first needed: written-out proofs, and imports (libraries, files, JavaScript packages with their
+// declarations): neither is needed to start a notebook
+type Imports = typeof import('./imports.js');
+let importsMod: Promise<Imports> | undefined;
+const importsLib = (): Promise<Imports> => (importsMod ??= import('./imports.js'));
 import * as magics from './magics.js';
 import * as assist from './assist.js';
 /** modules that are the user's own .qi files (MODULES is shared by every session) */
@@ -907,6 +910,7 @@ export class Session {
     if (it.k === 'law') return this.law(it, res, out);
     if (it.k === 'proof') {
       // proofs.ts: each step checked; a proof that holds can be used by later ones
+      const { checkProof } = await import('./proofs.js');
       const shown = checkProof(it, { defs: this.defAsts, proved: this.provedEqs });
       out.display({ 'text/html': shown.html, 'text/plain': shown.text });
       this.provedEqs.set(it.name, it);
@@ -1136,10 +1140,10 @@ export class Session {
     for (const d of entry.after ?? []) await this.loadLibraries(d);
     if (!this.loadedLibraries.has(module)) {
       const { LIBRARY } = await LIBRARY_FILES[module]();
-      imports.loadLibraryInto(this, LIBRARY, this.libScope);
+      (await importsLib()).loadLibraryInto(this, LIBRARY, this.libScope);
       this.loadedLibraries.add(module);
     }
-    imports.exposeLibrary(this, module, entry.names);
+    (await importsLib()).exposeLibrary(this, module, entry.names);
   }
 
   /** %sourcemaps on (or quiri build --sourcemap): each definition's JavaScript carries a source map to its cell,
@@ -1228,8 +1232,8 @@ export class Session {
       this.env[key] = this.realm.fn(['$rt'], `return ${js}`)(this.rt);
     }
   }
-  importModule(it: Extract<Item, { k: 'use' }>, out: Output, asked = false): Promise<void> {
-    return imports.importModule(this, it, out, asked);
+  async importModule(it: Extract<Item, { k: 'use' }>, out: Output, asked = false): Promise<void> {
+    return (await importsLib()).importModule(this, it, out, asked);
   }
 
   /** import physics: no library module has that name, so it is the file physics.qi next to the program.
@@ -1243,21 +1247,21 @@ export class Session {
   /** set while compiling a library: receives each definition's generated JavaScript */
   captureGen?: (name: string, body: string) => void;
 
-  compileLibrary(
+  async compileLibrary(
     module: string,
     about: string,
     src: string,
     primitives: Record<string, Primitive> = {}
   ): Promise<CompiledLibrary> {
-    return imports.compileLibrary(this, module, about, src, primitives);
+    return (await importsLib()).compileLibrary(this, module, about, src, primitives);
   }
 
-  loadLibrary(lib: CompiledLibrary): void {
-    return imports.loadLibrary(this, lib);
+  async loadLibrary(lib: CompiledLibrary): Promise<void> {
+    return (await importsLib()).loadLibrary(this, lib);
   }
 
-  importJs(it: Extract<Item, { k: 'import' }>, out: Output): Promise<void> {
-    return imports.importJs(this, it, out);
+  async importJs(it: Extract<Item, { k: 'import' }>, out: Output): Promise<void> {
+    return (await importsLib()).importJs(this, it, out);
   }
 
   magic(magicLine: string, rest: string, out: Output): Promise<ExecuteResult> {

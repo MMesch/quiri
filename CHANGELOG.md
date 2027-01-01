@@ -63,6 +63,12 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- **Less to load at start.** The JupyterLite kernel's page side loads 26 KB at start instead of 133 KB (it took its
+  constants from a module that pulled in the language service; they are in `constants.ts` now). A session loads
+  imports (libraries, files, JavaScript packages) and written-out proofs when first needed: 326 KB at start instead of
+  350 KB. The compiler core no longer includes the UI, 3D and Bayes tables for the names its import hints need
+  (`builtin-names.ts`, checked against the tables by a test). The benchmark now counts a worker's static chunks as
+  loaded at start.
 - **Higher-kinded types: `Mappable` and `Foldable`.** A type variable can take arguments: `f a` is a container `f`
   of `a`s. `fmap : (a -> <e> b) -> f a -> <e> f b where f is Mappable` maps over lists, options, vectors and your own
   types (`instance Mappable Pair = fmap g (Pair x y) := …`, checked against identity and composition); `toList`
