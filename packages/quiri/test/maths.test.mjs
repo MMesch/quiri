@@ -93,3 +93,19 @@ test('a fresh session has exp but not gamma', async () => {
   const [r] = await run(s, ['gamma 3']);
   assert.match(r.r.evalue, /unknown name 'gamma'.*module maths/);
 });
+
+test('an import in the same cell is seen by the inline check of the lines after it', async () => {
+  const s = await newSession();
+  // a library never loaded: nothing said about the lines after its import (the run checks them)
+  assert.deepEqual(s.diagnose('import maths\nmaths.( gamma 0.5 + sqrt 2 )'), []);
+  await values(s, 'import maths');
+  // once loaded, the lines after it are checked, a real mistake included
+  assert.deepEqual(s.diagnose('import maths\nmaths.( gamma 0.5 + sqrt 2 )'), []);
+  const [bad] = s.diagnose('import maths\nmaths.( gamma "x" )');
+  assert.match(bad.message, /Str|Num/);
+  assert.equal(s.checker.moduleAliases.has('maths'), true);
+  // a built-in module, and names imported by list
+  const t = await newSession();
+  assert.deepEqual(t.diagnose('import units (meter)\nd := 3 * meter'), []);
+  assert.equal(t.checker.moduleAliases.has('units'), false, 'the check leaves the session as it was');
+});

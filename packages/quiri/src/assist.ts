@@ -595,7 +595,21 @@ export function diagnose(
     }
     for (const it of items) {
       try {
-        if (it.k === 'use') continue;
+        if (it.k === 'use') {
+          // the cell's own import, not run yet: its module and names for the lines after it, on this copy only. A
+          // library module that has never been loaded has no names yet: the rest of the cell is left to the run
+          const mod = MODULES[it.module];
+          if (!mod) continue;
+          const own = mod.names.filter(n => !mod.core?.includes(n));
+          if (own.some(n => !ses.checker.values.has(qualified(it.module, n)))) break;
+          ses.checker.moduleAliases.set(it.alias, it.module);
+          const names = !it.names ? [] : it.names === '*' ? mod.names : it.names;
+          for (const n of names) {
+            const b = ses.checker.values.get(qualified(it.module, n));
+            if (b) ses.checker.values.set(n, b);
+          }
+          continue;
+        }
         resolveModules(it, ses.checker.moduleAliases);
         rowExpressions(it, n => {
           const b = ses.checker.values.get(n);

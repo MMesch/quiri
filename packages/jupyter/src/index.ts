@@ -10,6 +10,7 @@ import { diagnosticsPlugin } from './diagnostics.js';
 import { appPlugin } from './app-plugin.js';
 import { scenePlugin } from './scene-plugin.js';
 import { cleanPlugin } from './clean-plugin.js';
+import { chartPlugin } from './chart-plugin.js';
 import { bindPlugin } from './bind-plugin.js';
 
 const PACKAGE = 'quiri-jupyter';
@@ -37,5 +38,6 @@ export default [
   appPlugin,
   scenePlugin,
   bindPlugin,
-  cleanPlugin
+  cleanPlugin,
+  chartPlugin
 ];

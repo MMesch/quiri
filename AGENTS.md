@@ -180,6 +180,13 @@ improves something past its threshold updates it too, so the gain is kept. In CI
 - Running is not editing (`clean-plugin.ts`, setting `quiri-jupyter:clean` in `schema/clean.json`): a quiri notebook
   whose cells' types and sources match the fingerprint taken when it was opened, saved or reloaded is set back to
   clean when outputs or execution counts make it dirty. Test: `site/test/clean.mjs PORT`.
+- Charts and JupyterLab's Vega renderer (`chart-plugin.ts`): after drawing, that renderer writes a PNG copy into the
+  output (`model.setData`), which renders it again; in a JupyterLite site served as it is (GitHub Pages, `python3 -m
+  http.server`) this never ended: the page stopped answering and grew by gigabytes in seconds at the intro's first
+  chart. (Through `serve.py`, as on the artifact host, the PNG fails and nothing happens, which hid it.) The plugin
+  wraps the Vega factory whenever it is added (the Vega plugin may register after this one) and hands it, for quiri's
+  charts (Vega-Lite with text `<chart>`), a view of the output that says a PNG is there. Test plainly served sites
+  with `SMOKE_PLAIN=1 node site/test/smoke.mjs PORT NB` after `python3 -m http.server PORT -d site/_build/app`.
 - Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
   renderer come from different bundles. The server kernel cannot share them: it shows a note instead.
 - In a regular JupyterLab a chart that fills its container makes the output grow without end, so the

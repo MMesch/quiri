@@ -63,6 +63,11 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Fixed: in a JupyterLite site served directly (GitHub Pages), the first chart made the page stop answering and
+  use gigabytes of memory: JupyterLab's Vega renderer stored a PNG copy of the chart in the output, which drew it
+  again, without end. quiri's charts are now drawn without that copy.
+- Fixed: the check while typing no longer flags `maths.( … )` or `module.name` right after `import module` in the
+  same cell.
 - quiri's JupyterLab extension is its own Python package, `quiri-jupyterlab`, which both kernels require:
   `pip install jupyterlite-quiri-kernel` now brings the editor features and the renderers for apps and 3D views
   with it. The first release publishes `jupyterlite-quiri-kernel` and `quiri-jupyterlab`; `quiri-kernel` follows.
