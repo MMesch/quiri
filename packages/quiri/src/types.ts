@@ -522,12 +522,12 @@ export function generalize(t: Type): Scheme {
 
 export const mono = (type: Type): Scheme => ({ vars: [], type });
 
-export function instantiate(s: Scheme): Type {
+export function instantiate(s: Scheme, seen?: Map<TVar, Type>): Type {
   if (!s.vars.length && !s.exists?.length) {
     noteUnits(s.type);
     return s.type;
   }
-  const map = new Map<TVar, Type>();
+  const map = seen ?? new Map<TVar, Type>();
   for (const v of s.vars) {
     const f = v.idx ? idxVar(v.idx) : fresh(v.row, v.lacks);
     if (v.cls?.size && f.t === 'var') f.v.cls = new Set(v.cls);

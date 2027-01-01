@@ -66,12 +66,45 @@ export async function instance(
  *  could not tell from the types (in a function that works for any member of the class). */
 export function dispatcher(ses: Session, cls: string, name: string, k: number): unknown {
   if (k < 0) return undefined; // a method that takes no value of the type: always chosen by the checker
-  const pick = (v: unknown) => {
-    const h = headOf(ses, v, name);
-    const f = ses.env[`${name}@${h}`];
-    if (!f) throw new Error(`${name}: there is no instance of ${cls} for ${h}`);
-    return f as (x: unknown) => unknown;
+  // the instance's name in the environment, remembered per constructor (values of a type of one's own) or per kind of
+  // plain value: the lookup is then one Map get and one property read, not working out the type each call. The
+  // environment is read each time, so an instance defined again in a later cell is used at once.
+  const keys = new Map<unknown, string>();
+  const keyOf = (v: unknown): unknown => {
+    if (v && typeof v === 'object') {
+      const t = (v as { $?: unknown }).$;
+      return typeof t === 'string' ? t : Array.isArray(v) ? Array : (v as object).constructor;
+    }
+    return typeof v;
   };
+  // the last kind of value and its instance: a loop over values of one type skips even the Map (kept only while no
+  // new code has run, so an instance defined again is seen)
+  let lastK: unknown,
+    lastF: any,
+    lastGen = -1;
+  const pick = (v: unknown): any => {
+    const kk = keyOf(v);
+    if (kk === lastK && lastGen === ses.gen) return lastF;
+    let key = keys.get(kk);
+    // a record, matrix or complex number shares its key with other objects: those are not remembered
+    if (key === undefined) {
+      key = `${name}@${headOf(ses, v, name)}`;
+      if (typeof kk === 'string' || kk === Array) keys.set(kk, key);
+    }
+    const f = ses.env[key];
+    if (!f) throw new Error(`${name}: there is no instance of ${cls} for ${key.slice(name.length + 1)}`);
+    if (typeof kk === 'string' || kk === Array) {
+      lastK = kk;
+      lastF = f;
+      lastGen = ses.gen;
+    }
+    return f;
+  };
+  // the value that decides is argument k (0, 1 or 2 nearly always): curried functions of that many arguments, with
+  // no list of arguments built per call
+  if (k === 0) return (x: unknown) => pick(x)(x);
+  if (k === 1) return (a: unknown) => (x: unknown) => pick(x)(a)(x);
+  if (k === 2) return (a: unknown) => (b: unknown) => (x: unknown) => pick(x)(a)(b)(x);
   const go =
     (args: unknown[]) =>
     (x: unknown): unknown => {

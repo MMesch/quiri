@@ -177,6 +177,12 @@ area sh := match sh with
 totalArea shapes := foldl (\\a sh -> a + area sh) 0 shapes
 step p := { p with x = p.x + p.vx, vx = p.vx * 0.99 }
 moveN n p := if n == 0 then p else moveN (n - 1) (step p)
+class Sized a =
+  size : a -> Num
+instance Sized Shape =
+  size sh := area sh
+totalSize : Sized a => List a -> Num
+totalSize xs := foldl (\\acc x -> acc + size x) 0 xs
 `;
 
 /** One case, in this process (a fresh one per case, so the JIT state of one case does not leak into the next) */
@@ -218,6 +224,7 @@ async function speedCase(newSession, run, which) {
     'fused loop (sum of squares, 1e6)': [() => call(E.sumSq, xs), () => js.sumSq(xs)],
     'tail loop (1e7 steps)': [() => call(E.countDown, 1e7, 0), () => js.countDown(1e7, 0)],
     'match in foldl (1e6 shapes)': [() => call(E.totalArea, shapes), () => js.totalArea(shapes)],
+    'class method, polymorphic caller (1e6)': [() => call(E.totalSize, shapes), () => js.totalArea(shapes)],
     'record updates (1e6)': [() => call(E.moveN, 1e6, { x: 0, vx: 1 }), () => js.moveN(1e6, { x: 0, vx: 1 })]
   };
   if (which === undefined) return Object.keys(cases);

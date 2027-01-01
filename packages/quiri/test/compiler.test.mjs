@@ -89,6 +89,17 @@ test('effects: an arrow without effects is pure; <e> passes effects through; sig
   assert.match(h, /ERROR record has no field 'b'/); // records keep their own message
 });
 
+test('class methods found at run time: fast paths still see an instance defined again', async () => {
+  const [, a, , b] = await results([
+    'class Sized a =\n  size : a -> Num\ntype Box = Box Num\ninstance Sized Box =\n  size (Box n) := n\ntotal : Sized a => List a -> Num\ntotal xs := foldl (\\acc x -> acc + size x) 0 xs',
+    'total [Box 1, Box 2, Box 3]',
+    'instance Sized Box =\n  size (Box n) := 10 * n',
+    'total [Box 1, Box 2, Box 3]'
+  ]);
+  assert.match(a, /\b6\b/);
+  assert.match(b, /\b60\b/);
+});
+
 test('errors: positions and suggestions', async () => {
   const [a, b, c] = await results(['1 + "a"', 'r := { length_mm = 1 }\nr.lenght_mm', 'xs := [{ a = 1 }]\nxs.a']);
   assert.match(a, /ERROR right of '\+': expected Num, found Str/);

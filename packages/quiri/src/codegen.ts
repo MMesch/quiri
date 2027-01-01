@@ -44,6 +44,11 @@ export interface GenEnv {
    *  $rt.st, for the debugger's replay (recorded tracing). The cell the code is in. Optimisations that would hide
    *  a function's body (fused pipelines, tail loops, uncurried forms) are off then. */
   steps?: { cell: string };
+  /** a built program: the name (in the environment) of a copy of a definition made for one type of its class
+   *  variable, compiling it when first asked (session.ts) */
+  specCopy?: (name: string, head: string, classes: string[]) => string | undefined;
+  /** compiling such a copy: methods of these classes found at run time go straight to this type's instance */
+  instFor?: { head: string; classes: string[] };
 }
 
 /** What a built app's code generator knows of the whole program (session.ts). */
@@ -161,7 +166,11 @@ class Ctx {
     this.ctorArity = g.ctorArity ?? (() => undefined);
     this.arity = g.arity ?? (() => undefined);
     this.builtin = g.builtin ?? (() => false);
+    this.specCopy = g.specCopy;
+    this.instFor = g.instFor;
   }
+  specCopy?: (name: string, head: string, classes: string[]) => string | undefined;
+  instFor?: { head: string; classes: string[] };
   ctorArity: (name: string) => number | undefined;
   arity: (name: string) => number | undefined;
   builtin: (name: string) => boolean;
@@ -279,7 +288,19 @@ function genNode(e: Expr, c: Ctx): string {
       const E = e.k === 'var' && !c.local(e.name) ? c.valueOp(e.name) : undefined;
       if (E) return `$rt.p(${JSON.stringify(E)},${JSON.stringify(e.name)})`; // ask the nearest handler
       // a class method whose instance the checker found from the types (check.ts): that instance's own definition
-      const inst = e.k === 'var' && !c.local(e.name) ? (e as { inst?: string }).inst : undefined;
+      let inst = e.k === 'var' && !c.local(e.name) ? (e as { inst?: string }).inst : undefined;
+      // in a copy made for one type (instFor): a method found at run time is that type's
+      const mcls = (e as { mcls?: string }).mcls;
+      if (!inst && mcls && c.instFor?.classes.includes(mcls) && !c.local(e.name)) inst = c.instFor.head;
+      // a call of a definition for a class of one's own, at a type known here: the copy made for that type
+      const sp = (e as { spec?: { head: string; classes: string[] } }).spec;
+      if (!inst && sp && e.k === 'var' && !c.local(e.name) && c.specCopy) {
+        const key = c.specCopy(e.name, sp.head, sp.classes);
+        if (key) {
+          c.env.add(key);
+          return jsName(key);
+        }
+      }
       if (inst) {
         c.env.add(`${e.name}@${inst}`);
         return jsName(`${e.name}@${inst}`);

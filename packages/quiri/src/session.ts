@@ -575,6 +575,7 @@ export class Session {
   }
 
   execute(code: string, out: Output, info: CellInfo = {}): Promise<ExecuteResult> {
+    this.gen++; // caches of what the environment holds (class dispatch, laws.ts) start over
     const p = this.queue.then(async () => {
       this.running = true;
       this.stopAsked = false; // a Stop counts for the run it came during (and the cells that run with it)
@@ -668,6 +669,8 @@ export class Session {
   inlineAsts = new Map<string, Extract<Item, { k: 'def' }>>();
   definedAt = new Map<string, number>();
   defCount = 0;
+  /** changes each time code runs: caches of environment lookups compare it (laws.ts dispatcher) */
+  gen = 0;
 
   async run(code: string, out: Output): Promise<ExecuteResult> {
     this.out = out;
@@ -1057,8 +1060,27 @@ export class Session {
       valueOp: n => (this.checker.valueOps.has(n) ? this.checker.opEffect.get(n) : undefined),
       ...(this.traceSteps && !this.spec ? { steps: { cell: this.current ?? '' } } : {}),
       spec: this.spec,
-      gpu: this.spec ?? (this.gpuInfo ??= this.typeInfo())
+      gpu: this.spec ?? (this.gpuInfo ??= this.typeInfo()),
+      ...(this.spec ? { specCopy: (n: string, h: string, cls: string[]) => this.specCopy(n, h, cls) } : {})
     };
+  }
+
+  /** copies of definitions made for one type of their class variable (a built program), by name@@type, with the
+   *  definition count they were made at (a definition made again gets new copies) */
+  private copies = new Map<string, number>();
+  /** The environment name of a copy of definition `name` in which the methods of `classes` go straight to `head`'s
+   *  instance: made when first asked for. undefined: not possible (not one of the program's own definitions). */
+  specCopy(name: string, head: string, classes: string[]): string | undefined {
+    const it = this.inlineAsts.get(name);
+    const at = this.definedAt.get(name);
+    if (!it || at === undefined) return undefined;
+    const key = `${name}@@${head}`;
+    if (this.copies.get(key) === at && key in this.env) return key;
+    this.copies.set(key, at);
+    const g = genItem(it, { ...this.genEnv(), instFor: { head, classes } })!;
+    if (/\.u=/.test(g.body) && g.body.includes(`${jsName(it.name)}$u=`)) this.arities.set(key, it.params.length);
+    this.env[key] = this.realm.fn(['$env', '$rt'], 'const $ar=$rt.ar;' + g.body)(this.env, this.rt);
+    return key;
   }
 
   runtimeValue(it: Item, name: string): unknown {

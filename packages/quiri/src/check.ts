@@ -140,6 +140,9 @@ export class Checker {
   traces: { e: Extract<Expr, { k: 'trace' }>; t: Type }[] = [];
   /** class methods met while checking an item, to find their instances once the item's types are known */
   private pendingInst: { e: Expr; t: Type; m: MethodInfo }[] = [];
+  /** uses of definitions whose type needs a class of one's own (Scale a => a -> a): the type the class variable is at
+   *  each, once the item is checked, lets a built program call a copy made for that type (codegen, specCopy) */
+  private pendingSpec: { e: Expr; v: Type; classes: string[] }[] = [];
   /** products and quotients of operands not yet known to be numbers or vectors (resolveScales) */
   private pendingScales: { e: Extract<Expr, { k: 'bin' }>; l: Type; r: Type; res: Type }[] = [];
   /** abs x where x is not known yet: a number or a complex number, decided with the item's types */
@@ -550,7 +553,9 @@ export class Checker {
           );
         }
         if (b.kind === 'module') this.err(`'${e.name}' is a JavaScript module: use ${e.name}.member`, e.at);
-        const ti = instantiate(b.scheme);
+        const seen = b.method ? undefined : this.classVarsOf(b.scheme);
+        const ti = instantiate(b.scheme, seen);
+        if (seen) this.noteSpec(e, b.scheme, seen);
         if (b.method) this.pendingInst.push({ e, t: followPath(ti, b.method.path), m: b.method });
         return openOwn(ti);
       }
@@ -1523,6 +1528,7 @@ export class Checker {
       return d ?? DIMLESS;
     };
     this.pendingInst = [];
+    this.pendingSpec = [];
     this.pendingScales = [];
     this.pendingFields = [];
     this.pendingAbs = [];
@@ -1533,6 +1539,8 @@ export class Checker {
     for (const { e, t, m } of this.pendingInst) {
       const h = typeHead(t);
       (e as { inst?: string }).inst = h && (this.classes.get(m.cls) && h !== 'record' ? h : undefined);
+      // found at run time: which class, so a copy of the function made for one type can call the instance (codegen)
+      if (!(e as { inst?: string }).inst) (e as { mcls?: string }).mcls = m.cls;
       if (!h && m.dispatch < 0)
         this.err(
           `'${(e as { name: string }).name}' of class ${m.cls}: which type is it for? Nothing here says, and it takes no value to find the instance from (write the type, like (${(e as { name: string }).name} : T))`,
@@ -1540,7 +1548,25 @@ export class Checker {
         );
     }
     this.pendingInst = [];
+    for (const { e, v, classes } of this.pendingSpec) {
+      const h = typeHead(v);
+      if (h && h !== 'record' && classes.every(c => this.instances.get(c)?.has(h)))
+        (e as { spec?: { head: string; classes: string[] } }).spec = { head: h, classes };
+    }
+    this.pendingSpec = [];
     return r;
+  }
+
+  /** a scheme with exactly one type variable that needs classes of one's own: a map for instantiate to fill */
+  private classVarsOf(s: Scheme): Map<TVar, Type> | undefined {
+    let n = 0;
+    for (const v of s.vars) if (v.cls && [...v.cls].some(c => this.classes.has(c))) n++;
+    return n === 1 ? new Map() : undefined;
+  }
+  private noteSpec(e: Expr, s: Scheme, seen: Map<TVar, Type>): void {
+    const v = s.vars.find(v => v.cls && [...v.cls].some(c => this.classes.has(c)))!;
+    const t = seen.get(v);
+    if (t) this.pendingSpec.push({ e, v: t, classes: [...v.cls!].filter(c => this.classes.has(c)) });
   }
 
   private itemInner(it: Item): ItemResult {
