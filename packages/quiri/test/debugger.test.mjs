@@ -23,7 +23,7 @@ test(
     const lib = 'square x :=\n  let y = x * x in\n  if y > 10 then y else 0';
     const cell = 'a := 3\nb := map (\\v -> square v + 1) [a, 4]\nc := b';
     const run = async (id, code) => {
-      d.beforeRun(id);
+      d.beforeRun(id, code);
       const r = await s.execute(code, o, { cellId: id });
       return d.afterRun(id, code, 1, r.status === 'ok');
     };
@@ -143,7 +143,7 @@ test(
     const req = async (command, args = {}) => await d.request({ seq: ++seq, command, arguments: args });
     const o = { log() {}, display() {} };
     const run = async (id, code) => {
-      d.beforeRun(id);
+      d.beforeRun(id, code);
       const r = await s.execute(code, o, { cellId: id });
       return d.afterRun(id, code, 1, r.status === 'ok');
     };
@@ -169,6 +169,14 @@ test(
     // not paused any more: a run of the dependent stops in square, where the breakpoint still is
     assert.ok((await run('use', use)).some(e => e.event === 'stopped'));
     assert.equal(await where(), 'square:1 < cell:1');
+    // paused there; another cell with a breakpoint of its own (Step through on it) takes the pause over
+    const other = 'z := 7\nw := z + 1';
+    const op = (await req('dumpCell', { code: other })).reply.body.sourcePath;
+    await req('setBreakpoints', { source: { path: op }, breakpoints: [{ line: 1 }] });
+    const took = await run('other', other);
+    assert.ok(took.some(e => e.event === 'continued') && took.some(e => e.event === 'stopped'));
+    assert.equal(await where(), 'cell:1');
+    assert.equal((await req('stackTrace', { threadId: 1 })).reply.body.stackFrames[0].source.path, op);
   }
 );
 
@@ -183,7 +191,7 @@ test(
     const req = async (command, args = {}) => (await d.request({ seq: ++seq, command, arguments: args })).reply;
     const o = { log() {}, display() {} };
     const run = async (id, code) => {
-      d.beforeRun(id);
+      d.beforeRun(id, code);
       const r = await s.execute(code, o, { cellId: id });
       return d.afterRun(id, code, 1, r.status === 'ok');
     };

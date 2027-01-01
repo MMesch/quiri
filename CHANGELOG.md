@@ -63,6 +63,8 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Step through on another cell while one is paused starts there: a cell with a breakpoint of its own takes the pause
+  over (the cells re-run because they use the paused one still leave it alone).
 - **The debugger shows the values a line works out.** Stepping through `range 1 11 |> filter (…) |> map square |>
   sum` stops at each stage with its value, in Variables under the stage's text (`|> filter (it ^ 2 > 20) = [5, …]`)
   and beside its line, and the last stop is the cell's result (`|> sum = 355`) instead of an end with nothing shown.

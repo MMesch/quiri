@@ -271,9 +271,9 @@ export class Debugger {
   }
 
   /** Before a cell runs: while attached, with a breakpoint anywhere, record the run (the replay walks it). */
-  beforeRun(cellId: string | undefined): void {
+  beforeRun(cellId: string | undefined, code?: string): void {
     this.session.setTracing(this.started);
-    if (this.keepsStop(cellId)) return; // another cell runs while one is paused: not recorded, the pause stays
+    if (this.keepsStop(cellId, code)) return; // another cell runs while one is paused: not recorded, the pause stays
     if (this.started && cellId && [...this.breakpoints.values()].some(l => l.length))
       this.session.startRecording(cellId);
   }
@@ -290,7 +290,7 @@ export class Debugger {
     const events: Json[] = [];
     // a cell paused in the debugger has finished running (the pause is a replay), so the cells that depend on it
     // run while it is paused (jupyterlab-reactive re-runs them on its reply): they don't take its place
-    if (this.keepsStop(cellId)) return events;
+    if (this.keepsStop(cellId, code)) return events;
     if (this.stop) events.push(this.event('continued', { threadId: THREAD, allThreadsContinued: true }));
     this.stop = null;
     const rec = this.session.lastRecording;
@@ -325,8 +325,11 @@ export class Debugger {
   }
 
   /** is a cell paused, and is this run another cell's? (Running the paused cell again starts it over.) */
-  private keepsStop(cellId: string | undefined): boolean {
-    return !!this.stop && cellId !== this.stop.cellId;
+  /** is a cell paused, and is this run another cell's that must not take its place? The cells re-run because they
+   *  use the paused one must not; a cell with a breakpoint of its own (Step through on it) starts a new pause. */
+  private keepsStop(cellId: string | undefined, code?: string): boolean {
+    if (!this.stop || cellId === this.stop.cellId) return false;
+    return !(code !== undefined && (this.breakpoints.get(pathOf(code))?.length ?? 0) > 0);
   }
 
   /** a stopped replay: is there a breakpoint in item i? */

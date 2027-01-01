@@ -73,7 +73,7 @@ export function kernelCore(session: Session, lsp: LanguageService, ready: Promis
       opts.beforeRun?.(msg);
       const run = msg.storeHistory !== false && msg.cellId ? String(msg.cellId) : undefined;
       const info = run ? { cellId: run, deleted: msg.deleted, count: msg.count } : {};
-      if (run) dbg().beforeRun(run); // record the run while the debugger has breakpoints
+      if (run) dbg().beforeRun(run, String(msg.code ?? '')); // record the run while the debugger has breakpoints
       result = await session.execute(String(msg.code ?? ''), out, info);
       // the debugger: a run with breakpoints stops at the first one (a replay; debug.ts)
       if (run)
