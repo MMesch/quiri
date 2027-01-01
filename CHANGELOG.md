@@ -63,6 +63,8 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Step through works on cells that start with a magic (`%proofs`), a blank line or a comment: a breakpoint on a line
+  that runs nothing moves to the next item's first line (and the reply says where it went).
 - Step through on another cell while one is paused starts there: a cell with a breakpoint of its own takes the pause
   over (the cells re-run because they use the paused one still leave it alone).
 - **The debugger shows the values a line works out.** Stepping through `range 1 11 |> filter (…) |> map square |>

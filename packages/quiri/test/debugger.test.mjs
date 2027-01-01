@@ -235,3 +235,36 @@ test(
     );
   }
 );
+
+test(
+  'a breakpoint on a line that runs nothing (%proofs, a blank line, a comment) stops at the next item',
+  { skip: !existsSync(DEBUG) },
+  async () => {
+    const { Debugger } = await import(DEBUG.href);
+    const s = await newSession();
+    const d = new Debugger(s);
+    let seq = 0;
+    const req = async (command, args = {}) => (await d.request({ seq: ++seq, command, arguments: args })).reply;
+    const o = { log() {}, display() {} };
+    await req('initialize', { clientID: 'test' });
+    await req('attach');
+    for (const [code, line] of [
+      ['%proofs\nx := 4\ny := x + 1', 2],
+      ['\n-- a comment\nx := 4', 3]
+    ]) {
+      const { body } = await req('dumpCell', { code });
+      const set = await req('setBreakpoints', { source: { path: body.sourcePath }, breakpoints: [{ line: 1 }] });
+      assert.equal(set.body.breakpoints[0].line, line); // where it was put
+      d.beforeRun('c', code);
+      await s.execute(code, o, { cellId: 'c' });
+      const ev = d.afterRun('c', code, 1, true);
+      assert.ok(
+        ev.some(e => e.event === 'stopped'),
+        code
+      );
+      assert.equal((await req('stackTrace', { threadId: 1 })).body.stackFrames[0].line, line);
+      while ((await req('stackTrace', { threadId: 1 })).body.stackFrames.length) await req('continue');
+      await req('setBreakpoints', { source: { path: body.sourcePath }, breakpoints: [] });
+    }
+  }
+);

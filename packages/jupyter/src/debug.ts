@@ -139,7 +139,8 @@ export class Debugger {
         }
         case 'setBreakpoints': {
           const path = String((a.source as Json | undefined)?.path ?? '');
-          const lines = ((a.breakpoints as { line: number }[] | undefined) ?? []).map(b => b.line);
+          const asked = ((a.breakpoints as { line: number }[] | undefined) ?? []).map(b => b.line);
+          const lines = this.placed(path, asked);
           if (lines.length) this.breakpoints.set(path, lines);
           else this.breakpoints.delete(path);
           const spans = itemSpans(this.codeOf.get(path) ?? '');
@@ -283,6 +284,9 @@ export class Debugger {
     this.session.stopRecording();
     const path = pathOf(code);
     this.codeOf.set(path, code);
+    // breakpoints set before the code was known: placed on lines with code now
+    const bps = this.breakpoints.get(path);
+    if (bps) this.breakpoints.set(path, this.placed(path, bps));
     if (cellId) {
       this.cellOf.set(path, cellId);
       this.counts.set(cellId, count);
@@ -330,6 +334,25 @@ export class Debugger {
   private keepsStop(cellId: string | undefined, code?: string): boolean {
     if (!this.stop || cellId === this.stop.cellId) return false;
     return !(code !== undefined && (this.breakpoints.get(pathOf(code))?.length ?? 0) > 0);
+  }
+
+  /** Breakpoints on lines that run nothing (a magic such as %proofs, a blank line, a comment: Step through puts one
+   *  on a cell's first line) moved to the next item's first line, or the last item's at the end: a replay never
+   *  reaches those lines, so it would never stop. Lines as asked when the cell's code is not known yet. */
+  private placed(path: string, lines: number[]): number[] {
+    const code = this.codeOf.get(path);
+    if (code === undefined) return lines;
+    const spans = itemSpans(code);
+    if (!spans.length) return lines;
+    return [
+      ...new Set(
+        lines.map(l =>
+          spans.some(s => l >= s.line && l <= s.endLine)
+            ? l
+            : (spans.find(s => s.line > l) ?? spans[spans.length - 1]).line
+        )
+      )
+    ];
   }
 
   /** a stopped replay: is there a breakpoint in item i? */
