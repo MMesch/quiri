@@ -1,0 +1,15 @@
+{
+  "title": "quiri: running is not editing",
+  "description": "Whether a quiri notebook that was only run (new outputs, no code or text changed) counts as saved, so closing it does not ask to save.",
+  "type": "object",
+  "jupyter.lab.setting-icon-label": "quiri",
+  "properties": {
+    "runningIsNotEditing": {
+      "type": "boolean",
+      "title": "Running a notebook is not editing it",
+      "description": "On: a quiri notebook whose code and text are unchanged since it was opened or saved counts as saved, even after running it, so closing it asks nothing (its new outputs are not saved). Off: new outputs count as a change, as in JupyterLab.",
+      "default": true
+    }
+  },
+  "additionalProperties": false
+}

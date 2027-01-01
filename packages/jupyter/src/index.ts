@@ -9,6 +9,7 @@ import { literatePlugin } from './literate.js';
 import { diagnosticsPlugin } from './diagnostics.js';
 import { appPlugin } from './app-plugin.js';
 import { scenePlugin } from './scene-plugin.js';
+import { cleanPlugin } from './clean-plugin.js';
 import { bindPlugin } from './bind-plugin.js';
 
 const PACKAGE = 'quiri-jupyter';
@@ -28,4 +29,13 @@ const language: JupyterFrontEndPlugin<void> = {
   }
 };
 
-export default [language, diagnosticsPlugin, literatePlugin, linesPlugin, appPlugin, scenePlugin, bindPlugin];
+export default [
+  language,
+  diagnosticsPlugin,
+  literatePlugin,
+  linesPlugin,
+  appPlugin,
+  scenePlugin,
+  bindPlugin,
+  cleanPlugin
+];

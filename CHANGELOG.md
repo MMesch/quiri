@@ -63,6 +63,10 @@ The first public version.
 - Sliders bound to names: `t := slider 0 9 3` shows a slider under the cell. Moving it writes the new number
   into the cell, runs it again, and the cells that use `t` follow (with jupyterlab-reactive). The notebook keeps
   the number when saved.
+- Running a quiri notebook no longer counts as editing it: while its code and text are as they were when it was
+  opened or saved, it counts as saved, so closing it after a run asks nothing (the new outputs aren't saved; on a
+  JupyterLite site a saved copy would also stay in the browser in place of the published notebook). A real edit asks
+  as before. Setting: quiri, "Running a notebook is not editing it" (`quiri-jupyter:clean`, `runningIsNotEditing`).
 - Fixed on phones: charts over many values (the cebra notebook's spike heat map) failed with "the computation went
   too deep". The chart code found the smallest and largest value with `Math.min(...values)`, which puts every value on
   the stack, and phones and Web Workers have small stacks; loops now (`rt.lo`, `rt.hi`). `npm run check:notebooks`

@@ -172,6 +172,9 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   notebook keeps it) and runs that cell with `NotebookActions.runCells` (the selection stays); the cells that use the
   name follow through jupyterlab-reactive. Test: `site/test/bind.mjs PORT [KERNEL]` on a test site with
   jupyterlab-reactive.
+- Running is not editing (`clean-plugin.ts`, setting `quiri-jupyter:clean` in `schema/clean.json`): a quiri notebook
+  whose cells' types and sources match the fingerprint taken when it was opened, saved or reloaded is set back to
+  clean when outputs or execution counts make it dirty. Test: `site/test/clean.mjs PORT`.
 - Apps and scenes are registered in `apps.ts` maps kept on `globalThis`, because the kernel and the
   renderer come from different bundles. The server kernel cannot share them: it shows a note instead.
 - In a regular JupyterLab a chart that fills its container makes the output grow without end, so the
