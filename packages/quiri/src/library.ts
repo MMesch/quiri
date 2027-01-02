@@ -54,7 +54,7 @@ export function signaturesOf(src: string): Map<string, { sig: string; doc?: stri
     const m = /^([a-z][A-Za-z0-9_']*)\s+:\s+(.*)$/.exec(lines[i]);
     if (!m) continue;
     let sig = m[2];
-    for (let j = i + 1; j < lines.length && /^\s+\S/.test(lines[j]) && !/:=/.test(lines[j]); j++)
+    for (let j = i + 1; j < lines.length && /^\s+\S/.test(lines[j]) && !/(^|[^=!<>:])=(?!=)/.test(lines[j]); j++)
       sig += ' ' + lines[j].trim();
     const doc: string[] = [];
     for (let j = i - 1; j >= 0 && /^--/.test(lines[j]); j--) doc.unshift(lines[j].replace(/^--\s?/, ''));

@@ -342,7 +342,7 @@ export type Item =
       laws: Extract<Item, { k: 'law' }>[];
       at: Pos;
     }
-  // Figure is Shape = (one per line) area f := …
+  // Figure is Shape = (one per line) area f = …
   | { k: 'instance'; cls: string; ty: TypeAst; defs: Extract<Item, { k: 'def' }>[]; at: Pos }
   | { k: 'expr'; expr: Expr; at: Pos };
 
@@ -380,60 +380,91 @@ function rightmost(e: Expr): Expr {
 const SIZED: Record<string, number> = { Vec: 1, Matrix: 2, Size: 1 };
 
 /** Local definitions written as lines of a block, the same way as in a notebook:
- *    hyp p q :=
- *      s := p * p + q * q
+ *    hyp p q =
+ *      s = p * p + q * q
  *      sqrt s
  *  become let s = p * p + q * q in sqrt s. A line is such a definition when it starts with a name (or a pattern)
- *  and := , and sits indented under a line that holds := or ends in = : -> in then else ( ; its value ends where the
+ *  and = (defHead), and sits indented under a definition or a line ending in = : -> in then else ( ; its value ends where the
  *  next line at its own indentation starts, and that line is what comes after. (Under a `Shape is Shaped =` or a
  *  class, indented definitions stay what they are.) */
 const OPEN = new Set(['(', '[', '{']),
   CLOSE = new Set([')', ']', '}']),
-  BLOCK_AFTER = new Set([':=', '=', ':', '->', 'in', 'then', 'else', '(']),
-  HOLDS_DEFS = new Set(['class', 'instance', 'type', 'effect', 'handler']);
+  BLOCK_AFTER = new Set(['=', ':', '->', 'in', 'then', 'else', '(']),
+  HOLDS_DEFS = new Set(['class', 'instance', 'type', 'effect', 'handler']),
+  HEAD_OPS = new Set(['(', ')', '[', ']', '{', '}', ',', '..']);
+/** Where the = of a definition that starts at t[i] is (name or pattern, then patterns, then =, on one line), or -1:
+ *  before the = at depth 0 only names, constructors, literals, brackets, commas and .. may come, never a keyword or
+ *  another operator, so x == y, let x = 1 in x and resume k with s = 1 are not definitions. */
+export function defHead(t: Tok[], i: number): number {
+  const t0 = t[i];
+  if (!t0 || !(t0.k === 'id' || (t0.k === 'op' && OPEN.has(t0.v)))) return -1;
+  const line = t0.at.line;
+  for (let j = i, d = 0; j < t.length; j++) {
+    const x = t[j];
+    if (x.k === 'eof' || x.at.line !== line) return -1;
+    if (x.k === 'op') {
+      if (OPEN.has(x.v)) d++;
+      else if (CLOSE.has(x.v)) {
+        if (--d < 0) return -1;
+      } else if (d === 0) {
+        if (x.v === '=') return j > i ? j : -1;
+        if (!HEAD_OPS.has(x.v)) return -1;
+      }
+    } else if (d === 0 && !(x.k === 'id' || x.k === 'up' || x.k === 'num' || x.k === 'str')) return -1;
+  }
+  return -1;
+}
+/** The old way of defining: := is gone, so it says what to write. */
+function noColonEquals(t: Tok[]): void {
+  for (const x of t)
+    if (x.k === 'op' && x.v === ':=')
+      throw new QuiriError(
+        "definitions are written with = now, as in x = 1 or f x = x * 2 (':=' is no longer used)",
+        x.at
+      );
+}
 export function blockLets(t: Tok[]): Tok[] {
   if (!t.length) return t;
+  noColonEquals(t);
   const n = t.length,
     line0 = t[0].at.line;
-  let any = false; // the usual case: no := below the first line
-  for (let i = 1; i < n && !any; i++) any = t[i].v === ':=' && t[i].at.line !== line0;
+  let any = false; // the usual case: no = below the first line
+  for (let i = 1; i < n && !any; i++) any = t[i].v === '=' && t[i].k === 'op' && t[i].at.line !== line0;
   if (!any) return t;
-  // one pass over the lines: where each starts, its first := outside brackets, whether it holds a := at all, whether it
-  // holds definitions of its own (Shape is Shaped =, class, instance, type, effect), and its last token
+  // one pass over the lines: where each starts, the = of the definition it starts with, the last line that opened a
+  // { still open where it starts (a line inside a { opened on or below the line it sits under is a record's field),
+  // whether it holds definitions of its own (Shape is Shaped =, class, instance, type, effect, handler), and its last token
   const starts: number[] = [],
     eqs: number[] = [],
-    defs: boolean[] = [],
+    braces: number[] = [],
     owns: boolean[] = [],
     lasts: string[] = [],
-    first = new Uint8Array(n);
+    first = new Uint8Array(n),
+    brackets: [string, number][] = [];
   for (let i = 0; i < n && t[i].k !== 'eof';) {
-    const ln = t[i].at.line;
+    const ln = t[i].at.line,
+      k = starts.length;
+    let brace = -1;
+    for (const [v, at] of brackets) if (v === '{' && at > brace) brace = at;
     let j = i,
-      d = 0,
-      eq = -1,
-      def = false,
       own = false;
     for (; j < n && t[j].k !== 'eof' && t[j].at.line === ln; j++) {
       const x = t[j];
       if (x.k === 'op') {
-        if (OPEN.has(x.v)) d++;
-        else if (CLOSE.has(x.v)) d--;
-        else if (x.v === ':=') {
-          def = true;
-          if (d === 0 && eq < 0) eq = j;
-        }
+        if (OPEN.has(x.v)) brackets.push([x.v, k]);
+        else if (CLOSE.has(x.v)) brackets.pop();
       } else if ((x.k === 'id' && x.v === 'is') || (x.k === 'kw' && HOLDS_DEFS.has(x.v))) own = true;
     }
     first[i] = 1;
     starts.push(i);
-    eqs.push(eq);
-    defs.push(def);
+    braces.push(brace);
+    eqs.push(defHead(t, i));
     owns.push(own);
     lasts.push(t[j - 1].v);
     i = j;
   }
+  let lets = 0;
   const before = new Map<number, Tok[]>(),
-    swap = new Map<number, Tok>(),
     open: number[] = []; // the lines above, one per indentation level, innermost last
   const col0 = t[0].at.col;
   for (let k = 0; k < starts.length; k++) {
@@ -443,7 +474,8 @@ export function blockLets(t: Tok[]): Tok[] {
     const up = open.length ? open[open.length - 1] : -1;
     open.push(k);
     const eq = eqs[k];
-    if (k === 0 || col <= col0 || eq < 0 || up < 0 || owns[up] || !(defs[up] || BLOCK_AFTER.has(lasts[up]))) continue;
+    if (k === 0 || col <= col0 || eq < 0 || up < 0 || owns[up] || braces[k] >= up) continue;
+    if (!(eqs[up] >= 0 || BLOCK_AFTER.has(lasts[up]))) continue;
     // where its value ends: the next line at this indentation (or further out), or a bracket closing around it
     let end = eq + 1;
     for (let d = 0; end < n; end++) {
@@ -457,20 +489,20 @@ export function blockLets(t: Tok[]): Tok[] {
     const x = t[end];
     if (!(x && x.k !== 'eof' && first[end] && x.at.col === col))
       throw new QuiriError(
-        `after ${t[i].v} := … comes what the block gives: a line below it, at the same indentation as ${t[i].v}`,
+        `after ${t[i].v} = … comes what the block gives: a line below it, at the same indentation as ${t[i].v}`,
         t[i].at
       );
     const virt = (v: string, at: Tok): Tok => ({ k: 'kw', v, at: at.at, s: at.s, e: at.s });
     (before.get(i) ?? before.set(i, []).get(i)!).push(virt('let', t[i]));
-    swap.set(eq, { ...t[eq], v: '=' });
+    lets++;
     (before.get(end) ?? before.set(end, []).get(end)!).unshift(virt('in', t[end]));
   }
-  if (!swap.size) return t;
+  if (!lets) return t;
   const out: Tok[] = [];
   for (let i = 0; i < n; i++) {
     const b = before.get(i);
     if (b) for (const v of b) out.push(v);
-    out.push(swap.get(i) ?? t[i]);
+    out.push(t[i]);
   }
   return out;
 }
@@ -501,8 +533,17 @@ export class Parser {
   private fail(msg: string, at = this.p.at): never {
     throw new QuiriError(msg, at);
   }
+  /** a stray = : the reader may have meant a comparison, or a definition (name and patterns, then =) */
+  private compareHint(): string {
+    return this.p.k === 'op' && this.p.v === '='
+      ? ' (to compare, write ==; a definition is a name, its parameters, then =)'
+      : '';
+  }
   private expect(v: string): Tok {
-    if (!this.is(v)) this.fail(`expected '${v}' but found ${this.p.k === 'eof' ? 'end of input' : `'${this.p.v}'`}`);
+    if (!this.is(v))
+      this.fail(
+        `expected '${v}' but found ${this.p.k === 'eof' ? 'end of input' : `'${this.p.v}'`}${this.compareHint()}`
+      );
     return this.next();
   }
   private expectKind(k: TokKind): Tok {
@@ -545,7 +586,7 @@ export class Parser {
     return params;
   }
   done(): void {
-    if (this.p.k !== 'eof') this.fail(`unexpected '${this.p.v}'`);
+    if (this.p.k !== 'eof') this.fail(`unexpected '${this.p.v}'${this.compareHint()}`);
   }
 
   item(): Item {
@@ -659,8 +700,8 @@ export class Parser {
       this.done();
       return { k: 'sig', name, ty, at };
     }
-    if (p.k === 'id' && this.peek().v === ':=' && this.peek(2).v === 'effect' && this.peek(2).k === 'kw') {
-      // the old form: fail := effect Fail : Str -> a
+    if (p.k === 'id' && this.peek().v === '=' && this.peek(2).v === 'effect' && this.peek(2).k === 'kw') {
+      // the old form: fail = effect Fail : Str -> a
       const name = this.next().v;
       this.next();
       this.next();
@@ -675,24 +716,15 @@ export class Parser {
       this.done();
       return { k: 'bind', name, expr, at };
     }
-    // a definition: name pats* := expr (look for := at depth 0)
-    if (p.k === 'id') {
-      let d = 0;
-      for (let j = this.i; j < this.t.length; j++) {
-        const q = this.t[j];
-        if (q.k === 'op' && '([{'.includes(q.v)) d++;
-        if (q.k === 'op' && ')]}'.includes(q.v)) d--;
-        if (d === 0 && q.k === 'op' && q.v === ':=') {
-          const name = this.next().v;
-          const params: Pat[] = [];
-          while (!this.is(':=')) params.push(this.patAtom());
-          this.next();
-          const body = this.expr();
-          this.done();
-          return { k: 'def', name, params, body, at };
-        }
-        if (d === 0 && q.k === 'op' && (q.v === '=' || q.v === '->')) break;
-      }
+    // a definition: name pats* = expr (an = at depth 0, with only patterns before it)
+    if (p.k === 'id' && defHead(this.t, this.i) >= 0) {
+      const name = this.next().v;
+      const params: Pat[] = [];
+      while (!this.is('=')) params.push(this.patAtom());
+      this.next();
+      const body = this.expr();
+      this.done();
+      return { k: 'def', name, params, body, at };
     }
     const expr = this.expr();
     this.done();
@@ -748,12 +780,12 @@ export class Parser {
     for (let j = this.i + 1; j < this.t.length && this.t[j].at.line === line; j++) {
       const t = this.t[j];
       if (t.k === 'id' && t.v === 'is') return this.t[j + 1]?.k === 'up' && this.t[j + 2]?.v === '=';
-      if (t.v === '=' || t.v === ':=' || t.v === ':') return false;
+      if (t.v === '=' || t.v === ':') return false;
     }
     return false;
   }
 
-  /** Figure is Shape = then, one per line, the methods' definitions (area f := …); the type reads like the
+  /** Figure is Shape = then, one per line, the methods' definitions (area f = …); the type reads like the
    *  classes in a signature (where a is Shape) */
   private instanceDecl(): Item {
     const at = this.p.at;
@@ -765,7 +797,7 @@ export class Parser {
     this.expect('=');
     const defs: Extract<Item, { k: 'def' }>[] = [];
     for (const m of this.members(`${(ty as { name?: string }).name ?? 'the type'} is ${cls}`)) {
-      if (m.k !== 'def') this.fail(`an instance defines the class's methods, like name x := …`, m.at);
+      if (m.k !== 'def') this.fail(`an instance defines the class's methods, like name x = …`, m.at);
       defs.push(m);
     }
     return { k: 'instance', cls, ty, defs, at };
@@ -1597,7 +1629,7 @@ export class Parser {
     }
     if (this.is('handle', 'kw')) {
       this.fail(
-        "'handle e with h' is now a plain call: h (\\-> e). A record of answers becomes a handler: earth := handler | Gravity -> resume 9.81"
+        "'handle e with h' is now a plain call: h (\\-> e). A record of answers becomes a handler: earth = handler | Gravity -> resume 9.81"
       );
       this.next();
       const body = this.expr();
@@ -1622,7 +1654,7 @@ export class Parser {
       }
       return { k: 'handler', params, ...this.clauses(), at };
     }
-    return this.fail(p.k === 'eof' ? 'unexpected end of input' : `unexpected '${p.v}'`);
+    return this.fail(p.k === 'eof' ? 'unexpected end of input' : `unexpected '${p.v}'${this.compareHint()}`);
   }
   private record(): Expr {
     const at = this.expect('{').at;

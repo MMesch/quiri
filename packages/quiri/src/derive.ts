@@ -6,11 +6,11 @@
 // the same arguments. quiri code is pure, so working a definition out again gives exactly the value it had; code that
 // reads files or draws random numbers (<-, or an effect in a function's type) is shown as it is, not run again.
 //
-//   fast = 10                       := speed ball * 2
+//   fast = 10                       = speed ball * 2
 //     speed ball = 5                (opens: inside speed)
 //       p.vel = [3, 4]
 //       norm p.vel = 5
-//     ball = { name = "ball", … }   := { name = "ball", mass = 0.45, vel = vec [3, 4] }
+//     ball = { name = "ball", … }   = { name = "ball", mass = 0.45, vel = vec [3, 4] }
 //
 // Node ids: v:<name> a notebook value; s:<n> a step worked out earlier; c:<n> the inside of a call.
 import { genItem } from './codegen.js';
@@ -51,7 +51,7 @@ interface Step {
   children: Step[];
   /** a call of a notebook function with all its arguments: the function and its arguments' step ids */
   call?: { fn: string; args: number[] };
-  /** the value of a local (s := … in a block, let s = … in): shown as s = value, with its code */
+  /** the value of a local (s = … in a block, let s = … in): shown as s = value, with its code */
   local?: string;
 }
 interface Worked {
@@ -122,7 +122,7 @@ class Deriver {
       );
       if (t && this.ses.why.has(t.v)) return t.v;
     }
-    const m = /^([a-z_][A-Za-z0-9_']*)\b[^=\n]*(:=|<-)/.exec(text);
+    const m = /^([a-z_][A-Za-z0-9_']*)\b[^=\n]*((?<![<>!])=(?!=)|<-)/.exec(text);
     return m && this.ses.why.has(m[1]) ? m[1] : undefined;
   }
 
@@ -132,7 +132,7 @@ class Deriver {
     for (const [cellId, rec] of this.ses.cells)
       if (rec.defines.has(name)) {
         const lines = rec.code.split('\n');
-        const re = new RegExp(`^${name.replace(/[$']/g, '\\$&')}\\b[^=\\n]*(:=|<-)`);
+        const re = new RegExp(`^${name.replace(/[$']/g, '\\$&')}\\b[^=\\n]*((?<![<>!])=(?!=)|<-)`);
         const i = lines.findIndex(l => re.test(l));
         found = { cellId, line: i >= 0 ? i + 1 : 1 };
       }
@@ -169,7 +169,7 @@ class Deriver {
       label: name,
       value: kind === 'function' ? 'a function' : this.show(v),
       kind,
-      code: (o.kind === 'bind' ? '<- ' : ':= ') + code,
+      code: (o.kind === 'bind' ? '<- ' : '= ') + code,
       // a value opens into its steps and what it used; a function shows its code (its insides open from a call);
       // what was read in from outside is where the story starts
       expandable: kind === 'value' && (o.uses.some(u => this.ses.why.has(u)) || o.params === 0),
@@ -214,7 +214,7 @@ class Deriver {
       id: key,
       label: s.local ?? this.short(showExpr(s.e), 70),
       value: worked.values.has(s.id) ? this.show(worked.values.get(s.id)) : '(not reached)',
-      ...(s.local ? { code: ':= ' + this.short(showExpr(s.e), 70) } : {}),
+      ...(s.local ? { code: '= ' + this.short(showExpr(s.e), 70) } : {}),
       // a call of a notebook function: a tap goes to the function
       ...(s.call ? { source: this.where(s.call.fn) } : {}),
       kind: 'step',
@@ -327,7 +327,7 @@ class Deriver {
         case 'handler':
           return;
         case 'let': {
-          // a local (s := v in a block): its value is a step named s
+          // a local (s = v in a block): its value is a step named s
           if (e.pat?.k === 'pvar' && e.value?.k !== 'lam') {
             locals.add(e.pat.name);
             go(e.value, into, true);
@@ -390,7 +390,7 @@ class Deriver {
         }
     };
     // the whole body is the definition's value, shown on its node already; but when it is a call of a notebook
-    // function (f10 := fib 10), it is a step, so the call can be opened
+    // function (f10 = fib 10), it is a step, so the call can be opened
     let head: any = body;
     while (head.k === 'app') head = head.fn;
     go(body, top, head.k === 'var' && notebookFn(head.name));

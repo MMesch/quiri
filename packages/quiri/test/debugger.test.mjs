@@ -20,8 +20,8 @@ test(
     const o = { log() {}, display() {} };
     await req('initialize', { clientID: 'test' });
     await req('attach');
-    const lib = 'square x :=\n  let y = x * x in\n  if y > 10 then y else 0';
-    const cell = 'a := 3\nb := map (\\v -> square v + 1) [a, 4]\nc := b';
+    const lib = 'square x =\n  let y = x * x in\n  if y > 10 then y else 0';
+    const cell = 'a = 3\nb = map (\\v -> square v + 1) [a, 4]\nc = b';
     const run = async (id, code) => {
       d.beforeRun(id, code);
       const r = await s.execute(code, o, { cellId: id });
@@ -84,7 +84,7 @@ test(
     const req = async (command, args = {}) => await d.request({ seq: ++seq, command, arguments: args });
     await req('initialize', { clientID: 'test' });
     await req('attach');
-    const code = 'count n acc := if n == 0 then acc else count (n - 1) (acc + 1)\ntotal := count 100000 0';
+    const code = 'count n acc = if n == 0 then acc else count (n - 1) (acc + 1)\ntotal = count 100000 0';
     const { body } = (await req('dumpCell', { code })).reply;
     await req('setBreakpoints', { source: { path: body.sourcePath }, breakpoints: [{ line: 2 }] });
     d.beforeRun('c');
@@ -114,10 +114,10 @@ test(
     let seq = 0;
     const req = async (command, args = {}) => await d.request({ seq: ++seq, command, arguments: args });
     const o = { log() {}, display() {} };
-    await s.execute('twice v :=\n  let w = v * 2 in\n  w', o, { cellId: 'lib' }); // before the debugger
+    await s.execute('twice v =\n  let w = v * 2 in\n  w', o, { cellId: 'lib' }); // before the debugger
     await req('initialize', { clientID: 'test' });
     await req('attach');
-    const cell = 'a := 1\nb := twice a + 40\nc := b * 2';
+    const cell = 'a = 1\nb = twice a + 40\nc = b * 2';
     const { body } = (await req('dumpCell', { code: cell })).reply;
     await req('setBreakpoints', { source: { path: body.sourcePath }, breakpoints: [{ line: 2 }] });
     d.beforeRun('main');
@@ -151,7 +151,7 @@ test(
       (await req('stackTrace', { threadId: 1 })).reply.body.stackFrames.map(f => `${f.name}:${f.line}`).join(' < ');
     await req('initialize', { clientID: 'test' });
     await req('attach');
-    const def = 'square x := x * x\nhyp a b := sqrt (square a + square b)\nhyp 3 4';
+    const def = 'square x = x * x\nhyp a b = sqrt (square a + square b)\nhyp 3 4';
     const use = 'map square [5, 6, 7]';
     const { body } = (await req('dumpCell', { code: def })).reply;
     await req('setBreakpoints', { source: { path: body.sourcePath }, breakpoints: [{ line: 1 }] });
@@ -170,7 +170,7 @@ test(
     assert.ok((await run('use', use)).some(e => e.event === 'stopped'));
     assert.equal(await where(), 'square:1 < cell:1');
     // paused there; another cell with a breakpoint of its own (Step through on it) takes the pause over
-    const other = 'z := 7\nw := z + 1';
+    const other = 'z = 7\nw = z + 1';
     const op = (await req('dumpCell', { code: other })).reply.body.sourcePath;
     await req('setBreakpoints', { source: { path: op }, breakpoints: [{ line: 1 }] });
     const took = await run('other', other);
@@ -197,7 +197,7 @@ test(
     };
     await req('initialize', { clientID: 'test' });
     await req('attach');
-    await run('sq', 'square x := x * x');
+    await run('sq', 'square x = x * x');
     const code = 'range 1 11\n  |> filter (it ^ 2 > 20)\n  |> map square\n  |> sum';
     const { body } = await req('dumpCell', { code });
     await req('setBreakpoints', { source: { path: body.sourcePath }, breakpoints: [{ line: 1 }] });
@@ -249,8 +249,8 @@ test(
     await req('initialize', { clientID: 'test' });
     await req('attach');
     for (const [code, line] of [
-      ['%proofs\nx := 4\ny := x + 1', 2],
-      ['\n-- a comment\nx := 4', 3]
+      ['%proofs\nx = 4\ny = x + 1', 2],
+      ['\n-- a comment\nx = 4', 3]
     ]) {
       const { body } = await req('dumpCell', { code });
       const set = await req('setBreakpoints', { source: { path: body.sourcePath }, breakpoints: [{ line: 1 }] });

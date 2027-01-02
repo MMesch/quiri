@@ -29,16 +29,16 @@ function folder(files) {
 }
 
 test('import loads a .qi file next to the program as a module', async () => {
-  const d = folder({ 'geo.qi': 'import units (*)\narea r := 3 * r ^ 2\nside := 2 * meter\n' });
+  const d = folder({ 'geo.qi': 'import units (*)\narea r = 3 * r ^ 2\nside = 2 * meter\n' });
   const s = await newSession(d);
-  const r = await s.execute('import geo\nx := geo.area 2\ny := geo.side', { log: () => {}, display: () => {} });
+  const r = await s.execute('import geo\nx = geo.area 2\ny = geo.side', { log: () => {}, display: () => {} });
   assert.equal(r.status, 'ok');
   assert.equal(s.env.x, 12);
   assert.equal(s.env.y, 2);
 });
 
 test('an error in a module file names the file and its line', async () => {
-  const d = folder({ 'bad.qi': 'ok := 1\nnope := 1 + "a"\n' });
+  const d = folder({ 'bad.qi': 'ok = 1\nnope = 1 + "a"\n' });
   const s = await newSession(d);
   const r = await s.execute('import bad', { log: () => {}, display: () => {} });
   assert.equal(r.status, 'error');
@@ -53,12 +53,12 @@ test('a module that does not exist says what there is', async () => {
 
 const counter = `import ui
 type Msg = Inc | Dec | Set Num
-update msg n := match msg with
+update msg n = match msg with
   | Inc -> n + 1
   | Dec -> n - 1
   | Set k -> k
-view n := ui.page "Counter" [ui.slider "n" 0 10 n Set] [ui.stat "n" n, ui.button "+1" Inc]
-main := ui.app { init = 0, update = update, view = view }
+view n = ui.page "Counter" [ui.slider "n" 0 10 n Set] [ui.stat "n" n, ui.button "+1" Inc]
+main = ui.app { init = 0, update = update, view = view }
 `;
 
 test('ui.app: update and view are the program functions; the view is plain data', async () => {
@@ -77,7 +77,7 @@ test('ui.app: update and view are the program functions; the view is plain data'
 
 test('ui: a control whose message has the wrong type is a type error', async () => {
   const s = await newSession(folder({}));
-  const r = await s.execute('import ui\ntype Msg = Pick Str\nv := ui.slider "x" 0 1 0.5 Pick', {
+  const r = await s.execute('import ui\ntype Msg = Pick Str\nv = ui.slider "x" 0 1 0.5 Pick', {
     log: () => {},
     display: () => {}
   });
@@ -91,10 +91,10 @@ test('quiri run, check and build', () => {
   assert.match(run.out, /<app: see it with/);
   assert.match(run.out, /\n5\n/);
   assert.match(quiri('check', join(d, 'main.qi')).out, /main\.qi: ok/);
-  const bad = folder({ 'bad.qi': 'x := 1 + "a"\n' });
+  const bad = folder({ 'bad.qi': 'x = 1 + "a"\n' });
   const c = quiri('check', join(bad, 'bad.qi'));
   assert.equal(c.code, 1);
-  assert.match(c.out, /bad\.qi:1:10: TypeError: right of '\+'/);
+  assert.match(c.out, /bad\.qi:1:9: TypeError: right of '\+'/);
   if (existsSync(join(here, 'dist/quiri-app.js'))) {
     const b = quiri('build', join(d, 'main.qi'), '-o', join(d, 'out'));
     assert.equal(b.code, 0, b.out);
@@ -111,13 +111,13 @@ test('ui.program: update returns a command; commands run and send messages back'
 import frames (readCsv)
 start <- readCsv "rows.csv"
 type Msg row = Load Str | Got (List row) | Failed Str | Roll | Rolled Num
-update msg st := match msg with
+update msg st = match msg with
   | Load f   -> { state = st, cmd = ui.fetchCsv f start Got Failed }
   | Got rs   -> ui.only { st with n = length rs, err = "" }
   | Failed e -> ui.only { st with err = e }
   | Roll     -> { state = st, cmd = ui.random Rolled }
   | Rolled x -> ui.only { st with n = x }
-main := ui.program { init = { n = 0, err = "" }, start = ui.none, update = update, view = \\st -> ui.text st.err }
+main = ui.program { init = { n = 0, err = "" }, start = ui.none, update = update, view = \\st -> ui.text st.err }
 `,
     { log: () => {}, display: () => {} }
   );
@@ -162,10 +162,10 @@ test('proof: an induction checked step by step; a step that skips, or uses what 
   assert.equal(r.status, 'error');
   assert.match(r.evalue, /does not follow/);
   // no equations from a function that might not finish, or from a case that overlaps an earlier one
-  r = await run(`f x := f x + 1\nproof bad (x : Num) :\n  0 == f x - f x == f x + 1 - f x == 1`);
+  r = await run(`f x = f x + 1\nproof bad (x : Num) :\n  0 == f x - f x == f x + 1 - f x == 1`);
   assert.equal(r.status, 'error');
   assert.match(r.evalue, /might not|nothing shows that it finishes/);
-  r = await run(`g xs := match xs with | [x] -> 1 | [x, ..rest] -> 2\nproof bad2 (x : Num) : g [x] == 2`);
+  r = await run(`g xs = match xs with | [x] -> 1 | [x, ..rest] -> 2\nproof bad2 (x : Num) : g [x] == 2`);
   assert.equal(r.status, 'error');
   assert.match(r.evalue, /overlaps an earlier case/);
   // the cases must cover every form, and every step has the statement's type
@@ -181,7 +181,7 @@ test('proof: an induction checked step by step; a step that skips, or uses what 
 
 test('[x, ..rest] in ordinary code', async () => {
   const s = await newSession(folder({}));
-  const r = await s.execute('xs := [1, 2, ..[3, 4]]\nys := [0, ..xs]', { log: () => {}, display: () => {} });
+  const r = await s.execute('xs = [1, 2, ..[3, 4]]\nys = [0, ..xs]', { log: () => {}, display: () => {} });
   assert.equal(r.status, 'ok');
   assert.deepEqual(s.env.ys, [0, 1, 2, 3, 4]);
 });
@@ -190,10 +190,10 @@ test('cell labels come from the code: names defined, imports, a first comment, o
   const s = await newSession(folder({}));
   s.setCells([
     ['a', 'import stats'],
-    ['b', 'xs := [1, 2]\nys := map (it + 1) xs\nzs := xs\nws := 1'],
+    ['b', 'xs = [1, 2]\nys = map (it + 1) xs\nzs = xs\nws = 1'],
     ['c', '-- the total\nsum xs'],
     ['d', 'mean xs'],
-    ['e', 'xs := [3]'],
+    ['e', 'xs = [3]'],
     ['f', '']
   ]);
   assert.deepEqual(s.labels(), { a: 'import stats', b: 'xs, ys +2', c: 'the total', d: 'mean xs', e: 'xs (again)' });
@@ -205,10 +205,10 @@ test('eigen, tabulate, fractional exponents with units, and %notes off', async (
   const r = await s.execute(
     `import linalg (tabulate, eigen)
 import units (second)
-xs := vec [1, 2, 3]
-m := tabulate xs xs (\\a b -> if a == b then 2 else if abs (a - b) == 1 then -1 else 0)
-es := eigen m |> map (.value)
-t := (8 * second) ^ (2 / 3)`,
+xs = vec [1, 2, 3]
+m = tabulate xs xs (\\a b -> if a == b then 2 else if abs (a - b) == 1 then -1 else 0)
+es = eigen m |> map (.value)
+t = (8 * second) ^ (2 / 3)`,
     { log: x => out.push(x), display: () => {} }
   );
   assert.equal(r.status, 'ok', JSON.stringify(r));
@@ -223,9 +223,9 @@ t := (8 * second) ^ (2 / 3)`,
   });
   assert.match(bad.evalue ?? bad.traceback?.join(''), /symmetric/);
   const noted = [];
-  await s.execute('k1 := 1 / sum [1, 2]', { log: x => noted.push(x), display: () => {} });
+  await s.execute('k1 = 1 / sum [1, 2]', { log: x => noted.push(x), display: () => {} });
   const quiet = [];
-  await s.execute('%notes off\nk2 := 1 / sum [1, 2]', { log: x => quiet.push(x), display: () => {} });
+  await s.execute('%notes off\nk2 = 1 / sum [1, 2]', { log: x => quiet.push(x), display: () => {} });
   assert.match(noted.join(''), /note: could not prove/);
   assert.doesNotMatch(quiet.join(''), /note: could not prove/);
 });

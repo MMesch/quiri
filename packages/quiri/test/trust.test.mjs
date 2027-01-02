@@ -18,12 +18,12 @@ async function notebook(cells) {
   return { s, shown };
 }
 
-const HALF = 'half : (n : Num where it > 0) -> Num where it > 0\nhalf n := n / 2';
+const HALF = 'half : (n : Num where it > 0) -> Num where it > 0\nhalf n = n / 2';
 
 test('an unproved goal says what the solver knew, conditions by their text', async () => {
   const { shown } = await notebook([
     ['a', HALF],
-    ['b', '%proofs\ng : Num -> Num\ng y := if y > 1 then half (y - 2) else 1']
+    ['b', '%proofs\ng : Num -> Num\ng y = if y > 1 then half (y - 2) else 1']
   ]);
   assert.match(shown.b, /✗ y - 2 > 0/);
   assert.match(shown.b, /it knew: y > 1 \(the condition on line 3\)/);
@@ -32,11 +32,11 @@ test('an unproved goal says what the solver knew, conditions by their text', asy
 test('%trust: checked at run time, only tested, may not end, proved', async () => {
   const { shown } = await notebook([
     ['a', HALF],
-    ['b', 'f : Num -> Num\nf x := half (x - 3)'],
+    ['b', 'f : Num -> Num\nf x = half (x - 3)'],
     ['c', 'law plusCommutes x y : x + y == y + x'],
     ['d', 'law grows x : x * x + 1 > x'],
-    ['e', 'fib n := if n < 2 then n else fib (n - 1) + fib (n - 2)'],
-    ['f', 'count n acc := if n == 0 then acc else count (n - 1) (acc + n)'],
+    ['e', 'fib n = if n < 2 then n else fib (n - 1) + fib (n - 2)'],
+    ['f', 'count n acc = if n == 0 then acc else count (n - 1) (acc + n)'],
     ['t', '%trust']
   ]);
   const t = shown.t;
@@ -49,7 +49,7 @@ test('%trust: checked at run time, only tested, may not end, proved', async () =
 test('a contract that got weaker is pointed out, with the cells that use it; a stronger one is not', async () => {
   const { s } = await notebook([
     ['a', HALF],
-    ['b', 'h := half 4']
+    ['b', 'h = half 4']
   ]);
   const again = async code => {
     let text = '';
@@ -57,18 +57,18 @@ test('a contract that got weaker is pointed out, with the cells that use it; a s
     return text;
   };
   assert.equal(await again(HALF), '');
-  const less = await again('half : (n : Num where it > 0) -> Num where it >= 0\nhalf n := n / 2');
+  const less = await again('half : (n : Num where it > 0) -> Num where it >= 0\nhalf n = n / 2');
   assert.match(less, /the contract of 'half' got weaker\n {2}it promises less: it said it > 0, now it >= 0/);
   assert.match(less, /cells that use 'half': /);
-  const more = await again('half : (n : Num where it > 2) -> Num where it >= 0\nhalf n := n / 2');
+  const more = await again('half : (n : Num where it > 2) -> Num where it >= 0\nhalf n = n / 2');
   assert.match(more, /it asks more of argument 1: it > 2/);
-  assert.equal(await again('half : (n : Num where it > 2) -> Num where it >= 0 && it < n\nhalf n := n / 2'), '');
+  assert.equal(await again('half : (n : Num where it > 2) -> Num where it >= 0 && it < n\nhalf n = n / 2'), '');
 });
 
 test('have: a fact checked once, then known', async () => {
   const { s, shown } = await notebook([
     ['a', HALF],
-    ['b', '%proofs\ng : Num -> Num\ng x :=\n  have x > 0 in\n  half x + half (x * 3)']
+    ['b', '%proofs\ng : Num -> Num\ng x =\n  have x > 0 in\n  half x + half (x * 3)']
   ]);
   assert.match(shown.b, /✗ x > 0\n {4}a stated fact/);
   assert.match(shown.b, /✓ x > 0\n {4}argument 1 of 'half', line 5\n {4}using the fact stated on line 4/);
@@ -79,14 +79,14 @@ test('have: a fact checked once, then known', async () => {
 
 test('recursion: each call on a smaller value (a part, or a number at least 1 less while not negative)', async () => {
   const cells = [
-    ['fib', 'fib n := if n < 2 then n else fib (n - 1) + fib (n - 2)'],
-    ['down', 'down n acc := if n <= 0 then acc else down (n - 1) (acc + n)'],
-    ['len', 'len xs := match xs with | [] -> 0 | [x, ..rest] -> 1 + len rest'],
-    ['len2', 'len2 [] := 0\nlen2 [x, ..rest] := 1 + len2 rest'],
-    ['tree', 'type T = Leaf | Node T Num T\ntsum t := match t with | Leaf -> 0 | Node l v r -> tsum l + v + tsum r'],
-    ['loop', 'loop x := loop x'],
-    ['count', 'count n acc := if n == 0 then acc else count (n - 1) (acc + n)'],
-    ['asValue', 'twice xs := if length xs > 3 then xs else map (\\x -> x) (twice (append xs xs))']
+    ['fib', 'fib n = if n < 2 then n else fib (n - 1) + fib (n - 2)'],
+    ['down', 'down n acc = if n <= 0 then acc else down (n - 1) (acc + n)'],
+    ['len', 'len xs = match xs with | [] -> 0 | [x, ..rest] -> 1 + len rest'],
+    ['len2', 'len2 [] = 0\nlen2 [x, ..rest] = 1 + len2 rest'],
+    ['tree', 'type T = Leaf | Node T Num T\ntsum t = match t with | Leaf -> 0 | Node l v r -> tsum l + v + tsum r'],
+    ['loop', 'loop x = loop x'],
+    ['count', 'count n acc = if n == 0 then acc else count (n - 1) (acc + n)'],
+    ['asValue', 'twice xs = if length xs > 3 then xs else map (\\x -> x) (twice (append xs xs))']
   ];
   const { s } = await notebook(cells);
   const total = n => s.trust.get(n)?.total;
@@ -96,7 +96,7 @@ test('recursion: each call on a smaller value (a part, or a number at least 1 le
 
 test('close: laws comparing two implementations with floating point', async () => {
   const { shown } = await notebook([
-    ['a', 'mean1 xs := sum xs / length xs\nmean2 xs := foldl (\\a x -> a + x / length xs) 0 xs'],
+    ['a', 'mean1 xs = sum xs / length xs\nmean2 xs = foldl (\\a x -> a + x / length xs) 0 xs'],
     ['b', 'law same (xs : List Num where length it > 0) : close 1e-9 (mean1 xs) (mean2 xs)'],
     ['c', 'law wrong (x : Num) : close 1e-12 { a = x, b = [x, 1] } { a = x + 1, b = [x, 1] }']
   ]);

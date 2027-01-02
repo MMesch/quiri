@@ -37,7 +37,7 @@ export const BAYES_BUILTINS: [string, string, string][] = [
 export const BAYES_PRELUDE = `
 effect Sample = Sample : Dist a -> a
 effect Factor = Factor : Num -> Unit
-flip p := Sample (bernoulli p)
+flip p = Sample (bernoulli p)
 `;
 
 /** the built-in part of the module; the inference methods are written in quiri (libs/bayes) */

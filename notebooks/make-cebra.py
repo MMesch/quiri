@@ -28,20 +28,20 @@ The data here is simulated, so we know the answer. A rat runs back and forth alo
 A random number here comes from a fixed formula of the time step and the cell, so the notebook gives the same data every time:
 """)
 n.code(r"""
-steps := 2400
-lap := 200
-position t := let x = t % lap in if x < lap / 2 then 1.6 * x / (lap / 2) else 1.6 * (2 - x / (lap / 2))
-outward t := t % lap < lap / 2
-uniform t j := let v = sin (12.9898 * t + 78.233 * j) * 43758.5453 in v - floor v
-poissonFrom lam u k p s := if u <= s || k > 30 then k else poissonFrom lam u (k + 1) (p * lam / (k + 1)) (s + p * lam / (k + 1))
-poisson lam u := poissonFrom lam u 0 (exp (0 - lam)) (exp (0 - lam))
+steps = 2400
+lap = 200
+position t = let x = t % lap in if x < lap / 2 then 1.6 * x / (lap / 2) else 1.6 * (2 - x / (lap / 2))
+outward t = t % lap < lap / 2
+uniform t j = let v = sin (12.9898 * t + 78.233 * j) * 43758.5453 in v - floor v
+poissonFrom lam u k p s = if u <= s || k > 30 then k else poissonFrom lam u (k + 1) (p * lam / (k + 1)) (s + p * lam / (k + 1))
+poisson lam u = poissonFrom lam u 0 (exp (0 - lam)) (exp (0 - lam))
 
-cells := range 0 40 |> map (\j -> { centre = 0.08 * (j % 20) + 0.02, out = j < 20 })
-rate cell t := 0.02 + (if cell.out == outward t then 1.5 * exp (0 - (position t - cell.centre) ^ 2 / (2 * 0.08 ^ 2)) else 0)
-recording := range 0 steps |> map (\t -> zip (range 0 40) cells |> map (\p -> poisson (rate p.snd t) (uniform t p.fst)))
-behaviour := range 0 steps |> map (\t -> [position t, if outward t then 1 else 0])
+cells = range 0 40 |> map (\j -> { centre = 0.08 * (j % 20) + 0.02, out = j < 20 })
+rate cell t = 0.02 + (if cell.out == outward t then 1.5 * exp (0 - (position t - cell.centre) ^ 2 / (2 * 0.08 ^ 2)) else 0)
+recording = range 0 steps |> map (\t -> zip (range 0 40) cells |> map (\p -> poisson (rate p.snd t) (uniform t p.fst)))
+behaviour = range 0 steps |> map (\t -> [position t, if outward t then 1 else 0])
 
-spikes := range 0 400 |> flatMap (\t -> zip (range 0 40) (recording[t]) |> map ({ t = t, neuron = .fst, count = .snd }))
+spikes = range 0 400 |> flatMap (\t -> zip (range 0 40) (recording[t]) |> map ({ t = t, neuron = .fst, count = .snd }))
 plot [heat .t .neuron .count spikes] |> titled "Spike counts, the first two laps" "cells 0–19 fire on the way out, 20–39 on the way back" |> xLabel "time step" |> yLabel "cell" |> zLabel "spikes"
 """)
 n.md(r"""
@@ -50,11 +50,11 @@ Sorted by their place on the track, the cells make diagonal stripes: the rat's p
 The first three quarters of the recording train each method; the last quarter tests it:
 """)
 n.code(r"""
-split := 1800
-training := take split recording
-testTimes := range split steps |> filter (it % 3 == 0)
-bin t := let p = position t in if p < 0.4 then "0.0–0.4 m" else if p < 0.8 then "0.4–0.8 m" else if p < 1.2 then "0.8–1.2 m" else "1.2–1.6 m"
-picture title pts := plot [pointsBy .a .b .place (range 0 steps |> filter (it % 4 == 0) |> map (\t -> { a = pts[t][0], b = pts[t][1], place = bin t }))]
+split = 1800
+training = take split recording
+testTimes = range split steps |> filter (it % 3 == 0)
+bin t = let p = position t in if p < 0.4 then "0.0–0.4 m" else if p < 0.8 then "0.4–0.8 m" else if p < 1.2 then "0.8–1.2 m" else "1.2–1.6 m"
+picture title pts = plot [pointsBy .a .b .place (range 0 steps |> filter (it % 4 == 0) |> map (\t -> { a = pts[t][0], b = pts[t][1], place = bin t }))]
   |> titled title "each dot one moment, coloured by where the rat was" |> xLabel "dimension 1" |> yLabel "dimension 2"
 """)
 n.md(r"""
@@ -63,12 +63,12 @@ n.md(r"""
 **Principal component analysis** (PCA) keeps the directions in which the activity varies most: the eigenvectors of the 40 × 40 covariance matrix with the largest eigenvalues. It is linear, fast, and needs no training:
 """)
 n.code(r"""
-meanRate := range 0 40 |> map (\j -> (training |> map (it[j]) |> sum) / split)
-centred := recording |> map (\row -> zip row meanRate |> map (.fst - .snd))
-ids := vec (range 0 40)
-covariance := tabulate ids ids (\a b -> (take split centred |> map (\row -> row[a] * row[b]) |> sum) / split)
-top3 := eigen covariance |> reverse |> take 3 |> map (\e -> vlist e.vector)
-pca := centred |> map (\row -> top3 |> map (\v -> zip row v |> map (.fst * .snd) |> sum))
+meanRate = range 0 40 |> map (\j -> (training |> map (it[j]) |> sum) / split)
+centred = recording |> map (\row -> zip row meanRate |> map (.fst - .snd))
+ids = vec (range 0 40)
+covariance = tabulate ids ids (\a b -> (take split centred |> map (\row -> row[a] * row[b]) |> sum) / split)
+top3 = eigen covariance |> reverse |> take 3 |> map (\e -> vlist e.vector)
+pca = centred |> map (\row -> top3 |> map (\v -> zip row v |> map (.fst * .snd) |> sum))
 picture "PCA: the first two components" pca
 """)
 n.md(r"""
@@ -79,7 +79,7 @@ The positions are all there, but folded over each other: the two running directi
 The network sees a window of 10 time steps around each moment. Training shows it a batch of moments, each with a **positive**, the moment 10 steps later, and **negatives**, moments drawn at random. It learns to put each moment next to its positive and away from the negatives. 300 rounds of 128:
 """)
 n.code(r"""
-settings := { cebra.defaults with steps = 300, batch = 128, units = 16 }
+settings = { cebra.defaults with steps = 300, batch = 128, units = 16 }
 timeModel <- cebra.train settings training
 timeModel
 """)
@@ -107,8 +107,8 @@ The track appears as a smooth line through the colours, with the two directions 
 A picture can flatter. A number: for each moment of the **test quarter**, which no model saw, find the 5 training moments nearest in the embedding and average their positions (k-nearest-neighbour decoding). The mean error, in metres:
 """)
 n.code(r"""
-decode pts t := range 0 split |> sortBy (\j -> zip (pts[t]) (pts[j]) |> map ((.fst - .snd) ^ 2) |> sum) |> take 5 |> map position |> sum |> (\s -> s / 5)
-error pts := (testTimes |> map (\t -> abs (decode pts t - position t)) |> sum) / length testTimes
+decode pts t = range 0 split |> sortBy (\j -> zip (pts[t]) (pts[j]) |> map ((.fst - .snd) ^ 2) |> sum) |> take 5 |> map position |> sum |> (\s -> s / 5)
+error pts = (testTimes |> map (\t -> abs (decode pts t - position t)) |> sum) / length testTimes
 { pca = error pca, cebraTime = error timePoints, cebraBehavior = error behaviourPoints, guessingTheMiddle = (testTimes |> map (\t -> abs (0.8 - position t)) |> sum) / length testTimes }
 """)
 n.md(r"""

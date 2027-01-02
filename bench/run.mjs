@@ -178,24 +178,24 @@ function sizes() {
 // ---------------------------------------------------------------- generated code against JavaScript
 
 const SPEED_SRC = `
-fib n := if n < 2 then n else fib (n - 1) + fib (n - 2)
-sumSq xs := sum (map (\\x -> x * x) xs)
-countDown n acc := if n == 0 then acc else countDown (n - 1) (acc + n)
+fib n = if n < 2 then n else fib (n - 1) + fib (n - 2)
+sumSq xs = sum (map (\\x -> x * x) xs)
+countDown n acc = if n == 0 then acc else countDown (n - 1) (acc + n)
 type Shape = Circle Num | Rect Num Num
-area sh := match sh with
+area sh = match sh with
   | Circle r -> 3.14159 * r * r
   | Rect w h -> w * h
-totalArea shapes := foldl (\\a sh -> a + area sh) 0 shapes
-step p := { p with x = p.x + p.vx, vx = p.vx * 0.99 }
-moveN n p := if n == 0 then p else moveN (n - 1) (step p)
+totalArea shapes = foldl (\\a sh -> a + area sh) 0 shapes
+step p = { p with x = p.x + p.vx, vx = p.vx * 0.99 }
+moveN n p = if n == 0 then p else moveN (n - 1) (step p)
 class Sized a =
   size : a -> Num
 Shape is Sized =
-  size sh := area sh
+  size sh = area sh
 totalSize : Sized a => List a -> Num
-totalSize xs := foldl (\\acc x -> acc + size x) 0 xs
+totalSize xs = foldl (\\acc x -> acc + size x) 0 xs
 shapesSize : List Shape -> Num
-shapesSize xs := totalSize xs
+shapesSize xs = totalSize xs
 `;
 
 /** One case, in this process (a fresh one per case, so the JIT state of one case does not leak into the next) */

@@ -13,10 +13,10 @@ const SORTED = `module sorted (Sorted, fromList, toList)
 type Sorted a = Sorted (List a)
 
 fromList : List Num -> Sorted Num
-fromList xs := Sorted (sortBy (\\x -> x) xs)
+fromList xs = Sorted (sortBy (\\x -> x) xs)
 
 toList : Sorted a -> List a
-toList (Sorted xs) := xs
+toList (Sorted xs) = xs
 `;
 const META = { name: 'quiri-sorted', version: '0.1.0', modules: { sorted: 'sorted.qi' } };
 
@@ -51,7 +51,7 @@ test('a package from the npm CDN, added with %add: its dependencies come too', a
     'quiri-sorted@0.1.0/quiri.json': { ...META, dependencies: { 'quiri-stats2': '1.0' } },
     'quiri-sorted@0.1.0/sorted.qi': SORTED,
     'quiri-stats2@1.0/quiri.json': { name: 'quiri-stats2', version: '1.0.2', modules: { stats2: 'stats2.qi' } },
-    'quiri-stats2@1.0/stats2.qi': 'module stats2 (middle)\nmiddle : List Num -> Num\nmiddle xs := sum xs / length xs\n'
+    'quiri-stats2@1.0/stats2.qi': 'module stats2 (middle)\nmiddle : List Num -> Num\nmiddle xs = sum xs / length xs\n'
   });
   const server = createServer((req, res) => {
     try {

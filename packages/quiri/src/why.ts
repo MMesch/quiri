@@ -3,9 +3,9 @@
 // `%why name` prints the tree, down to the data that was read in; a tap on a name shows the first step.
 //
 //   fit = [{ p = 0.00025, value = … }, …]  (4000 values)
-//     := mh 4000 (massModel birds)
-//     massModel  a function   := let a = Sample (normal 4000 1000) in …
-//     birds = [{ species = "Adelie", … }, …]  (342 values)   := filter (…) penguins
+//     = mh 4000 (massModel birds)
+//     massModel  a function   = let a = Sample (normal 4000 1000) in …
+//     birds = [{ species = "Adelie", … }, …]  (342 values)   = filter (…) penguins
 //       penguins = [{ … }, …]  (344 values)   <- readCsv "penguins.csv"
 import type { Expr, Item } from './syntax.js';
 import { freeNames } from './names.js';
@@ -46,7 +46,7 @@ export class Provenance {
     const o = this.origins.get(name);
     if (!o) return undefined;
     const text = bodyText(o.src);
-    return `${o.kind === 'bind' ? '<-' : ':='} ${shorten(text, 90)}`;
+    return `${o.kind === 'bind' ? '<-' : '='} ${shorten(text, 90)}`;
   }
 
   /** The whole tree, as text; show(v) gives a short form of a value. */
@@ -69,10 +69,10 @@ export class Provenance {
         return;
       }
       seen.add(n);
-      const code = shorten(o.src.replace(/^[^]*?(:=|<-)\s*/, ''), 90);
+      const code = shorten(o.src.replace(/^[^]*?((?<![<>!=])=(?!=)|<-)\s*/, ''), 90);
       lines.push(`${indent}${n} ${what}`);
       lines.push(
-        `${indent}  ${o.kind === 'bind' ? '<-' : ':='} ${code}${o.kind === 'bind' ? '   (read in from outside the notebook)' : ''}`
+        `${indent}  ${o.kind === 'bind' ? '<-' : '='} ${code}${o.kind === 'bind' ? '   (read in from outside the notebook)' : ''}`
       );
       if (n === name) for (const l of inner) lines.push(`${indent}     ${l}`); // the root's own steps, with their values
       if (d <= 0) {
@@ -166,13 +166,13 @@ export function traceLines(
 /** A definition's right-hand side on one line: a block (locals on their own lines, then the result) reads
  *  'locals, then result'; any other line break is a space. */
 export function bodyText(src: string): string {
-  const rest = src.replace(/^[^]*?(:=|<-)/, '');
+  const rest = src.replace(/^[^]*?((?<![<>!=])=(?!=)|<-)/, '');
   const lines = rest
     .trim()
     .split('\n')
     .map(l => l.trim())
     .filter(Boolean);
-  return /^[ \t]*\n/.test(rest) && lines.length > 1 && /:=/.test(lines[0])
+  return /^[ \t]*\n/.test(rest) && lines.length > 1 && /(^|[^=!<>])=(?!=)/.test(lines[0])
     ? `${lines.slice(0, -1).join(', ')}, then ${lines[lines.length - 1]}`
     : lines.join(' ');
 }

@@ -30,7 +30,7 @@ n.md(r"""
 A function that uses both. Falling from height `h` takes $\sqrt{2h/g}$ seconds, and a negative height is a mistake:
 """)
 n.code(r"""
-fall h := if h < 0 then Fail "below ground" else sqrt (2 * h / Gravity)
+fall h = if h < 0 then Fail "below ground" else sqrt (2 * h / Gravity)
 """)
 n.md(r"""
 `fall : Num -> <Fail, World> Num`. The effects **combine as a set**: `fall` may fail, and it asks for gravity. Nobody wrote that down. The compiler found `Fail` and `Gravity` in the body and collected them.
@@ -44,7 +44,7 @@ n.md(r"""
 Whoever calls `fall` may do whatever `fall` does. `map` applies it to a list:
 """)
 n.code(r"""
-heights := [1, 20, -3]
+heights = [1, 20, -3]
 """)
 n.code(r"""
 %type map fall heights
@@ -61,11 +61,11 @@ n.md(r"""
 A handler removes one effect from the set. Here are the two from the tour: `orNone` for `Fail`, and `earth`, which answers every question about gravity with 9.81:
 """)
 n.code(r"""
-orNone := handler
+orNone = handler
   | return x -> Some x
   | Fail msg -> None
 
-earth := handler
+earth = handler
   | Gravity -> resume 9.81
 """)
 n.md(r"""
@@ -99,13 +99,13 @@ n.md(r"""
 Here is the question that puzzles most people who know monads. `twice f x` applies `f` twice:
 """)
 n.code(r"""
-twice f x := f (f x)
+twice f x = f (f x)
 """)
 n.md(r"""
 `twice : (a -> <e> a) -> a -> <e> a`. If `f` may fail, `twice f` may fail. Not "fail, twice wrapped", just fail. Try it with a function that halves even numbers and fails on odd ones:
 """)
 n.code(r"""
-halve x := if x % 2 == 0 then x / 2 else Fail "odd"
+halve x = if x % 2 == 0 then x / 2 else Fail "odd"
 
 [orNone (twice halve 12), orNone (twice halve 6)]
 """)
@@ -117,7 +117,7 @@ The reason: **an effect describes what happens while the code runs. It isn't wra
 Compare a type that *is* a wrapper: `Opt`. Here is the same halving, returning `None` for odd numbers instead of failing:
 """)
 n.code(r"""
-halveOpt x := if x % 2 == 0 then Some (x / 2) else None
+halveOpt x = if x % 2 == 0 then Some (x / 2) else None
 """)
 n.md(r"""
 `halveOpt : Num -> Opt Num`. The result is a box that may be empty. Now `twice` no longer fits, because the second call would get a box where it expects a number. The next cell fails on purpose:
@@ -129,11 +129,11 @@ n.md(r"""
 "expected `Num -> Num`, found `Num -> Opt Num`". To chain functions returning `Opt`, you open the box yourself: if there is a value, pass it on; if not, stay empty. That helper is called `andThen` (Haskell calls it `>>=`, "bind"):
 """)
 n.code(r"""
-thenOpt f o := match o with
+thenOpt f o = match o with
   | Some x -> f x
   | None -> None
 
-twiceOpt f x := thenOpt f (f x)
+twiceOpt f x = thenOpt f (f x)
 
 [twiceOpt halveOpt 12, twiceOpt halveOpt 6]
 """)
@@ -176,13 +176,13 @@ With effects there is nothing to build. `fall` already does both. Add a third ef
 n.code(r"""
 effect Log = Note : Str -> Unit
 
-fallLogged h := Note ("falling from " ++ show h); fall h
+fallLogged h = Note ("falling from " ++ show h); fall h
 """)
 n.md(r"""
 `fallLogged : Num -> <Log, Fail, World> Num`. A handler for `Log` that prints each note, then continues with `resume ()`:
 """)
 n.code(r"""
-printNotes := handler
+printNotes = handler
   | Note msg -> print ("note: " ++ msg); resume ()
 """)
 n.md(r"""
@@ -219,7 +219,7 @@ n.md(r"""
 A handler clause is ordinary code, so it can do effects of its own. `printNotes` printed. This handler answers the question "what is gravity?" by failing, for code that should never ask:
 """)
 n.code(r"""
-noPlanet := handler
+noPlanet = handler
   | Gravity -> Fail "no planet chosen"
 """)
 n.md(r"""
@@ -261,12 +261,12 @@ effect State =
   | Get : Unit -> Num
   | Put : Num -> Unit
 
-counter start := handler (s = start)
+counter start = handler (s = start)
   | return x -> { value = x, final = s }
   | Get _ -> resume s
   | Put n -> resume () with s = n
 
-tick _ := Put (Get () + 1)
+tick _ = Put (Get () + 1)
 """)
 n.md(r"""
 `counter : Num -> (\-> <State | e> a) -> <e> { final : Num, value : a }`: start from a number, run a computation that uses `State`, and get its value together with the final count. The code that ticks never sees where the number lives:
@@ -283,17 +283,17 @@ The same idea gives random numbers that come out the same every time you run the
 n.code(r"""
 effect Random = Draw : Unit -> Num
 
-seeded seed := handler (s = seed)
+seeded seed = handler (s = seed)
   | Draw _ -> resume (s / 2147483647) with s = 16807 * s % 2147483647
 """)
 n.md(r"""
 A classic Monte Carlo estimate of π: throw points into the unit square, and count how many land inside the quarter circle. That fraction approaches π/4.
 """)
 n.code(r"""
-inside _ := let x = Draw () in let y = Draw () in x ^ 2 + y ^ 2 < 1
+inside _ = let x = Draw () in let y = Draw () in x ^ 2 + y ^ 2 < 1
 
 estimatePi : (n : Num > 0) -> <Random> Num
-estimatePi n := 4 * length (filter inside (range 0 n)) / n
+estimatePi n = 4 * length (filter inside (range 0 n)) / n
 """)
 n.md(r"""
 `estimatePi : … -> <Random> Num`: the type says it uses random numbers, and nothing in it says where they come from. That is the handler's job. The same seed gives the same estimate, and another seed gives another:
@@ -313,12 +313,12 @@ A handler can also *collect*. Here `Note` records a line, and the handler keeps 
 n.code(r"""
 effect Log = Note : Str -> Unit
 
-traced := handler (log = [])
+traced = handler (log = [])
   | return x -> { value = x, log = log }
   | Note m -> resume () with log = append log [m]
 """)
 n.code(r"""
-stopping v := Note ("speed " ++ show v ++ " m/s"); let d = v ^ 2 / (2 * 7) in Note ("braking distance " ++ fmt 1 d ++ " m"); d
+stopping v = Note ("speed " ++ show v ++ " m/s"); let d = v ^ 2 / (2 * 7) in Note ("braking distance " ++ fmt 1 d ++ " m"); d
 
 traced (map stopping [10, 20, 30])
 """)
@@ -352,7 +352,7 @@ n.md(r"""
 n.code(r"""
 effect Choose = Flip : Unit -> Bool
 
-allResults := handler
+allResults = handler
   | return x -> [x]
   | Flip _ -> append (resume true) (resume false)
 """)
@@ -367,17 +367,17 @@ The same trick computes probabilities exactly. A coin that comes up true with pr
 n.code(r"""
 effect Coin = Coin : Num -> Bool
 
-enumerate := handler
+enumerate = handler
   | return x -> [{ p = 1, value = x }]
   | Coin q -> append (map { it with p = q * .p } (resume true)) (map { it with p = (1 - q) * .p } (resume false))
 
-chance v outcomes := sum (map .p (filter (.value == v) outcomes))
+chance v outcomes = sum (map .p (filter (.value == v) outcomes))
 """)
 n.md(r"""
 How many heads in three fair tosses? The model is one line, and the distribution comes out exactly, with no sampling:
 """)
 n.code(r"""
-heads := enumerate (length (filter (it) [Coin 0.5, Coin 0.5, Coin 0.5]))
+heads = enumerate (length (filter (it) [Coin 0.5, Coin 0.5, Coin 0.5]))
 
 map (chance it heads) [0, 1, 2, 3]
 """)
@@ -390,23 +390,23 @@ Resuming once per item in a list, plus `Fail` to throw away dead ends, gives bac
 n.code(r"""
 effect Pick = Pick : List a -> a
 
-solutions := handler
+solutions = handler
   | return x -> [x]
   | Pick xs -> concat (map (resume it) xs)
 
-failAsEmpty := handler
+failAsEmpty = handler
   | return x -> [x]
   | Fail _ -> []
 
-guard c := if c then () else Fail "no"
+guard c = if c then () else Fail "no"
 """)
 n.md(r"""
 Right triangles with whole-number sides up to 20, written as the question itself: pick a, b and c, and keep those where a² + b² = c²:
 """)
 n.code(r"""
-triangles n := concat (solutions (failAsEmpty (let a = Pick (range 1 n) in
-  b := Pick (range a n)
-  c := Pick (range b n)
+triangles n = concat (solutions (failAsEmpty (let a = Pick (range 1 n) in
+  b = Pick (range a n)
+  c = Pick (range b n)
   guard (a ^ 2 + b ^ 2 == c ^ 2);
   { a = a, b = b, c = c })))
 

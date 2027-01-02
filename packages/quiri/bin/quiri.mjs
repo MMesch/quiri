@@ -3,7 +3,7 @@
 //
 //   quiri run   program.qi            run it; print what it shows
 //   quiri check program.qi            check types, units, proofs and laws; print only problems
-//   quiri build program.qi [-o dir]   make a web page of its app (main := ui.app {…})
+//   quiri build program.qi [-o dir]   make a web page of its app (main = ui.app {…})
 //   quiri add quiri-sorted            add a quiri package from npm to quiri.json here (bin/packages-cli.mjs)
 //   quiri new sorted                  make a quiri package to publish
 //
@@ -20,7 +20,7 @@ const usage = `quiri: a small typed functional language for data and science
 
   quiri run   program.qi            run it and print what it shows
   quiri check program.qi            check types, units, proofs and laws; print only problems
-  quiri build program.qi [-o dir]   make a web page of the program's app (main := ui.app {…})
+  quiri build program.qi [-o dir]   make a web page of the program's app (main = ui.app {…})
   --general                        compile without whole-program specialisation (as a notebook does)
   --sourcemap                      build: source maps, so the browser's debugger shows the quiri code
   --title "…"                      build: the page's title (otherwise the app's ui.page or first ui.heading)
@@ -153,7 +153,7 @@ const main = s.env.main;
 if (!main || !main.$app) {
   console.error(
     red(`${basename(file)}: nothing to build`) +
-      `\nA built app shows the program's 'main', made by ui.app:\n  main := ui.app { init = …, update = …, view = … }`
+      `\nA built app shows the program's 'main', made by ui.app:\n  main = ui.app { init = …, update = …, view = … }`
   );
   process.exit(1);
 }

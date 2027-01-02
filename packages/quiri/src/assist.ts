@@ -337,12 +337,12 @@ export function typeBeforePipe<R>(ses: Session, full: string, then: (t: Scheme) 
   const m = /\|>\s*[A-Za-z_]?[\w'.]*$/.exec(full);
   if (!m) return undefined;
   const upto = full.slice(0, m.index);
-  // the expression starts after the := of its definition, or at the start of its first line
+  // the expression starts after the = of its definition, or at the start of its first line
   const lines = upto.split('\n');
   let i = lines.length - 1;
   while (i > 0 && /^\s/.test(lines[i])) i--;
   let expr = lines.slice(i).join('\n');
-  const d = /^[A-Za-z_][\w']*(?:\s+[A-Za-z_][\w']*)*\s*:=/.exec(expr);
+  const d = /^[A-Za-z_][\w']*(?:\s+[A-Za-z_][\w']*)*\s*=(?!=)/.exec(expr);
   if (d) {
     if (/^[A-Za-z_][\w']*\s+[A-Za-z_]/.test(expr)) return undefined;
     expr = expr.slice(d[0].length);

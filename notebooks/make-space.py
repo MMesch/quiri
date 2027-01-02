@@ -23,14 +23,14 @@ n.md("""
 The Lorenz system is three equations for a point moving in space, a simple model of convection in the atmosphere. Its path never repeats and never settles: the first example of chaos (Edward Lorenz, 1963). A Runge–Kutta step works on records directly, so the code is the textbook formula:
 """)
 n.code("""
-lorenz p := { x = 10 * (p.y - p.x), y = p.x * (28 - p.z) - p.y, z = p.x * p.y - 8 / 3 * p.z }
-step dt p :=
-  k1 := lorenz p
-  k2 := lorenz (p + dt / 2 * k1)
-  k3 := lorenz (p + dt / 2 * k2)
-  k4 := lorenz (p + dt * k3)
+lorenz p = { x = 10 * (p.y - p.x), y = p.x * (28 - p.z) - p.y, z = p.x * p.y - 8 / 3 * p.z }
+step dt p =
+  k1 = lorenz p
+  k2 = lorenz (p + dt / 2 * k1)
+  k3 = lorenz (p + dt / 2 * k2)
+  k4 = lorenz (p + dt * k3)
   p + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
-path := scanl (\\p _ -> step 0.01 p) { x = 1, y = 1, z = 1 } (range 0 6000)
+path = scanl (\\p _ -> step 0.01 p) { x = 1, y = 1, z = 1 } (range 0 6000)
 scene [path3 .x .y .z path] |> titled "The Lorenz attractor" "6000 steps of Runge–Kutta from (1, 1, 1)"
 """)
 n.md("""
@@ -41,7 +41,7 @@ n.md("""
 `surface f x0 x1 y0 y1` draws the heights z = f x y over a rectangle, coloured by height. Here two masses dent a sheet, the picture often used for gravity: the potential −1/r₁ − 1/r₂, cut off near each mass:
 """)
 n.code("""
-well x y := 0 - 1 / max 0.35 (sqrt ((x + 1) ^ 2 + y ^ 2)) - 0.6 / max 0.35 (sqrt ((x - 1.2) ^ 2 + y ^ 2))
+well x y = 0 - 1 / max 0.35 (sqrt ((x + 1) ^ 2 + y ^ 2)) - 0.6 / max 0.35 (sqrt ((x - 1.2) ^ 2 + y ^ 2))
 scene [surface well (-3) 3 (-2.5) 2.5] |> titled "Two masses" "the potential of a heavy and a light mass" |> colorLabel "potential"
 """)
 n.md("""
@@ -70,7 +70,7 @@ The ball is filled evenly: at this scale the Galaxy's disk is far thicker than 2
 Units: the positions are numbers of parsecs in the file, and `parsec` from `units` makes them distances. The nearest stars, measured in light years:
 """)
 n.code("""
-nearest := stars |> filter (.dist > 0) |> sortBy .dist |> take 6
+nearest = stars |> filter (.dist > 0) |> sortBy .dist |> take 6
 nearest |> map ({ name = .name, distance = .dist * parsec as lightyear, class = .class })
 """)
 n.md("""
@@ -87,17 +87,17 @@ An app makes the scene something to explore: the radius around the Sun, one clas
 n.code("""
 type Msg = Radius Num | Class Str | Colours Str
 
-classes := ["all", "A", "F", "G", "K", "M", "white dwarf"]
+classes = ["all", "A", "F", "G", "K", "M", "white dwarf"]
 
-update msg s := match msg with
+update msg s = match msg with
   | Radius r -> { s with radius = r }
   | Class c -> { s with cls = c }
   | Colours c -> { s with colours = c }
 
-view s :=
-  shown := stars |> filter (.dist <= s.radius && (s.cls == "all" || .class == s.cls))
-  layer := if s.colours == "class" then points3By .x .y .z .class shown else points3Colored .x .y .z .ci shown
-  brightest := shown |> filter (.dist > 0) |> sortBy .absmag |> map (.name) |> head |> withDefault "none"
+view s =
+  shown = stars |> filter (.dist <= s.radius && (s.cls == "all" || .class == s.cls))
+  layer = if s.colours == "class" then points3By .x .y .z .class shown else points3Colored .x .y .z .ci shown
+  brightest = shown |> filter (.dist > 0) |> sortBy .absmag |> map (.name) |> head |> withDefault "none"
   ui.page "Stars near the Sun"
     [ ui.slider "Within (parsecs)" 2 20 s.radius Radius,
       ui.choose "Spectral class" classes s.cls Class,
@@ -106,7 +106,7 @@ view s :=
       ui.card "In 3D" [ui.view (scene [layer] |> palette (if s.colours == "class" then "viridis" else "bv") |> xLabel "x (pc)" |> yLabel "y (pc)" |> zLabel "z (pc)")] ]
 
 
-neighbourhood := ui.app { init = { radius = 8, cls = "all", colours = "true colour" }, update = update, view = view }
+neighbourhood = ui.app { init = { radius = 8, cls = "all", colours = "true colour" }, update = update, view = view }
 neighbourhood
 """)
 n.md("""
@@ -137,7 +137,7 @@ The bright ring is the scalp's fat, the grey band inside it the cortex, the brig
 `isosurface level grid` finds the surface where the values cross a level, by **marching tetrahedra**: each cube of eight neighbouring voxels is cut into six tetrahedra, and where the level falls between a tetrahedron's corners, one or two triangles go through it, their corners placed on the edges by linear interpolation. Its type, `Num<v> -> Grid c Num<v> -> { points, triangles, values }`, is the same record a mesh is drawn from. At a low level, the surface is the skin:
 """)
 n.code("""
-head := isosurface 40 t1
+head = isosurface 40 t1
 { points = length head.points, triangles = length head.triangles }
 """)
 n.code("""
@@ -149,7 +149,7 @@ An average of 152 people has no one's face: the features blur into a smooth, sym
 n.code("""
 wm <- load stored.wm
 gm <- load stored.gm
-white := isosurface 127.5 wm
+white = isosurface 127.5 wm
 scene [named "white matter" (mesh white)] |> titled "White matter" "the brain's wiring: where white matter is more likely than not"
 """)
 n.md("""
@@ -158,9 +158,9 @@ n.md("""
 The probabilities measure volumes too. Each voxel is 3 mm on a side; its expected volume of grey matter is its probability times 27 mm³. Summed over the grid:
 """)
 n.code("""
-litre := 0.001 * meter ^ 3
-voxel := (3 * mm) ^ 3
-tissue g := sum (map (it / 255) (values g)) * voxel
+litre = 0.001 * meter ^ 3
+voxel = (3 * mm) ^ 3
+tissue g = sum (map (it / 255) (values g)) * voxel
 { grey = tissue gm as litre, white = tissue wm as litre, brain = tissue gm + tissue wm as litre }
 """)
 n.md("""
@@ -173,25 +173,25 @@ A tissue and a level to draw it at. Each change computes the isosurface again, i
 n.code("""
 type Tissue = Pick Str | Level Num
 
-tissues := ["skin (T1)", "grey matter", "white matter"]
+tissues = ["skin (T1)", "grey matter", "white matter"]
 
-gridFor name := if name == "grey matter" then gm else if name == "white matter" then wm else t1
+gridFor name = if name == "grey matter" then gm else if name == "white matter" then wm else t1
 
-pickTissue msg s := match msg with
+pickTissue msg s = match msg with
   | Pick t -> { s with tissue = t, level = if t == "skin (T1)" then 40 else 127.5 }
   | Level l -> { s with level = l }
 
-brainView s :=
-  g := gridFor s.tissue
-  surf := isosurface s.level g
-  inside := length (filter (it >= s.level) (values g)) * voxel
+brainView s =
+  g = gridFor s.tissue
+  surf = isosurface s.level g
+  inside = length (filter (it >= s.level) (values g)) * voxel
   ui.page "Brain MRI"
     [ ui.choose "Tissue" tissues s.tissue Pick,
       ui.slider "Level" 10 250 s.level Level ]
     [ ui.grid [ ui.stat "Triangles" (length surf.triangles), ui.stat "Volume inside (litres)" (fmt 2 (inside / litre)) ],
       ui.card s.tissue [ui.view (scene [named s.tissue (mesh surf)] |> xLabel "x (mm)" |> yLabel "y (mm)" |> zLabel "z (mm)")] ]
 
-brainApp := ui.app { init = { tissue = "white matter", level = 127.5 }, update = pickTissue, view = brainView }
+brainApp = ui.app { init = { tissue = "white matter", level = 127.5 }, update = pickTissue, view = brainView }
 brainApp
 """)
 n.md("""

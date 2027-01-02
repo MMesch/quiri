@@ -163,16 +163,16 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   time. Arguments: a place (source.path or code, line, column from 1), a name, or a node id of an earlier reply;
   reply `{ root?, nodes }`, each node `{ id, label, value, kind, code?, expandable, source?: { path, cellId, line } }`.
   A call with nothing else to show opens straight onto its inside (its parameters, then its steps; the step carries the
-  function's place), a block's local is a step named by it (`w = 2`, code `:= v * 2`), and a `{ node }` answer
+  function's place), a block's local is a step named by it (`w = 2`, code `= v * 2`), and a `{ node }` answer
   carries the opened node as `root` too (jupyterlab-mobile needs one, #26). Browser test: `site/test/mobile-how.mjs PORT`
   (type popup, How tab, types inside functions and in cells not run, long press and ✓).
   quiri answers from `derive.ts` (dynamic import): it works a definition out again with codegen's `trace` in a snapshot
   (as `%why` does), a call with its arguments under another name (so recursion calls the untraced original and only
   the outermost call is recorded), and leaves out steps the compiler fused away. Tests: `test/derive.test.mjs`.
   `inlineValues` text is the value alone, as is fullText, with the defined name in `name`: the line itself starts with
-  the name (`a := x`), so `a = 1` beside it said the name twice. jupyterlab-mobile's spec leaves the text to the kernel.
+  the name (`a = x`), so `a = 1` beside it said the name twice. jupyterlab-mobile's spec leaves the text to the kernel.
   Where jupyterlab-mobile shows values in a cell (`.jpm-dbg-value`), quiri's own hints hide (CSS `:has`).
-- Sliders bound to names: a whole definition `t := slider 0 9 3` with plain numbers (session `sliderOf`) also displays
+- Sliders bound to names: a whole definition `t = slider 0 9 3` with plain numbers (session `sliderOf`) also displays
   `BIND_MIME` (apps.ts) with name, min, max and value; `slider lo hi v` itself is just v. The extension's
   `bind-plugin.ts` draws it; on release it writes the number into the cell's own text (`withValue`, so the saved
   notebook keeps it) and runs that cell with `NotebookActions.runCells` (the selection stays); the cells that use the
@@ -323,10 +323,15 @@ Not done yet: precompiled packages, an index, version resolution between package
   `substring`, `entry`, `row` or `column` by the indexed type, in place, wrapped in `let $ixN = …` unless the target is
   a plain name; `indexText` keeps what `$ixN` stands for, for messages, and `showExpr` prints `nth xs i` as `xs[i]`.
   Codegen and the verifier never see `index`. Bounds checks run through `$rt.ix`/`$rt.cut`.
-- Blocks (`f x :=` then indented `s := …` lines, then the result) are a token pass before parsing, `blockLets`
-  (syntax.ts): `s := v` becomes `let s = v` with a virtual `in` where the next line at the same indentation starts.
-  Only under a line holding `:=` or ending in `= : -> in then else (`, never under `X is C =`, class, instance, type
-  or effect heads, whose indented lines are their own definitions. Codegen, checker and verifier only see `let`.
+- Blocks (`f x =` then indented `s = …` lines, then the result) are a token pass before parsing, `blockLets`
+  (syntax.ts): `s = v` becomes `let s = v` with a virtual `in` where the next line at the same indentation starts.
+  Only under a definition line or a line ending in `= : -> in then else (`, never under `X is C =`, class, instance, type
+  or effect heads, whose indented lines are their own definitions, and never for a line inside a `{` opened on or below
+  the line it sits under (a record's fields). Codegen, checker and verifier only see `let`.
+- Definitions are written with `=` (`x = 1`, `f x y = …`); `defHead` (syntax.ts) says whether a line starts one: a name
+  or a pattern, then only names, constructors, literals, brackets, commas and `..` before an `=` at depth 0 (so `x == y`,
+  `let x = 1 in x` and `resume k with s = 1` are not). `:=` is no longer accepted: `blockLets` stops at it with a message
+  saying what to write. A stray `=` in an expression gets the hint "to compare, write ==" (`compareHint`).
 - Bounds on types (`0 < Num <= 1`, `Num > 0`) are parsed in `typeInner` (`boundBefore`, `boundAfter`) into the same
   `tref` as `where it …`; `boundedType` (types.ts) prints facts back in this form. `Num<m>` needs the `<` attached.
   Chained comparisons (`a < b <= c`) become `a < b && b <= c` in the parser (the middle cloned).

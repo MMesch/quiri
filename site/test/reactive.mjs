@@ -10,9 +10,9 @@ const cells = process.env.CELLS
   : JSON.stringify([
       { cell_type: 'markdown', source: '# Imports' },
       'import stats (mean)',
-      'n := 3',
+      'n = 3',
       { cell_type: 'markdown', source: 'The mean, with a setting line first.' },
-      '%notes off\nm := mean [1, 2, n]\nm'
+      '%notes off\nm = mean [1, 2, n]\nm'
     ]);
 const run = Number(process.env.RUN ?? 4);
 const fails = [];

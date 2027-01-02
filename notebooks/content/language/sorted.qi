@@ -6,16 +6,16 @@ module sorted (Sorted, fromList, merge, toList)
 type Sorted a = Sorted (List a)
 
 -- a helper: not in the module line, so only this file sees it
-ordered xs := sortBy (\x -> x) xs
+ordered xs = sortBy (\x -> x) xs
 
 -- a list, sorted
 fromList : List Num -> Sorted Num
-fromList xs := Sorted (ordered xs)
+fromList xs = Sorted (ordered xs)
 
 -- two sorted lists as one
 merge : Sorted Num -> Sorted Num -> Sorted Num
-merge (Sorted xs) (Sorted ys) := Sorted (ordered (append xs ys))
+merge (Sorted xs) (Sorted ys) = Sorted (ordered (append xs ys))
 
 -- the elements, smallest first
 toList : Sorted a -> List a
-toList (Sorted xs) := xs
+toList (Sorted xs) = xs

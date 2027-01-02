@@ -59,7 +59,7 @@ Here is the simplest function with an obligation:
 """)
 p.code("""
 %proofs
-ratio a b := a / b
+ratio a b = a / b
 """)
 p.md("""
 The output, line by line:
@@ -98,7 +98,7 @@ The fix is to handle zero in the code. Inside the `else` branch, the compiler kn
 """)
 p.code("""
 %proofs
-safeRatio a b := if b == 0 then 0 else a / b
+safeRatio a b = if b == 0 then 0 else a / b
 """)
 p.md("""
 Now the mark is `✓`, and the reason is `using not (b == 0) (the 'else' branch on line 2)`. The fact was shown once, for every call there will ever be, so `safeRatio`'s type asks for nothing: any two numbers will do.
@@ -118,9 +118,9 @@ Three functions that differ only in their numbers:
 """)
 p.code("""
 %proofs
-g y := if y > 0 then 1 / y else 0
-h y := if y > 3 then 1 / (y - 1) else 0
-k y := if y > 3 then 1 / (y - 4) else 0
+g y = if y > 0 then 1 / y else 0
+h y = if y > 3 then 1 / (y - 1) else 0
+k y = if y > 3 then 1 / (y - 4) else 0
 """)
 p.md("""
 For each one, what the `if` makes known, what the division needs, and the solver's answer:
@@ -138,7 +138,7 @@ Outside a function there is nobody to pass a question on to. If what is known ma
 """)
 p.code("""
 %proofs
-zero := 3 - 3
+zero = 3 - 3
 1 / zero
 """)
 p.md("""
@@ -149,7 +149,7 @@ A signature can ask for a fact. `Num != 0` reads "a number that is not zero"; tw
 p.code("""
 %proofs
 invert : (Num != 0) -> Num
-invert x := 1 / x
+invert x = 1 / x
 """)
 p.md("""
 A signature with a fact works from both sides, like a contract:
@@ -161,7 +161,7 @@ Each caller here can show it, each in its own way:
 """)
 p.code("""
 %proofs
-spread x := invert (x ^ 2 + 1)
+spread x = invert (x ^ 2 + 1)
 [invert 4, spread 3]
 """)
 p.md("""
@@ -172,7 +172,7 @@ A caller that knows nothing about its argument cannot show it, but it can ask in
 """)
 p.code("""
 %proofs
-passOn y := invert y
+passOn y = invert y
 passOn 2
 """)
 p.md("""
@@ -183,9 +183,9 @@ A signature can also promise something about what the function returns, after th
 p.code("""
 %proofs
 grow : (Num > 0) -> Num > 0
-grow x := x * 2 + 1
+grow x = x * 2 + 1
 shrink : (Num > 0) -> Num > 0
-shrink x := x - 1
+shrink x = x - 1
 [grow 3, shrink 3]
 """)
 p.md("""
@@ -198,7 +198,7 @@ Without a signature, a function's type says everything the compiler worked out. 
 p.code("""
 %proofs
 divide : Num -> Num -> Num
-divide a b := a / b
+divide a b = a / b
 """)
 p.md("""
 A signature can also say less on purpose: `Num -> Num -> Num >= 0` would promise a sign without giving away the formula, so the body could change without changing the contract.
@@ -219,8 +219,8 @@ So `1 + exp (0 - t)` is never zero, and `a ^ 2 + b ^ 2` is a valid argument for 
 """)
 p.code("""
 %proofs
-logistic t := 1 / (1 + exp (0 - t))
-hyp a b := sqrt (a ^ 2 + b ^ 2)
+logistic t = 1 / (1 + exp (0 - t))
+hyp a b = sqrt (a ^ 2 + b ^ 2)
 """)
 p.md("""
 ## Step 9: lists that are not empty
@@ -235,8 +235,8 @@ The compiler knows the length of a list written out, and the types of the list f
 """)
 p.code("""
 %proofs
-nums := [4, 8, 15, 16, 23, 42]
-doubled := map (it * 2) nums
+nums = [4, 8, 15, 16, 23, 42]
+doubled = map (it * 2) nums
 [mean nums, mean doubled, maximum doubled]
 """)
 p.md("""
@@ -256,7 +256,7 @@ After a `filter`, though, the compiler cannot know whether any rows are left: th
 """)
 p.code("""
 %proofs
-heavy := filter (.body_mass_g > 5500) penguins
+heavy = filter (.body_mass_g > 5500) penguins
 mean heavy.body_mass_g
 """)
 p.md("""
@@ -265,8 +265,8 @@ You can also state a fact yourself, with the same `where` as in types: `(e : T w
 """)
 p.code("""
 %proofs
-masses := heavy.body_mass_g
-n := (length masses : Num > 0)
+masses = heavy.body_mass_g
+n = (length masses : Num > 0)
 [sum masses / n, mean masses]
 """)
 p.md("""
@@ -274,7 +274,7 @@ Or say what should happen for an empty list, which turns the check into a proof:
 """)
 p.code("""
 %proofs
-average xs := if length xs == 0 then 0 else mean xs
+average xs = if length xs == 0 then 0 else mean xs
 average heavy.body_mass_g
 """)
 p.md("""
@@ -285,7 +285,7 @@ p.md("""
 p.code("""
 %proofs
 total : (xs : List Num) -> Num >= 0
-total xs := match xs with
+total xs = match xs with
   | [] -> 0
   | [x, ..rest] -> abs x + total rest
 """)
@@ -303,7 +303,7 @@ Patterns give facts as well. In the last arm below, the earlier arms did not mat
 """)
 p.code("""
 %proofs
-largest xs := match xs with
+largest xs = match xs with
   | [] -> 0
   | [x] -> x
   | [x, ..rest] -> max x (maximum rest)
@@ -317,8 +317,8 @@ p.code("""
 %proofs
 effect World = Gravity : Num > 0
 fallTime : (Num >= 0) -> <World> Num
-fallTime h := sqrt (2 * h / Gravity)
-earth := handler
+fallTime h = sqrt (2 * h / Gravity)
+earth = handler
   | Gravity -> resume 9.81
 earth (fallTime 20)
 """)
@@ -330,9 +330,9 @@ Sometimes the same fact is needed in several places. `have` states it once: it i
 p.code("""
 %proofs
 half : (n : Num > 0) -> Num > 0
-half n := n / 2
+half n = n / 2
 both : Num -> Num
-both x :=
+both x =
   have x > 0 in
   half x + half (x * 3)
 """)
@@ -347,10 +347,10 @@ A function that calls itself finishes if each call gets a **smaller** value, so 
 `%trust` (next step) lists the functions where it could not see a smaller value. `count` below is one of them, and rightly so: `count (-1) 0` would count down forever, because `n == 0` never comes. `down` stops at `n <= 0`, so it always finishes:
 """)
 p.code("""
-fib n := if n < 2 then n else fib (n - 1) + fib (n - 2)
-count n acc := if n == 0 then acc else count (n - 1) (acc + n)
-down n acc := if n <= 0 then acc else down (n - 1) (acc + n)
-len xs := match xs with
+fib n = if n < 2 then n else fib (n - 1) + fib (n - 2)
+count n acc = if n == 0 then acc else count (n - 1) (acc + n)
+down n acc = if n <= 0 then acc else down (n - 1) (acc + n)
+len xs = match xs with
   | [] -> 0
   | [x, ..rest] -> 1 + len rest
 """)
@@ -454,8 +454,8 @@ A law is written `law name parameters : statement`.
 Two conversions, and one example you might check by hand:
 """)
 l.code("""
-fahrenheit c := c * 9 / 5 + 32
-celsius f := (f - 32) * 5 / 9
+fahrenheit c = c * 9 / 5 + 32
+celsius f = (f - 32) * 5 / 9
 celsius (fahrenheit 100)
 """)
 l.md("""
@@ -473,7 +473,7 @@ l.md("""
 Here is the same conversion with a typo, 23 instead of 32. **This cell fails on purpose:**
 """)
 l.code("""
-celsiusTypo f := (f - 23) * 5 / 9
+celsiusTypo f = (f - 23) * 5 / 9
 law roundTripTypo c : celsiusTypo (fahrenheit c) == c
 """)
 l.md("""
@@ -527,7 +527,7 @@ l.md("""
 **`implies` in the statement.** `A implies B` reads "if A, then B". Values for which `A` is false do not count against the law. Here, `clamp` limits `x` to the range from `lo` to `hi`, which only makes sense when `lo <= hi`:
 """)
 l.code("""
-clamp lo hi x := max lo (min hi x)
+clamp lo hi x = max lo (min hi x)
 law clampStaysInRange lo hi x :
   lo <= hi implies
     (clamp lo hi x >= lo && clamp lo hi x <= hi)
@@ -545,7 +545,7 @@ l.md("""
 A refined parameter can make a law about your own code provable. A kinetic energy is not negative when the mass is positive; the solver knows that a square is not negative, and works out the sign of the product:
 """)
 l.code("""
-energy m v := m * (v * v) / 2
+energy m v = m * (v * v) / 2
 law energyNonNegative (m : Num > 0) v :
   energy m v >= 0
 """)
@@ -553,7 +553,7 @@ l.md("""
 Written as `m * v * v`, the same formula reads as `(m * v) * v`, and the sign of `m * v` depends on `v`. The law is just as true, but the solver cannot see it, so it is tested instead:
 """)
 l.code("""
-energy2 m v := m * v * v / 2
+energy2 m v = m * v * v / 2
 law energyNonNegative2 (m : Num > 0) v :
   energy2 m v >= 0
 """)
@@ -581,8 +581,8 @@ l.md("""
 A law can compare a quick version of a function with a simple one that is easy to believe. With numbers that are not whole, the two usually differ in the last digits, because the computer rounds at each step. `close tol a b` says they are equal up to a small relative difference `tol`, in every number, also inside lists and records. The same kind of law checks that a computation on the GPU gives the answers of the plain one.
 """)
 l.code("""
-meanSimple xs := sum xs / length xs
-meanRunning xs := foldl (\\m x -> m + x / length xs) 0 xs
+meanSimple xs = sum xs / length xs
+meanRunning xs = foldl (\\m x -> m + x / length xs) 0 xs
 law sameMean (xs : List Num where length it > 0) :
   close 1e-9 (meanRunning xs) (meanSimple xs)
 """)

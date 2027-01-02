@@ -1,4 +1,4 @@
-// A slider bound to a notebook name: the output of `t := slider 0 9 3` (the session shows it, BIND_MIME). Moving it
+// A slider bound to a notebook name: the output of `t = slider 0 9 3` (the session shows it, BIND_MIME). Moving it
 // writes the number into the cell's own text (so the notebook keeps it) and runs that cell again, without moving the
 // selection; the cells that use t follow, as after any edit (jupyterlab-reactive, or the kernel's run plan).
 import type { JupyterFrontEnd, JupyterFrontEndPlugin } from '@jupyterlab/application';
@@ -24,10 +24,10 @@ function niceStep(range: number): number {
 const decimals = (step: number) => Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** the cell text with the slider's number replaced (the line `name := slider lo hi v`) */
+/** the cell text with the slider's number replaced (the line `name = slider lo hi v`) */
 export function withValue(source: string, name: string, text: string): string | undefined {
   const NUM = '\\(?\\s*-?\\s*[0-9.eE+]+\\s*\\)?';
-  const re = new RegExp(`^(\\s*${esc(name)}\\s*:=\\s*slider\\s+${NUM}\\s+${NUM}\\s+)(${NUM})(.*)$`, 'm');
+  const re = new RegExp(`^(\\s*${esc(name)}\\s*=\\s*slider\\s+${NUM}\\s+${NUM}\\s+)(${NUM})(.*)$`, 'm');
   if (!re.test(source)) return undefined;
   const v = text.startsWith('-') ? `(${text})` : text;
   return source.replace(re, (_m, head: string, _old: string, rest: string) => head + v + rest);
@@ -73,7 +73,7 @@ class BindOutput extends Widget implements IRenderMime.IRenderer {
       if (!cell) return;
       done = true;
       const src = withValue(cell.model.sharedModel.getSource(), name, text);
-      if (src === undefined) return; // the cell no longer says name := slider ...
+      if (src === undefined) return; // the cell no longer says name = slider ...
       cell.model.sharedModel.setSource(src);
       void NotebookActions.runCells(panel.content, [cell], panel.sessionContext);
     });

@@ -65,7 +65,7 @@ async function start(): Promise<void> {
     if (!app || !app.$app) {
       fail(
         'Nothing to show',
-        `${mainFile} has no 'main' made by ui.app.\nAdd:  main := ui.app { init = …, update = …, view = … }`
+        `${mainFile} has no 'main' made by ui.app.\nAdd:  main = ui.app { init = …, update = …, view = … }`
       );
       return;
     }

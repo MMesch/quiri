@@ -109,11 +109,11 @@ export function create(name, dir) {
 module ${name} (twice)
 
 -- a helper: not in the module line, so only this file sees it
-double x := 2 * x
+double x = 2 * x
 
 -- the number, twice
 twice : Num -> Num
-twice x := double x
+twice x = double x
 `,
     'example.qi': `-- An example that uses the module: quiri run example.qi
 import ${name}

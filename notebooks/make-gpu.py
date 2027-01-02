@@ -50,18 +50,18 @@ A square plate of `side × side` cells, stored as one long vector: cell `i` is a
 """)
 n.code(r"""
 %notes off
-side := 128
-cells := side * side
-xOf i := i % side
-yOf i := floor (i / side)
+side = 128
+cells = side * side
+xOf i = i % side
+yOf i = floor (i / side)
 
 -- every vector of the grid has this one's size (matchSize checks it)
-like := vec (range 0 cells |> map (\-> 0))
+like = vec (range 0 cells |> map (\-> 0))
 
-neighbours i := [{ dx = 0 - 1, dy = 0 }, { dx = 1, dy = 0 }, { dx = 0, dy = 0 - 1 }, { dx = 0, dy = 1 }]
+neighbours i = [{ dx = 0 - 1, dy = 0 }, { dx = 1, dy = 0 }, { dx = 0, dy = 0 - 1 }, { dx = 0, dy = 1 }]
   |> filter (xOf i + .dx >= 0 && xOf i + .dx < side && yOf i + .dy >= 0 && yOf i + .dy < side)
   |> map ({ row = i, col = i + .dx + side * .dy, value = 1 })
-lap := sparse cells (range 0 cells |> flatMap (\i -> [{ row = i, col = i, value = 0 - 4 }, ..neighbours i]))
+lap = sparse cells (range 0 cells |> flatMap (\i -> [{ row = i, col = i, value = 0 - 4 }, ..neighbours i]))
 """)
 n.md(r"""
 ## Step 3: heat spreading
@@ -69,16 +69,16 @@ n.md(r"""
 Start with a hot square in a cold plate. In each step every cell moves a fifth of the way towards its neighbours' average: `u + 0.2 · Laplacian u`. That is the heat equation, one small time step at a time.
 """)
 n.code(r"""
-hotSquare := matchSize like (vec (range 0 cells |> map (\i ->
+hotSquare = matchSize like (vec (range 0 cells |> map (\i ->
   if abs (xOf i - 40) < 12 && abs (yOf i - 64) < 12 then 1 else 0)))
 
-heatStep u := u + 0.2 * mulSparse lap u
+heatStep u = u + 0.2 * mulSparse lap u
 """)
 n.md(r"""
 To see a plate, take every second cell in each direction and draw it as coloured tiles:
 """)
 n.code(r"""
-picture title u := plot [ heat .x .y .t (range 0 (side / 2 * side / 2) |> map (\j ->
+picture title u = plot [ heat .x .y .t (range 0 (side / 2 * side / 2) |> map (\j ->
     let x = 2 * (j % (side / 2)) in let y = 2 * floor (j / (side / 2)) in
     { x = x, y = y, t = nth (vlist u) (x + side * y) })) ]
   |> titled title "" |> size 320 320
@@ -103,7 +103,7 @@ n.md(r"""
 
 `gpu.benchmark` runs the same steps both ways, and reports the time of each in milliseconds and the largest difference between the two results. The graphics card computes with 32-bit numbers (about 7 significant digits), JavaScript with 64-bit ones (about 16), so the difference is small but not zero.
 
-The speed depends on your device, and on the size of the grid: with few cells, starting the GPU and reading the result back takes longer than the steps themselves. Try `side := 256` in Step 2 (four times as many cells) and run again.
+The speed depends on your device, and on the size of the grid: with few cells, starting the GPU and reading the result back takes longer than the steps themselves. Try `side = 256` in Step 2 (four times as many cells) and run again.
 """)
 n.code(r"""
 timing <- gpu.benchmark 2000 heatStep hotSquare
@@ -125,17 +125,17 @@ Waves need two vectors: the height of the water and how fast it moves. The state
 The step is a definition with an earlier argument already given (`ripple damp`): that works too. Each of its vectors becomes one GPU program, run one after the other in each step.
 """)
 n.code(r"""
-damp := matchSize like (vec (range 0 cells |> map (\i ->
-  e := min (min (xOf i) (side - 1 - xOf i)) (min (yOf i) (side - 1 - yOf i))
+damp = matchSize like (vec (range 0 cells |> map (\i ->
+  e = min (min (xOf i) (side - 1 - xOf i)) (min (yOf i) (side - 1 - yOf i))
   if e > 12 then 1 else 0.96 + 0.04 * e / 12)))
 
-ripple keep w :=
-  speed := vzip (\k v -> k * v) keep (w.speed + 0.25 * mulSparse lap w.height)
+ripple keep w =
+  speed = vzip (\k v -> k * v) keep (w.speed + 0.25 * mulSparse lap w.height)
   { speed = speed, height = vzip (\k h -> k * h) keep (w.height + speed) }
 
 -- two stones dropped at once
-stone cx cy i := exp (0 - ((xOf i - cx) ^ 2 + (yOf i - cy) ^ 2) / 6)
-calm := { speed = like, height = matchSize like (vec (range 0 cells |> map (\i -> stone 50 64 i + stone 78 64 i))) }
+stone cx cy i = exp (0 - ((xOf i - cx) ^ 2 + (yOf i - cy) ^ 2) / 6)
+calm = { speed = like, height = matchSize like (vec (range 0 cells |> map (\i -> stone 50 64 i + stone 78 64 i))) }
 """)
 n.code(r"""
 later <- gpu.run 70 (ripple damp) calm

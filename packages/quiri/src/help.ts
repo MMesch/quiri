@@ -2,23 +2,23 @@
 export const HELP = `quiri: an ML-style language with row-typed records and effects, compiled to JavaScript.
 
 Syntax (part of the language, not library functions)
-  xs := [1, 2, 3]                       a definition (its type is shown);  f x y := x * y + 1   a function
+  xs = [1, 2, 3]                       a definition (its type is shown);  f x y = x * y + 1   a function
   f : Num -> Num                        a signature, on its own line before the definition
-  xs := [1, 2, 3] ?   xs := … ??        ? at the end shows the type; ?? the value too (a load, name <- readCsv "f", shows nothing unless asked)
+  xs = [1, 2, 3] ?   xs = … ??        ? at the end shows the type; ?? the value too (a load, name <- readCsv "f", shows nothing unless asked)
   rows |> filter p ? |> map f ?? |> sum ? or ?? after any step (or inside parentheses): its type, or its value as it passes (a spy)
   (in the editor) each definition's value shows faintly beside its line (%values off hides them; tap one for all of it);
   the step button on a cell runs it one definition at a time; tapping a |> shows what flows into it
   \\x -> x + 1   \\{ x, y } -> x * y   \\-> work ()   functions; \\-> e ignores its argument: a computation run later, with (), or map (\\-> 0) xs
   map (it * 2) xs   filter (.mass > 1) rows   short functions: it is the value, .mass its field
   if c then a else b    match o with | Some x -> x | None -> 0    let x = 1 in x + 1
-  f x :=            a block: local names on indented lines, then the result
-    s := x + 1
+  f x =            a block: local names on indented lines, then the result
+    s = x + 1
     s * s
   type Shape = Circle Num | Rect Num Num        effect State = Get : Num | Put : Num -> Unit   (an effect and its operations)
-  orNone := handler | return x -> Some x | Fail m -> None    a handler: a function (\\-> <Fail | e> a) -> <e> Opt a
-  counter := handler (s = 0) | Get -> resume s | Put n -> resume () with s = n    a handler that keeps state
+  orNone = handler | return x -> Some x | Fail m -> None    a handler: a function (\\-> <Fail | e> a) -> <e> Opt a
+  counter = handler (s = 0) | Get -> resume s | Put n -> resume () with s = n    a handler that keeps state
   handler | flip _ -> append (resume true) (resume false)    resume anywhere, even twice: runs the rest again (by replay)
-  orNone (safeDiv 1 0)   earth := handler | Gravity -> resume 9.81   earth (launch 10)   using a handler: a call (its argument is delayed for you)
+  orNone (safeDiv 1 0)   earth = handler | Gravity -> resume 9.81   earth (launch 10)   using a handler: a call (its argument is delayed for you)
   penguins <- readCsv "penguins.csv"    wait for a Promise; data gets its type from its value
   import stats   import stats (mean, sd)   import stats as s   import units (*)     a library module
   import js "simple-statistics" as ss pure     a JS/TS package, typed from its .d.ts
@@ -32,14 +32,14 @@ Syntax (part of the language, not library functions)
     area : a -> Num
     law positive x : area x >= 0
   Figure is Shape =                     an instance: the methods for one type; the class's laws are checked for it
-    area f := match f with | Circle r -> 3.14 * r ^ 2 | Rect w h -> abs (w * h)
+    area f = match f with | Circle r -> 3.14 * r ^ 2 | Rect w h -> abs (w * h)
   fmap g c, toList c                  any container (List, Opt, Vec n, your own: T is Mappable / T is Foldable); f a in a type
     is a container f of a's: fmap : (a -> b) -> f a -> f b where f is Mappable
   total : List a -> a where a is Additive   classes after the type (Additive a => … too); x + x gives any Additive type,
     x + 1 a number; a class method in a function used at one type runs that type's instance directly
 Vectors: vec [3, 4] : Vec 2 Num; u + v, u - v, 2 * v, v / 2, sum vs; norm v, norm v ^ 2, dot u v (records of numbers add and scale too)
   norm : a -> Num<units a> where a is Normed measures numbers (norm x = abs x), vectors, matrices, records whose fields share units,
-    and your own types (T is Normed = norm t := …); units a, in any type, are the units of a's numbers; abs is for numbers only
+    and your own types (T is Normed = norm t = …); units a, in any type, are the units of a's numbers; abs is for numbers only
 Lists: [1, 2, 3], xs[0] (from 0), xs[1..3] (1 and 2), xs[2..], xs[..2]; m[i, j], m[i, ..] (a row), m[.., j]; "text"[0..2]
 Records: { x = 1, y = 2 }, r.x, { r with x = 5 } (change), { r with +z = 3 } (add), { r with -z } (remove), { r with x = 5, +w = 1, -z }
 Tables: a list of records; rs.name is its column (map .name rs), so stats.median planets.moons
@@ -104,7 +104,7 @@ export const OPERATOR_HELP: Record<string, string> = {
   '||': 'Bool -> Bool -> Bool  (or)',
   '|>': 'x |> f is f x: pass a value on to a function',
   '>>': 'optic composition: lens .a >> lens .b',
-  ':=': 'name := value defines a name',
+  '=': 'name = value defines a name (f x = … a function); in a record { a = 1 } it gives a field; to compare, write ==',
   '<-': 'name <- promise: waits for a file or a load, then defines the name',
   '->': 'in a function \\x -> body, a type a -> b, or a match arm',
   '\\->':
@@ -117,7 +117,7 @@ export const KEYWORD_HELP: Record<string, string> = {
   else: 'part of if c then a else b',
   match: 'match e with | pattern -> result | …: the first pattern that fits',
   with: 'part of match e with …, { r with x = 1 } (a record with x changed), or resume v with s = e',
-  let: 'let x = e in body: a local name, in one line; over several lines write x := e on its own line, then the body below it',
+  let: 'let x = e in body: a local name, in one line; over several lines write x = e on its own line, then the body below it',
   have: 'have x > 0 in body: a fact the solver proves (or checks once when the code runs) and then knows in body',
   in: 'part of let x = e in body (and have fact in body)',
   handler: 'handler | return x -> … | op x -> … resume v: a function that handles an effect',

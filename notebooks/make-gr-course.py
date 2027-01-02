@@ -33,10 +33,10 @@ n.md("""
 For a mass M, general relativity has one length: G M / c², half the Schwarzschild radius. Gravity is strong where a body's size is not much larger than it. The compiler checks that G M / c² is a length (m³ kg⁻¹ s⁻² · kg / (m² s⁻²) = m):
 """)
 n.code("""
-sun := 1.98847 * 10 ^ 30 * kilogram
-earth := 5.9722 * 10 ^ 24 * kilogram
-gravityLength m := gravitation * m / speedOfLight ^ 2
-bodies := [ { name = "Earth", mass = earth, radius = 6.371 * 10 ^ 6 * meter },
+sun = 1.98847 * 10 ^ 30 * kilogram
+earth = 5.9722 * 10 ^ 24 * kilogram
+gravityLength m = gravitation * m / speedOfLight ^ 2
+bodies = [ { name = "Earth", mass = earth, radius = 6.371 * 10 ^ 6 * meter },
             { name = "Sun", mass = sun, radius = 6.957 * 10 ^ 8 * meter },
             { name = "white dwarf (Sirius B)", mass = 1.02 * sun, radius = 5.8 * 10 ^ 6 * meter },
             { name = "neutron star", mass = 1.4 * sun, radius = 12 * km } ]
@@ -54,19 +54,19 @@ A clock deeper in a gravitational potential runs slower: to first order, its rat
 A GPS satellite orbits at 26 562 km from the Earth's centre, at the speed of a circular orbit there. Its clock gains on a clock on the ground because it is higher, and loses because it moves. Per day:
 """)
 n.code("""
-gmEarth := 3.986004418 * 10 ^ 14 * meter ^ 3 / second ^ 2
-ground := 6.378137 * 10 ^ 6 * meter
-orbit := 26561.75 * km
-speed := sqrt (gmEarth / orbit)
-higher := gmEarth / speedOfLight ^ 2 * (1 / ground - 1 / orbit)
-moving := speed ^ 2 / (2 * speedOfLight ^ 2)
+gmEarth = 3.986004418 * 10 ^ 14 * meter ^ 3 / second ^ 2
+ground = 6.378137 * 10 ^ 6 * meter
+orbit = 26561.75 * km
+speed = sqrt (gmEarth / orbit)
+higher = gmEarth / speedOfLight ^ 2 * (1 / ground - 1 / orbit)
+moving = speed ^ 2 / (2 * speedOfLight ^ 2)
 { gravityGain = higher as microsecond / day, motionLoss = moving as microsecond / day, net = higher - moving as microsecond / day }
 """)
 n.md("""
 A net gain of about 38.5 microseconds a day. Light travels 11 km in that time, so a receiver that ignored it would drift by kilometres a day. The satellites are built for it: their clocks are set before launch to tick at 10.22999999543 MHz instead of 10.23 MHz, so that from the ground they appear to run at exactly 10.23 MHz. The offset is
 """)
 n.code("""
-offset := (10.23 - 10.22999999543) / 10.23
+offset = (10.23 - 10.22999999543) / 10.23
 offset as microsecond / day
 """)
 n.md("""
@@ -77,9 +77,9 @@ n.md("""
 In 1965 Pound and Snider sent gamma rays from iron-57 up and down the 22.5 m tower of Harvard's Jefferson laboratory and measured their frequency shift, using the Mössbauer effect. The prediction is g h / c², a fractional shift of a few parts in 10¹⁵:
 """)
 n.code("""
-g := 9.80665 * meter / second ^ 2
-tower := 22.5 * meter
-predicted := g * tower / speedOfLight ^ 2
+g = 9.80665 * meter / second ^ 2
+tower = 22.5 * meter
+predicted = g * tower / speedOfLight ^ 2
 { predicted = predicted, measuredOverPredicted = 0.9990, uncertainty = 0.0076 }
 """)
 n.md("""
@@ -94,15 +94,15 @@ ds² = −(1 − 2/r) dt² + dr² / (1 − 2/r) + r² dφ².
 The three components of the metric are three functions of r:
 """)
 n.code("""
-gtt r := 0 - (1 - 2 / r)
-grr r := 1 / (1 - 2 / r)
-gpp r := r ^ 2
+gtt r = 0 - (1 - 2 / r)
+grr r = 1 / (1 - 2 / r)
+gpp r = r ^ 2
 """)
 n.md("""
 A geodesic obeys d²xᵘ/dτ² = −Γᵘ_αβ (dxᵅ/dτ)(dxᵝ/dτ), where the Christoffel symbols Γ come from derivatives of the metric. For a diagonal metric that depends only on r, five are not zero. `derivative` computes exact derivatives (automatic differentiation, not finite differences), so the symbols come straight from the metric, with no formulas derived by hand:
 """)
 n.code("""
-christoffel r := {
+christoffel r = {
   ttr = derivative gtt r / (2 * gtt r),
   rtt = 0 - derivative gtt r / (2 * grr r),
   rrr = derivative grr r / (2 * grr r),
@@ -122,30 +122,30 @@ n.md("""
 A state of motion is a record of the three coordinates and their rates of change in proper time. Records add and scale like vectors, so the derivative of a state is a record too, and a fourth-order Runge–Kutta step is written as its formula. `after k f x` applies a step k times:
 """)
 n.code("""
-rates s := let c = christoffel s.r in {
+rates s = let c = christoffel s.r in {
   t = s.ut, r = s.ur, phi = s.up,
   ut = 0 - 2 * c.ttr * s.ut * s.ur,
   ur = 0 - c.rtt * s.ut ^ 2 - c.rrr * s.ur ^ 2 - c.rpp * s.up ^ 2,
   up = 0 - 2 * c.prp * s.ur * s.up }
 
-rk4 h s :=
-  k1 := rates s
-  k2 := rates (s + (h / 2) * k1)
-  k3 := rates (s + (h / 2) * k2)
-  k4 := rates (s + h * k3)
+rk4 h s =
+  k1 = rates s
+  k2 = rates (s + (h / 2) * k1)
+  k3 = rates (s + (h / 2) * k2)
+  k4 = rates (s + h * k3)
   s + (h / 6) * (k1 + 2 * k2 + 2 * k3 + k4)
 
-after k f x := if k == 0 then x else after (k - 1) f (f x)
+after k f x = if k == 0 then x else after (k - 1) f (f x)
 """)
 n.md("""
 To start an orbit that swings between r₁ and r₂, its angular momentum follows from the effective potential (Part 4); it starts at r₂, moving sideways, with dt/dτ fixed by the normalization of the four-velocity:
 """)
 n.code("""
-orbitL r1 r2 := sqrt ((2 / r1 - 2 / r2) / ((1 - 2 / r1) / r1 ^ 2 - (1 - 2 / r2) / r2 ^ 2))
-startAt r2 l := { t = 0, r = r2, phi = 0, ut = sqrt ((1 + l ^ 2 / r2 ^ 2) / (1 - 2 / r2)), ur = 0, up = l / r2 ^ 2 }
+orbitL r1 r2 = sqrt ((2 / r1 - 2 / r2) / ((1 - 2 / r1) / r1 ^ 2 - (1 - 2 / r2) / r2 ^ 2))
+startAt r2 l = { t = 0, r = r2, phi = 0, ut = sqrt ((1 + l ^ 2 / r2 ^ 2) / (1 - 2 / r2)), ur = 0, up = l / r2 ^ 2 }
 
-start := startAt 24 (orbitL 8 24)
-path := iterate (after 3 (rk4 0.5)) start |> prefix 2000
+start = startAt 24 (orbitL 8 24)
+path = iterate (after 3 (rk4 0.5)) start |> prefix 2000
 plot [named "the orbit" (points (.r * cos .phi) (.r * sin .phi) path), named "the mass" (points (\\-> 0) (\\-> 0) [{ r = 0 }])]
   |> titled "An orbit close to a black hole" "r between 8 and 24 GM/c²: it does not close" |> xLabel "x (GM/c²)" |> yLabel "y (GM/c²)" |> size 340 340
 """)
@@ -161,10 +161,10 @@ E = (1 − 2/r) dt/dτ, the energy per unit mass, and L = r² dφ/dτ, the angul
 A third, g(u, u) = −1, holds because τ is proper time. The integration above knows nothing of them; they come out constant anyway, to the accuracy of the integrator:
 """)
 n.code("""
-energy s := (1 - 2 / s.r) * s.ut
-angular s := s.r ^ 2 * s.up
-interval s := gtt s.r * s.ut ^ 2 + grr s.r * s.ur ^ 2 + gpp s.r * s.up ^ 2
-conserved steps s := { steps = steps, energy = energy s, angularMomentum = angular s, interval = interval s }
+energy s = (1 - 2 / s.r) * s.ut
+angular s = s.r ^ 2 * s.up
+interval s = gtt s.r * s.ut ^ 2 + grr s.r * s.ur ^ 2 + gpp s.r * s.up ^ 2
+conserved steps s = { steps = steps, energy = energy s, angularMomentum = angular s, interval = interval s }
 [conserved 0 start, conserved 6000 (after 6000 (rk4 0.5) start)]
 """)
 n.md("""
@@ -172,8 +172,8 @@ As a law, for random orbits: after 200 steps, E and L have not moved by more tha
 """)
 n.code("""
 law noether (r1 : 7 < Num < 15) (r2 : 16 < Num < 40) :
-  s0 := startAt r2 (orbitL r1 r2)
-  s1 := after 200 (rk4 0.5) s0
+  s0 = startAt r2 (orbitL r1 r2)
+  s1 = after 200 (rk4 0.5) s0
   abs (energy s1 - energy s0) < 0.000001 && abs (angular s1 - angular s0) < 0.00001
 """)
 n.md("""
@@ -182,7 +182,7 @@ n.md("""
 With E and L conserved, the radial motion is one-dimensional: (dr/dτ)² = E² − V(r), with V(r) = (1 − 2/r)(1 + L²/r²). A circular orbit sits where V′(r) = 0; it is stable at a minimum. For large L there is a minimum and a maximum; as L falls they approach, and at L² = 12 they merge, at r = 6:
 """)
 n.code("""
-veff l r := (1 - 2 / r) * (1 + l ^ 2 / r ^ 2)
+veff l r = (1 - 2 / r) * (1 + l ^ 2 / r ^ 2)
 plot ([3.2, 3.6, 4, 4.4] |> map (\\l -> named ("L = " ++ show l) (curve (veff l) 3 40)))
   |> titled "The effective potential" "circular orbits sit at its turning points" |> xLabel "r (GM/c²)" |> yLabel "V(r)" |> yRange 0.85 1.1
 """)
@@ -190,7 +190,7 @@ n.md("""
 Below r = 6 G M / c² no circular orbit is stable: the **innermost stable circular orbit**, which sets the inner edge of the discs of gas around black holes. The slope of V there, for L² = 12, is zero, and so is its curvature (the minimum and maximum have merged), which the exact derivatives confirm:
 """)
 n.code("""
-slope r := derivative (veff (sqrt 12)) r
+slope r = derivative (veff (sqrt 12)) r
 { slope = slope 6, curvature = derivative slope 6 }
 """)
 n.md("""
@@ -199,18 +199,18 @@ n.md("""
 Each orbit advances by an angle that, for a large orbit with semi-major axis a and eccentricity e, approaches Δφ = 6π G M / (c² a (1 − e²)) per revolution. The integration measures it: the angle between successive passages through periapsis, found where dr/dτ turns from negative to positive:
 """)
 n.code("""
-periapses ss := zipWith (\\a b -> if a.ur < 0 && b.ur >= 0 then [a.phi + (b.phi - a.phi) * (0 - a.ur) / (b.ur - a.ur)] else []) ss (drop 1 ss) |> concat
+periapses ss = zipWith (\\a b -> if a.ur < 0 && b.ur >= 0 then [a.phi + (b.phi - a.phi) * (0 - a.ur) / (b.ur - a.ur)] else []) ss (drop 1 ss) |> concat
 
-precession r1 r2 :=
-  a := (r1 + r2) / 2
-  e := (r2 - r1) / (r2 + r1)
-  h := 2 * pi * a ^ 1.5 / 3000
-  ps := iterate (rk4 h) (startAt r2 (orbitL r1 r2)) |> prefix 5200 |> periapses
+precession r1 r2 =
+  a = (r1 + r2) / 2
+  e = (r2 - r1) / (r2 + r1)
+  h = 2 * pi * a ^ 1.5 / 3000
+  ps = iterate (rk4 h) (startAt r2 (orbitL r1 r2)) |> prefix 5200 |> periapses
   match ps with
   | [p1, p2, ..rest] -> { a = a, measured = p2 - p1 - 2 * pi, formula = 6 * pi / (a * (1 - e ^ 2)) }
   | _ -> { a = a, measured = 0, formula = 0 }
 
-advances := [1, 2, 4, 8, 16, 32] |> map (precession (10 * it) (30 * it))
+advances = [1, 2, 4, 8, 16, 32] |> map (precession (10 * it) (30 * it))
 advances |> map { it with +ratio = .measured / .formula }
 """)
 n.code("""
@@ -221,10 +221,10 @@ n.md("""
 Close in, the precession is larger than the formula (47 % at a = 20); far out, the two agree. Mercury's orbit is far out: a = 57.9 million km, about 39 million times G M_sun / c². The formula then gives, per century:
 """)
 n.code("""
-gmSun := 1.32712440018 * 10 ^ 20 * meter ^ 3 / second ^ 2
-mercury := { a = 5.7909 * 10 ^ 10 * meter, e = 0.2056, period = 87.9691 * day }
-perOrbit := 6 * pi * gmSun / (speedOfLight ^ 2 * mercury.a * (1 - mercury.e ^ 2))
-observed := 43.11 * arcsecond / century
+gmSun = 1.32712440018 * 10 ^ 20 * meter ^ 3 / second ^ 2
+mercury = { a = 5.7909 * 10 ^ 10 * meter, e = 0.2056, period = 87.9691 * day }
+perOrbit = 6 * pi * gmSun / (speedOfLight ^ 2 * mercury.a * (1 - mercury.e ^ 2))
+observed = 43.11 * arcsecond / century
 { predicted = perOrbit / mercury.period as arcsecond / century, observed = observed as arcsecond / century, uncertainty = 0.45 * arcsecond / century as arcsecond / century }
 """)
 n.md("""
@@ -235,9 +235,9 @@ Le Verrier found in 1859 that Mercury's perihelion advanced faster than the othe
 A ray of light passing a mass at distance b is deflected by δ = 2(1 + γ) G M / (c² b). In general relativity γ = 1; a Newtonian argument (light as particles falling) gives half, γ = 0. At the edge of the Sun:
 """)
 n.code("""
-sunRadius := 6.957 * 10 ^ 8 * meter
-bending gamma := 2 * (1 + gamma) * gmSun / (speedOfLight ^ 2 * sunRadius)
-deflection gamma := bending gamma / arcsecond
+sunRadius = 6.957 * 10 ^ 8 * meter
+bending gamma = 2 * (1 + gamma) * gmSun / (speedOfLight ^ 2 * sunRadius)
+deflection gamma = bending gamma / arcsecond
 { einstein = bending 1 as arcsecond, newton = bending 0 as arcsecond }
 """)
 n.md("""
@@ -247,7 +247,7 @@ During the total eclipse of 29 May 1919, two British expeditions photographed th
 * Príncipe, West Africa (through cloud, two plates): 1.61 ± 0.45 seconds of arc.
 """)
 n.code("""
-eclipse := [ { site = "Sobral (4-inch)", deflection = 1.98, sigma = 0.18 }, { site = "Príncipe", deflection = 1.61, sigma = 0.45 } ]
+eclipse = [ { site = "Sobral (4-inch)", deflection = 1.98, sigma = 0.18 }, { site = "Príncipe", deflection = 1.61, sigma = 0.45 } ]
 plot [ errorBars (if .site == "Príncipe" then 2 else 1) .deflection .sigma eclipse,
        named "Einstein (γ = 1)" (guide .x .y [{ x = 0.5, y = deflection 1 }, { x = 2.5, y = deflection 1 }]),
        named "Newton (γ = 0)" (guide .x .y [{ x = 0.5, y = deflection 0 }, { x = 2.5, y = deflection 0 }]) ]
@@ -257,14 +257,14 @@ n.md("""
 What do the two measurements say about γ? A Bayesian model: γ is unknown, anything between −1 and 3 a priori; each measurement is the predicted deflection plus Gaussian noise of its stated size. Inference by Markov chain Monte Carlo:
 """)
 n.code("""
-model := \\->
-  gamma := Sample (uniform (-1) 3)
+model = \\->
+  gamma = Sample (uniform (-1) 3)
   eclipse |> each (observe (normal (deflection gamma) .sigma) .deflection);
   gamma
 
-posterior := mh 6000 model
-meanGamma := expect (it) posterior
-spreadGamma := sqrt (expect ((it - meanGamma) ^ 2) posterior)
+posterior = mh 6000 model
+meanGamma = expect (it) posterior
+spreadGamma = sqrt (expect ((it - meanGamma) ^ 2) posterior)
 { gamma = meanGamma, sigma = spreadGamma, newtonIsAway = meanGamma / spreadGamma }
 """)
 n.md("""
@@ -287,24 +287,24 @@ f⁻⁸ᐟ³ = (256/5) π⁸ᐟ³ (G 𝓜 / c³)⁵ᐟ³ (t_c − t),
 so f⁻⁸ᐟ³ falls on a straight line that reaches zero at the merger time t_c. The frequency is read from the data itself: the times where the signal crosses zero, two crossings to a cycle:
 """)
 n.code("""
-zeros sig := zipWith (\\a b -> if sig a * sig b < 0 then [(a.time_s - sig a * (b.time_s - a.time_s) / (sig b - sig a)) * second] else []) strain (drop 1 strain) |> concat
-cycles zs := zipWith (\\a b -> { t = (a + b) / 2, f = 1 / (b - a) }) zs (drop 2 zs)
-track := append (cycles (zeros (.hanford))) (cycles (zeros (.livingston))) |> filter (.t > -0.04 * second && .t < -0.011 * second)
+zeros sig = zipWith (\\a b -> if sig a * sig b < 0 then [(a.time_s - sig a * (b.time_s - a.time_s) / (sig b - sig a)) * second] else []) strain (drop 1 strain) |> concat
+cycles zs = zipWith (\\a b -> { t = (a + b) / 2, f = 1 / (b - a) }) zs (drop 2 zs)
+track = append (cycles (zeros (.hanford))) (cycles (zeros (.livingston))) |> filter (.t > -0.04 * second && .t < -0.011 * second)
 track |> map ({ t = .t as ms, f = .f as hertz })
 """)
 n.md("""
 The window keeps the last 30 ms before the peak, where the signal stands clearly above the noise. A straight-line fit of f⁻⁸ᐟ³ against t gives the slope (the correlation times the ratio of the spreads, from the module `stats`), and from it the chirp mass. The units check the formula: f⁻⁸ᐟ³ is a time to the 8/3, its slope a time to the 5/3, and c³/G times a time is a mass:
 """)
 n.code("""
-chirpFit := let xs = map (.t) track in
-  ys := map (.f ^ (-8 / 3)) track
-  k := correlation xs ys * sd ys / sd xs
+chirpFit = let xs = map (.t) track in
+  ys = map (.f ^ (-8 / 3)) track
+  k = correlation xs ys * sd ys / sd xs
   { slope = k, merger = mean xs - mean ys / k }
-chirpMass := speedOfLight ^ 3 / gravitation * (abs chirpFit.slope / (256 / 5 * pi ^ (8 / 3))) ^ (3 / 5)
+chirpMass = speedOfLight ^ 3 / gravitation * (abs chirpFit.slope / (256 / 5 * pi ^ (8 / 3))) ^ (3 / 5)
 { chirpMass = chirpMass as solarMass, merger = chirpFit.merger as ms }
 """)
 n.code("""
-model t := ((256 / 5) * pi ^ (8 / 3) * (gravitation * chirpMass / speedOfLight ^ 3) ^ (5 / 3) * (chirpFit.merger - t)) ^ (-3 / 8)
+model t = ((256 / 5) * pi ^ (8 / 3) * (gravitation * chirpMass / speedOfLight ^ 3) ^ (5 / 3) * (chirpFit.merger - t)) ^ (-3 / 8)
 plot [ named "zero crossings" (points (.t / second) (.f / hertz) track),
        named "chirp, fitted 𝓜" (curve (model (it * second) / hertz) (-0.045) (chirpFit.merger / second - 0.0005)) ]
   |> titled "The chirp" "frequency rising to the merger" |> xLabel "time (s)" |> yLabel "frequency (Hz)" |> yRange 0 400

@@ -44,11 +44,11 @@ The differences are small. A network has few "time steps" (three here, hundreds 
 A matrix is a list of rows. These four helpers are all the linear algebra the notebook needs:
 """)
 n.code(r"""
-times w h := w |> map (\row -> zip row h |> map (.fst * .snd) |> sum)
-timesT w g := range 0 (length (first w)) |> map (\j -> zip w g |> map (nth .fst j * .snd) |> sum)
-plus a b := zip a b |> map (.fst + .snd)
-minus a b := zip a b |> map (.fst - .snd)
-scale c a := a |> map (c * it)
+times w h = w |> map (\row -> zip row h |> map (.fst * .snd) |> sum)
+timesT w g = range 0 (length (first w)) |> map (\j -> zip w g |> map (nth .fst j * .snd) |> sum)
+plus a b = zip a b |> map (.fst + .snd)
+minus a b = zip a b |> map (.fst - .snd)
+scale c a = a |> map (c * it)
 { w = times [[1, 2], [3, 4]] [1, 1], wT = timesT [[1, 2], [3, 4]] [1, 1] }
 """)
 n.md(r"""
@@ -59,28 +59,28 @@ n.md(r"""
 One input, two hidden layers of 16, one output: 321 numbers in all. The optimiser will treat them as one flat list; `unpack` cuts that list into layers, and `flatten` puts layer-shaped gradients back into one list. `run` is the forward simulation. Like the wave simulation, it keeps every intermediate state, because the backward pass will need them:
 """)
 n.code(r"""
-shapes := [{ rows = 16, cols = 1, last = false }, { rows = 16, cols = 16, last = false }, { rows = 1, cols = 16, last = true }]
-unpack shs ps := shs |> scanl (\acc sh -> { off = acc.off + acc.size, size = sh.rows * sh.cols + sh.rows, sh = sh }) { off = 0, size = 0, sh = first shs }
+shapes = [{ rows = 16, cols = 1, last = false }, { rows = 16, cols = 16, last = false }, { rows = 1, cols = 16, last = true }]
+unpack shs ps = shs |> scanl (\acc sh -> { off = acc.off + acc.size, size = sh.rows * sh.cols + sh.rows, sh = sh }) { off = 0, size = 0, sh = first shs }
   |> drop 1 |> map (\p -> let mine = ps |> drop p.off |> take p.size in
     { w = range 0 p.sh.rows |> map (\i -> mine |> drop (i * p.sh.cols) |> take p.sh.cols), b = mine |> drop (p.sh.rows * p.sh.cols), last = p.sh.last })
-flatten grads := grads |> flatMap (\g -> flatMap (\r -> r) g.w ++ g.b)
+flatten grads = grads |> flatMap (\g -> flatMap (\r -> r) g.w ++ g.b)
 
-run layers x := layers |> scanl (\st l ->
+run layers x = layers |> scanl (\st l ->
     let z = plus (times l.w st.out) l.b in { input = st.out, z = z, out = if l.last then z else map tanh z })
   { input = x, z = x, out = x } |> drop 1
-predict layers x := first (last (run layers [x])).out
+predict layers x = first (last (run layers [x])).out
 
-count := shapes |> map (.rows * .cols + .rows) |> sum
-start := range 0 count |> map (\i -> 0.5 * sin (12.9898 * i + 78.233 * i * i))
+count = shapes |> map (.rows * .cols + .rows) |> sum
+start = range 0 count |> map (\i -> 0.5 * sin (12.9898 * i + 78.233 * i * i))
 count
 """)
 n.md(r"""
 The starting weights are spread between −0.5 and 0.5 by a fixed formula, so every run of the notebook starts from the same network. The task: learn the curve y = sin 3x + 0.3x on [−1, 1], from 41 points. The loss is the sum of squared errors, the same form as the seismic misfit:
 """)
 n.code(r"""
-xs := range 0 41 |> map (\i -> i / 20 - 1)
-target x := sin (3 * x) + 0.3 * x
-loss ps := let layers = unpack shapes ps in xs |> map (\x -> (predict layers x - target x) ^ 2 / 2) |> sum
+xs = range 0 41 |> map (\i -> i / 20 - 1)
+target x = sin (3 * x) + 0.3 * x
+loss ps = let layers = unpack shapes ps in xs |> map (\x -> (predict layers x - target x) ^ 2 / 2) |> sum
 loss start
 """)
 n.md(r"""
@@ -95,14 +95,14 @@ Apply the adjoint recipe to one layer, h<sub>k+1</sub> = σ(z<sub>k</sub>) with 
 It starts at the output with δ = prediction − target, the slope of the loss, just as the adjoint wave started at the receiver with the residual. Written out:
 """)
 n.code(r"""
-backward layers steps top :=
+backward layers steps top =
   zip layers steps |> reverse |> foldl (\s p ->
-    g := if p.fst.last then s.delta else zip s.delta p.snd.z |> map (.fst * (1 - tanh .snd ^ 2))
+    g = if p.fst.last then s.delta else zip s.delta p.snd.z |> map (.fst * (1 - tanh .snd ^ 2))
     { delta = timesT p.fst.w g, grads = [{ w = g |> map (\gi -> p.snd.input |> map (gi * it)), b = g }] ++ s.grads })
   { delta = top, grads = [] }
 
-backprop ps :=
-  layers := unpack shapes ps
+backprop ps =
+  layers = unpack shapes ps
   let one x = let steps = run layers [x] in backward layers steps [first (last steps).out - target x] in
   xs |> map (\x -> flatten (one x).grads) |> foldl plus (range 0 count |> map (\-> 0))
 """)
@@ -112,8 +112,8 @@ n.md(r"""
 The check, against quiri's reverse-mode `gradient`:
 """)
 n.code(r"""
-byHand := backprop start
-automatic := gradient loss start
+byHand = backprop start
+automatic = gradient loss start
 { first3 = take 3 byHand, automatic = take 3 automatic, largestDifference = zip byHand automatic |> map (abs (.fst - .snd)) |> maximum }
 """)
 n.md(r"""
@@ -124,22 +124,22 @@ Equal to rounding. As in the previous notebook, that is not a coincidence but th
 With the gradient, the network can learn. **Adam** is the usual optimiser: it steps against the gradient, smoothing it over recent steps (the first moment m) and scaling each parameter's step by the typical size of its gradient (the second moment v), so that steep and shallow directions both make progress. 1500 steps:
 """)
 n.code(r"""
-adam grad lossOf s it :=
-  g := grad s.p
-  m := zip s.m g |> map (0.9 * .fst + 0.1 * .snd)
-  v := zip s.v g |> map (0.999 * .fst + 0.001 * .snd ^ 2)
-  c1 := 1 - 0.9 ^ (it + 1)
-  c2 := 1 - 0.999 ^ (it + 1)
+adam grad lossOf s it =
+  g = grad s.p
+  m = zip s.m g |> map (0.9 * .fst + 0.1 * .snd)
+  v = zip s.v g |> map (0.999 * .fst + 0.001 * .snd ^ 2)
+  c1 = 1 - 0.9 ^ (it + 1)
+  c2 = 1 - 0.999 ^ (it + 1)
   { p = zip s.p (zip m v) |> map (\q -> q.fst - 0.01 * (q.snd.fst / c1) / (sqrt (q.snd.snd / c2) + 0.00000001)),
     m = m, v = v, history = if it % 25 == 0 then s.history ++ [{ step = it, loss = lossOf s.p }] else s.history }
-fresh ps := { p = ps, m = scale 0 ps, v = scale 0 ps, history = [] }
+fresh ps = { p = ps, m = scale 0 ps, v = scale 0 ps, history = [] }
 
-trained := range 0 1500 |> foldl (adam backprop loss) (fresh start)
+trained = range 0 1500 |> foldl (adam backprop loss) (fresh start)
 plot [line .step .loss trained.history] |> logY |> titled "Training loss" "" |> xLabel "Adam step" |> yLabel "loss"
 """)
 n.code(r"""
-fine := range 0 201 |> map (\i -> i / 100 - 1)
-learnedNet := unpack shapes trained.p
+fine = range 0 201 |> map (\i -> i / 100 - 1)
+learnedNet = unpack shapes trained.p
 plot [ named "training points" (points .x .y (xs |> map ({ x = it, y = target it }))),
        named "network" (line .x .y (fine |> map ({ x = it, y = predict learnedNet it }))) ]
   |> titled "What the network learned" "y = sin 3x + 0.3x, from 41 points" |> xLabel "x" |> yLabel "y"
@@ -160,14 +160,14 @@ the same scheme as the tea in the previous notebook. A **neural ODE** (Chen et a
 The data: a damped oscillator (a pendulum with friction), its position x and velocity v, observed every 0.1 s for 10 s. The network f has 2 inputs, 16 hidden units and 2 outputs, and does not know it is looking at an oscillator:
 """)
 n.code(r"""
-dt := 0.1
-truth t := [exp (0 - 0.1 * t) * cos t, exp (0 - 0.1 * t) * (0 - sin t - 0.1 * cos t)]
-observed := range 0 101 |> map (\k -> truth (k * dt))
-odeShapes := [{ rows = 16, cols = 2, last = false }, { rows = 2, cols = 16, last = true }]
-f layers h := (last (run layers h)).out
-trajectory layers n h0 := range 0 n |> scanl (\h _ -> plus h (scale dt (f layers h))) h0
-odeLoss ps := zip (trajectory (unpack odeShapes ps) 100 (first observed)) observed |> map (\p -> minus p.fst p.snd |> map (it ^ 2 / 2) |> sum) |> sum
-odeStart := range 0 82 |> map (\i -> 0.3 * sin (12.9898 * i + 78.233 * i * i))
+dt = 0.1
+truth t = [exp (0 - 0.1 * t) * cos t, exp (0 - 0.1 * t) * (0 - sin t - 0.1 * cos t)]
+observed = range 0 101 |> map (\k -> truth (k * dt))
+odeShapes = [{ rows = 16, cols = 2, last = false }, { rows = 2, cols = 16, last = true }]
+f layers h = (last (run layers h)).out
+trajectory layers n h0 = range 0 n |> scanl (\h _ -> plus h (scale dt (f layers h))) h0
+odeLoss ps = zip (trajectory (unpack odeShapes ps) 100 (first observed)) observed |> map (\p -> minus p.fst p.snd |> map (it ^ 2 / 2) |> sum) |> sum
+odeStart = range 0 82 |> map (\i -> 0.3 * sin (12.9898 * i + 78.233 * i * i))
 odeLoss odeStart
 """)
 n.md(r"""
@@ -178,13 +178,13 @@ The adjoint of h<sub>k+1</sub> = h<sub>k</sub> + Δt f(h<sub>k</sub>), by the re
 and the middle term, the transpose of the network's slope applied to a vector, is exactly what `backward` computes: it is backpropagation through f, starting from Δt λ<sub>k+1</sub>. It also returns f's parameter gradients for that step. The parameters are the same at every step, so their gradients add up over time, as the rock's did:
 """)
 n.code(r"""
-odeGradient ps :=
-  layers := unpack odeShapes ps
-  hs := trajectory layers 100 (first observed)
-  start := { lam = minus (last hs) (last observed), grad = ps |> map (\-> 0) }
-  back := range 0 100 |> reverse |> foldl (\s k ->
-    h := hs[k]
-    b := backward layers (run layers h) (scale dt s.lam)
+odeGradient ps =
+  layers = unpack odeShapes ps
+  hs = trajectory layers 100 (first observed)
+  start = { lam = minus (last hs) (last observed), grad = ps |> map (\-> 0) }
+  back = range 0 100 |> reverse |> foldl (\s k ->
+    h = hs[k]
+    b = backward layers (run layers h) (scale dt s.lam)
     { lam = plus (plus s.lam b.delta) (minus h (observed[k])), grad = plus s.grad (flatten b.grads) }) start
   back.grad
 
@@ -194,16 +194,16 @@ n.md(r"""
 Backpropagation inside the adjoint, and again equal to automatic differentiation. Now training, with the same Adam:
 """)
 n.code(r"""
-learned := range 0 600 |> foldl (adam odeGradient odeLoss) (fresh odeStart)
+learned = range 0 600 |> foldl (adam odeGradient odeLoss) (fresh odeStart)
 plot [line .step .loss learned.history] |> logY |> titled "Neural ODE training loss" "" |> xLabel "Adam step" |> yLabel "loss"
 """)
 n.md(r"""
 The network learned the *law* of motion, not just the 100 points: run the learned equation twice as long as the data, into time it never saw, and compare it with the real oscillator:
 """)
 n.code(r"""
-odeNet := unpack odeShapes learned.p
-longRun := trajectory odeNet 200 (first observed)
-phase hs := hs |> map (\h -> { x = first h, v = h[1] })
+odeNet = unpack odeShapes learned.p
+longRun = trajectory odeNet 200 (first observed)
+phase hs = hs |> map (\h -> { x = first h, v = h[1] })
 plot [ named "real oscillator, 0–20 s" (path .x .v (phase (range 0 201 |> map (\k -> truth (k * dt))))),
        named "learned equation, 0–20 s" (path .x .v (phase longRun)),
        named "training data, 0–10 s" (points .x .v (phase observed)) ]

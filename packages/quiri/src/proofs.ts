@@ -44,11 +44,11 @@ export interface ProofEnv {
 }
 
 // the library functions a proof may unfold, written as the equations they are
-const LIBRARY = `sum xs := match xs with | [] -> 0 | [x, ..rest] -> x + sum rest
-length xs := match xs with | [] -> 0 | [x, ..rest] -> 1 + length rest
-append xs ys := match xs with | [] -> ys | [x, ..rest] -> [x, ..append rest ys]
-map f xs := match xs with | [] -> [] | [x, ..rest] -> [f x, ..map f rest]
-reverse xs := match xs with | [] -> [] | [x, ..rest] -> append (reverse rest) [x]`;
+const LIBRARY = `sum xs = match xs with | [] -> 0 | [x, ..rest] -> x + sum rest
+length xs = match xs with | [] -> 0 | [x, ..rest] -> 1 + length rest
+append xs ys = match xs with | [] -> ys | [x, ..rest] -> [x, ..append rest ys]
+map f xs = match xs with | [] -> [] | [x, ..rest] -> [f x, ..map f rest]
+reverse xs = match xs with | [] -> [] | [x, ..rest] -> append (reverse rest) [x]`;
 let library: Def[] | undefined;
 const libraryDefs = () => (library ??= LIBRARY.split('\n').map(l => parseItem(l) as Def));
 

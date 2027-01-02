@@ -36,9 +36,9 @@ test('isosurface of a sphere is a closed surface', async () => {
   const s = await newSession();
   await run(
     s,
-    'import space (*)\nimport grids (*)\ng := gridOf { a = range 0 10, b = range 0 10, c = range 0 10 } (\\p -> (p.a - 4.5) ^ 2 + (p.b - 4.5) ^ 2 + (p.c - 4.5) ^ 2)'
+    'import space (*)\nimport grids (*)\ng = gridOf { a = range 0 10, b = range 0 10, c = range 0 10 } (\\p -> (p.a - 4.5) ^ 2 + (p.b - 4.5) ^ 2 + (p.c - 4.5) ^ 2)'
   );
-  const r = await run(s, 'm := isosurface 16 g\n{ v = length m.points, f = length m.triangles }');
+  const r = await run(s, 'm = isosurface 16 g\n{ v = length m.points, f = length m.triangles }');
   const [, v, f] = r.match(/v = (\d+), f = (\d+)/).map(Number);
   assert.equal(f, 2 * v - 4); // Euler: V - E + F = 2 with E = 3F/2
   assert.match(
@@ -51,7 +51,7 @@ test('sparse matrices: repeated entries add, conjugate gradients solve with unit
   const s = await newSession();
   await run(
     s,
-    'import linalg (*)\nimport units (*)\na := sparse 2 [{ row = 0, col = 0, value = 2 * newton / meter }, { row = 0, col = 0, value = 2 * newton / meter }, { row = 1, col = 1, value = 1 * newton / meter }]'
+    'import linalg (*)\nimport units (*)\na = sparse 2 [{ row = 0, col = 0, value = 2 * newton / meter }, { row = 0, col = 0, value = 2 * newton / meter }, { row = 1, col = 1, value = 1 * newton / meter }]'
   );
   assert.equal(await run(s, 'solveCG a (vec [8 * newton, 3 * newton])'), '[2, 3] m');
   assert.equal(await run(s, 'mulSparse a (vec [1 * meter, 1 * meter])'), '[4, 1] N');
@@ -66,8 +66,8 @@ test('nth, and \\-> ignoring any argument', async () => {
   assert.equal(await run(s, 'nth [5, 6, 7] 1'), '6');
   assert.match(await run(s, 'nth [5, 6, 7] 3'), /never true here/);
   assert.equal(await run(s, 'map (\\-> 0) [1, 2, 3]'), '[0, 0, 0]');
-  assert.match(await run(s, 'h := \\-> 1\nh?'), /h : \\-> Num/);
-  assert.match(await run(s, 'g := \\() -> 1\ng 5'), /expected Unit, found Num/);
+  assert.match(await run(s, 'h = \\-> 1\nh?'), /h : \\-> Num/);
+  assert.match(await run(s, 'g = \\() -> 1\ng 5'), /expected Unit, found Num/);
 });
 
 test('readZarr reads a store inlined in one JSON reference file', async () => {
@@ -97,5 +97,5 @@ test('finding functions: %help MODULE, %find TYPE, completion after |>', async (
   const c = s.complete('scene [] |> p', 'scene [] |> p');
   assert.deepEqual(c.matches.slice(0, 2).sort(), ['palette', 'pointSize']);
   assert.match(c.details.pointSize, /Num -> View -> View — the diameter/);
-  assert.ok(s.complete('xs := [1, 2] |> ', 'xs := [1, 2] |> ').matches.includes('sum'));
+  assert.ok(s.complete('xs = [1, 2] |> ', 'xs = [1, 2] |> ').matches.includes('sum'));
 });

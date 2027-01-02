@@ -41,7 +41,7 @@ n.code("""
 effect Flat = OmegaM : 0 < Num <= 1 ?
 
 expansion : (z : Num >= 0) -> <Flat> Num > 0
-expansion z := sqrt (OmegaM * (1 + z) ^ 3 + 1 - OmegaM)
+expansion z = sqrt (OmegaM * (1 + z) ^ 3 + 1 - OmegaM)
 """)
 n.md("""
 From 0 < Ωm ≤ 1 and z ≥ 0 the compiler proves the square root's argument non-negative and the expansion rate positive. Every division by E below relies on that second fact.
@@ -51,7 +51,7 @@ Whoever runs these functions chooses Ωm, with a handler. `flat om` answers ever
 n.code("""
 %proofs
 flat : (om : 0 < Num <= 1) -> (\\-> <Flat | e> a) -> <e> a
-flat om := handler
+flat om = handler
   | OmegaM -> resume om
 """)
 n.md("""
@@ -62,7 +62,7 @@ Simpson's rule on each interval between consecutive redshifts, then running sums
 n.code("""
 %proofs
 comoving : (zs : List (Num >= 0)) -> <Flat> List Num
-comoving zs :=
+comoving zs =
   zipWith (\\a b -> (b - a) / 6 * (1 / expansion a + 4 / expansion ((a + b) / 2) + 1 / expansion b)) zs (drop 1 zs)
     |> scanl (+) 0
 """)
@@ -71,9 +71,9 @@ A caller has to keep that promise. Here the supernovae are filtered to positive 
 """)
 n.code("""
 %proofs
-sorted := sne |> filter (.z > 0 && .sigma > 0) |> sortBy .z
-redshifts := append [0] sorted.z
-check := flat 0.3 (comoving redshifts)
+sorted = sne |> filter (.z > 0 && .sigma > 0) |> sortBy .z
+redshifts = append [0] sorted.z
+check = flat 0.3 (comoving redshifts)
 """)
 n.md("""
 ## Fitting
@@ -83,14 +83,14 @@ The model is μ = 5 log₁₀ d_L + M. The offset M combines the supernovae's tr
 Two facts here are beyond the solver: that every distance is positive (each is a running sum of positive steps, which takes induction to prove), and that a sum of positive weights is positive. The compiler says so, and checks both whenever the code runs:
 """)
 n.code("""
-fitOffset ds :=
-  rows := zipWith (\\s d -> { w = 1 / s.sigma ^ 2, r = s.mu - 5 * log10 d }) sorted ds
-  offset := sum (map (.w * .r) rows) / sum rows.w
+fitOffset ds =
+  rows = zipWith (\\s d -> { w = 1 / s.sigma ^ 2, r = s.mu - 5 * log10 d }) sorted ds
+  offset = sum (map (.w * .r) rows) / sum rows.w
   { offset, chi2 = sum (map (.w * (.r - offset) ^ 2) rows) }
 
 fitFlat : (om : 0 < Num <= 1) -> { offset : Num, chi2 : Num }
-fitFlat om :=
-  chi := flat om (comoving redshifts)
+fitFlat om =
+  chi = flat om (comoving redshifts)
   fitOffset (zipWith (\\s c -> (1 + s.z) * c) sorted (drop 1 chi))
 """)
 n.md("""
@@ -98,18 +98,18 @@ Scan Ωm from 0.05 to 1 in steps of 0.01. Each value comes from `linspace`, whos
 """)
 n.code("""
 %proofs
-scan := linspace 0.05 1 96 |> map ({ omegaM = it, fit = fitFlat it })
-best := first (sortBy (.fit.chi2) scan)
+scan = linspace 0.05 1 96 |> map ({ omegaM = it, fit = fitFlat it })
+best = first (sortBy (.fit.chi2) scan)
 """)
 n.md("""
 The best value is used below wherever a physical Ωm is required, so its range is stated once. The compiler cannot follow a minimum through a list, so this is checked when it is computed; from then on it is a known fact:
 """)
 n.code("""
 omegaMatter : 0 < Num <= 1
-omegaMatter := best.omegaM
+omegaMatter = best.omegaM
 """)
 n.code("""
-near := scan |> filter (.fit.chi2 < best.fit.chi2 + 1) |> map .omegaM
+near = scan |> filter (.fit.chi2 < best.fit.chi2 + 1) |> map .omegaM
 markdown ("**Ωm = " ++ fmt 2 omegaMatter ++ "** (68 % range " ++ fmt 2 (foldl min omegaMatter near) ++ " to " ++ fmt 2 (foldl max omegaMatter near)
   ++ "), so ΩΛ = " ++ fmt 2 (1 - omegaMatter) ++ ". χ² = " ++ fmt 0 best.fit.chi2 ++ " for " ++ show (length sorted - 2) ++ " degrees of freedom.")
 """)
@@ -122,15 +122,15 @@ The clearest picture compares everything with an **empty** universe, which neith
 """)
 n.code("""
 empty : (z : Num > 0) -> Num
-empty z := 5 * log10 (z * (1 + z / 2))
+empty z = 5 * log10 (z * (1 + z / 2))
 
 modelCurve : (om : 0 < Num <= 1) -> List { z : Num, dmu : Num }
-modelCurve om :=
-  grid := linspace 0 1.5 151
-  chi := flat om (comoving grid)
+modelCurve om =
+  grid = linspace 0 1.5 151
+  chi = flat om (comoving grid)
   zipWith (\\z c -> { z, dmu = 5 * log10 ((1 + z) * c) - empty z }) (linspace 0.01 1.5 150) (drop 1 chi)
 
-binned offset :=
+binned offset =
   sorted
     |> map { it with +w = 1 / (.sigma * .sigma), +dmu = .mu - offset - empty .z, +bin = floor (log10 .z * 5) }
     |> groupBy .bin
@@ -156,13 +156,13 @@ Dropping the assumption of flatness, Ωm and ΩΛ become two free parameters. No
 """)
 n.code("""
 %proofs
-rateSquared om ol z := om * (1 + z) ^ 3 + (1 - om - ol) * (1 + z) ^ 2 + ol
+rateSquared om ol z = om * (1 + z) ^ 3 + (1 - om - ol) * (1 + z) ^ 2 + ol
 
 rate : Num -> Num -> Num -> Num > 0
-rate om ol z := let e2 = rateSquared om ol z in if e2 > 0 then sqrt e2 else 1
+rate om ol z = let e2 = rateSquared om ol z in if e2 > 0 then sqrt e2 else 1
 
 curved : Num -> Num -> Num
-curved k chi := if k > 0 then sinh (sqrt k * chi) / sqrt k else if k < 0 then sin (sqrt (0 - k) * chi) / sqrt (0 - k) else chi
+curved k chi = if k > 0 then sinh (sqrt k * chi) / sqrt k else if k < 0 then sin (sqrt (0 - k) * chi) / sqrt (0 - k) else chi
 """)
 n.md("""
 `curved` is where curvature enters: open space (Ωk > 0) stretches distances with sinh, closed space (Ωk < 0) folds them with sin. Each branch proves its own square root and division from the branch's condition.
@@ -170,26 +170,26 @@ n.md("""
 The fit returns `None` for a universe without a Big Bang, checking E² at every redshift and midpoint the integral uses, and for a closed universe so small that the light would have gone around it:
 """)
 n.code("""
-fitCurved om ol :=
-  mids := zipWith (\\a b -> (a + b) / 2) redshifts (drop 1 redshifts)
+fitCurved om ol =
+  mids = zipWith (\\a b -> (a + b) / 2) redshifts (drop 1 redshifts)
   if all (rateSquared om ol it > 0) (append redshifts mids) then
-    chi := zipWith (\\a b -> (b - a) / 6 * (1 / rate om ol a + 4 / rate om ol ((a + b) / 2) + 1 / rate om ol b)) redshifts (drop 1 redshifts)
+    chi = zipWith (\\a b -> (b - a) / 6 * (1 / rate om ol a + 4 / rate om ol ((a + b) / 2) + 1 / rate om ol b)) redshifts (drop 1 redshifts)
       |> scanl (+) 0
-    ds := zipWith (\\s c -> (1 + s.z) * curved (1 - om - ol) c) sorted (drop 1 chi)
+    ds = zipWith (\\s c -> (1 + s.z) * curved (1 - om - ol) c) sorted (drop 1 chi)
     if all (it > 0) ds then Some (fitOffset ds) else None
   else None
 
-plane := linspace 0 1 41 |> flatMap (\\om -> linspace 0 1.6 41 |> map ({ omegaM = om, omegaL = it, fit = fitCurved om it }))
+plane = linspace 0 1 41 |> flatMap (\\om -> linspace 0 1.6 41 |> map ({ omegaM = om, omegaL = it, fit = fitCurved om it }))
 """)
 n.md("""
 Regions where χ² is within 2.30, 6.18 and 11.83 of its minimum hold 68 %, 95 % and 99.7 % of the probability for two parameters (1σ, 2σ, 3σ):
 """)
 n.code("""
-chi2s := plane |> flatMap (match .fit with | Some f -> [f.chi2] | None -> [])
-lowest := foldl min 1e9 chi2s
-level c := if c < lowest + 2.30 then "1σ" else if c < lowest + 6.18 then "2σ" else if c < lowest + 11.83 then "3σ" else "outside"
-regions := plane |> flatMap (match .fit with | Some f -> [{ it with +level = level f.chi2 }] | None -> []) |> filter (.level != "outside")
-bounced := plane |> filter (match .fit with | None -> true | Some f -> false)
+chi2s = plane |> flatMap (match .fit with | Some f -> [f.chi2] | None -> [])
+lowest = foldl min 1e9 chi2s
+level c = if c < lowest + 2.30 then "1σ" else if c < lowest + 6.18 then "2σ" else if c < lowest + 11.83 then "3σ" else "outside"
+regions = plane |> flatMap (match .fit with | Some f -> [{ it with +level = level f.chi2 }] | None -> []) |> filter (.level != "outside")
+bounced = plane |> filter (match .fit with | None -> true | Some f -> false)
 
 plot [ tiles .omegaM .omegaL .level regions,
        shade .omegaM .omegaL bounced |> named "no Big Bang",
@@ -209,12 +209,12 @@ Two numbers follow from the flat fit. The deceleration parameter q₀ = Ωm/2 �
 n.code("""
 %proofs
 ageIntegrand : (a : 0 <= Num <= 1) -> <Flat> Num
-ageIntegrand a := sqrt a / sqrt (OmegaM + (1 - OmegaM) * a ^ 3)
+ageIntegrand a = sqrt a / sqrt (OmegaM + (1 - OmegaM) * a ^ 3)
 
-grid := linspace 0 1 201
+grid = linspace 0 1 201
 
 ageIntegral : (om : 0 < Num <= 1) -> Num
-ageIntegral om :=
+ageIntegral om =
   flat om (sum (zipWith (\\a b -> (b - a) / 6 * (ageIntegrand a + 4 * ageIntegrand ((a + b) / 2) + ageIntegrand b)) grid (drop 1 grid)))
 """)
 n.md("""
@@ -223,9 +223,9 @@ H₀ is not fitted here: the supernovae's distance scale in Union2.1 assumes H�
 That unit, kilometres per second per megaparsec, is where cosmology's best-known slip hides. 1/H₀ is a time, but in s · Mpc / km, and turning it into years needs the factor 977.79, which code usually carries as an unexplained number. With units in the types there is no such number. Values are stored in SI units, a unit is a constant (`km` is 1000 metres, `megaparsec` 3.086 × 10²² metres), and so H₀ is written the way it is quoted. Its type works out to `Num<1/s>`, because a kilometre per megaparsec is a ratio of two lengths. Dividing by a unit gives a plain number in that unit:
 """)
 n.code("""
-hubbleConstant := 70 * km / second / megaparsec ?
-hubbleTime := 1 / hubbleConstant
-hubbleDistance := speedOfLight / hubbleConstant
+hubbleConstant = 70 * km / second / megaparsec ?
+hubbleTime = 1 / hubbleConstant
+hubbleDistance = speedOfLight / hubbleConstant
 """)
 n.code("""
 markdown ("1/H₀ = " ++ fmt 2 (hubbleTime / gigayear) ++ " billion years; the Hubble distance c/H₀ = " ++ fmt 0 (hubbleDistance / megaparsec) ++ " Mpc, the unit of the distances above.")
@@ -234,7 +234,7 @@ n.md("""
 The age is the Hubble time times the integral, and the type checks that it is a time before it is printed in billions of years:
 """)
 n.code("""
-age := hubbleTime * ageIntegral omegaMatter
+age = hubbleTime * ageIntegral omegaMatter
 markdown ("q₀ = " ++ fmt 2 (omegaMatter / 2 - (1 - omegaMatter)) ++ " (negative: accelerating). Age of the universe: **" ++ fmt 1 (age / gigayear) ++ " billion years**.")
 """)
 n.md("""
@@ -252,7 +252,7 @@ Two properties any flat universe must have. Close by, every model reduces to Hub
 """)
 n.code("""
 flatDistance : (om : 0 < Num <= 1) -> (z : Num >= 0) -> Num
-flatDistance om z := (1 + z) * withDefault 0 (head (reverse (flat om (comoving (linspace 0 z 101)))))
+flatDistance om z = (1 + z) * withDefault 0 (head (reverse (flat om (comoving (linspace 0 z 101)))))
 
 law hubbleLawNearby (om : 0 < Num <= 1) (z : 0 < Num < 0.01) :
   abs (flatDistance om z - z) < z ^ 2

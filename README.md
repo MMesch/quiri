@@ -8,12 +8,12 @@ import units (km, minute, hour)
 
 type Shape = Circle Num | Rect Num Num
 
-area s := match s with
+area s = match s with
   | Circle r -> pi * r ^ 2
   | Rect w h -> w * h
 
 speed : Num<m> -> Num<s> > 0 -> Num<m/s>
-speed d t := d / t
+speed d t = d / t
 
 sum (map area [Circle 1, Rect 2 3])          -- 9.14159
 speed (10 * km) (40 * minute) as km / hour   -- 15 km/hour

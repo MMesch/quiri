@@ -13,39 +13,39 @@ import wave
 import units (*)
 import linalg (vlist)
 
-cols := 80
-rows := 48
-n := cols * rows
-cellSize := 5 * meter
-cell x y := x + cols * y
-xOf i := i % cols
-yOf i := floor (i / cols)
-like := vec (range 0 n |> map (\-> 0))
-listen := 330              -- steps a shot is recorded for: long enough for an echo from the bottom
-everyRow := 6              -- the recording keeps one step in six: 55 rows
-speed := wave.courant      -- cells a step, in soil
+cols = 80
+rows = 48
+n = cols * rows
+cellSize = 5 * meter
+cell x y = x + cols * y
+xOf i = i % cols
+yOf i = floor (i / cols)
+like = vec (range 0 n |> map (\-> 0))
+listen = 330              -- steps a shot is recorded for: long enough for an echo from the bottom
+everyRow = 6              -- the recording keeps one step in six: 55 rows
+speed = wave.courant      -- cells a step, in soil
 
 -- ---------------------------------------------------------------- the sites
-inside c i := (xOf i - c.x) ^ 2 + (yOf i - c.y) ^ 2 <= c.r ^ 2
+inside c i = (xOf i - c.x) ^ 2 + (yOf i - c.y) ^ 2 <= c.r ^ 2
 -- noise: how loud the sensors' own hiss is (an echo peaks at 0.2 to 0.8); shots: bangs allowed;
 -- echoMap: whether the echo map is shown before digging
-sites := [
+sites = [
   { name = "A cave", note = "Plain soil, and somewhere below it a cave.", layers = false, cave = { x = 46, y = 24, r = 4 }, rock = false, noise = 0.03, shots = 5, echoMap = true },
   { name = "Deeper down", note = "A smaller cave, further down: its echo is weaker and comes back later.", layers = false, cave = { x = 22, y = 34, r = 3 }, rock = false, noise = 0.08, shots = 4, echoMap = true },
   { name = "Layered ground", note = "Harder ground lies deeper down; its own echo is taken away already. No echo map from here on: read what the sensors heard.", layers = true, cave = { x = 58, y = 20, r = 4 }, rock = false, noise = 0.1, shots = 4, echoMap = false },
   { name = "A hidden boulder", note = "Not a cave this time: a lump of hard rock, which echoes more faintly.", layers = false, cave = { x = 32, y = 26, r = 5 }, rock = true, noise = 0.12, shots = 3, echoMap = false },
   { name = "A small cave", note = "The smallest yet, deep under layered ground, with noisy sensors. Shots from both sides help.", layers = true, cave = { x = 64, y = 32, r = 3 }, rock = false, noise = 0.2, shots = 3, echoMap = false } ]
 
-layerAt site i := if site.layers && yOf i >= 30 then 1.4 else 1
-groundOf site i := if inside site.cave i then (if site.rock then 1.5 else 0) else layerAt site i
+layerAt site i = if site.layers && yOf i >= 30 then 1.4 else 1
+groundOf site i = if inside site.cave i then (if site.rock then 1.5 else 0) else layerAt site i
 
 -- ---------------------------------------------------------------- the state
 type Msg = Frame Num<s> | Tap { x : Num, y : Num } | Dig | Next | Again | MapOn Bool
 
-begin k total :=
-  site := sites[k % length sites]
-  w := wave.world like cols rows (groundOf site) true
-  plain := wave.world like cols rows (layerAt site) true
+begin k total =
+  site = sites[k % length sites]
+  w = wave.world like cols rows (groundOf site) true
+  plain = wave.world like cols rows (layerAt site) true
   { level = k, site = site, w = w, plain = plain, sim = wave.start w, ref = wave.start plain, sources = [],
     shots = [], listening = false, record = [], echoMap = map (\-> 0) (range 0 n), showMap = true,
     guess = { x = 0 - 1, y = 0 - 1 }, revealed = false, stars = 0, total = total }
@@ -53,57 +53,57 @@ begin k total :=
 -- ---------------------------------------------------------------- shots, echoes and the echo map
 -- the sensors' hiss: a number between -1 and 1 that looks random but is the same each time for the same
 -- sensor, moment and shot (so Try again replays the same recording)
-hiss r t k := let v = sin (r * 12.9898 + t * 78.233 + k * 37.719) * 43758.5453 in 2 * (v - floor v) - 1
+hiss r t k = let v = sin (r * 12.9898 + t * 78.233 + k * 37.719) * 43758.5453 in 2 * (v - floor v) - 1
 
 -- one step of both worlds: the real one, and the ground alone. The surface row of each is recorded; their
 -- difference is the cave's echo, plus the sensors' hiss
-listenStep s :=
-  sim := wave.step s.w s.sources s.sim
-  ref := wave.step s.plain s.sources s.ref
-  k := length s.shots
-  row := if sim.t % everyRow == 0 then
+listenStep s =
+  sim = wave.step s.w s.sources s.sim
+  ref = wave.step s.plain s.sources s.ref
+  k = length s.shots
+  row = if sim.t % everyRow == 0 then
       [zipWith (\a b -> a - b) (take cols (drop cols (vlist sim.cur))) (take cols (drop cols (vlist ref.cur)))
         |> zipWith (\r e -> e + s.site.noise * hiss r sim.t k) (range 0 cols)] else []
   { s with sim = sim, ref = ref, record = append s.record row }
 
 -- the echo map: for every point, the recorded echo at each sensor at the time a wave would take to go from the
 -- shot down to the point and up to the sensor, added up
-travel a b := sqrt ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) / speed
-peakDelay := 32            -- the pulse is strongest 32 steps after the bang (wave.pulse)
-migrate s shotX :=
-  shot := { x = shotX, y = 1 }
-  sensors := range 0 (cols / 2) |> map (it * 2)
-  times := length s.record
+travel a b = sqrt ((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) / speed
+peakDelay = 32            -- the pulse is strongest 32 steps after the bang (wave.pulse)
+migrate s shotX =
+  shot = { x = shotX, y = 1 }
+  sensors = range 0 (cols / 2) |> map (it * 2)
+  times = length s.record
   range 0 n |> map (\i ->
-    p := { x = xOf i, y = yOf i }
+    p = { x = xOf i, y = yOf i }
     if p.y < 3 then 0 else
-      down := travel shot p
+      down = travel shot p
       sensors |> map (\r ->
-        row := round ((down + travel p { x = r, y = 1 } + peakDelay) / everyRow)
+        row = round ((down + travel p { x = r, y = 1 } + peakDelay) / everyRow)
         if row < times then abs (s.record[row][r]) else 0) |> sum)
 
-fire s x := { s with sources = [{ cell = cell x 1, start = 0, amp = 3.4 }], sim = wave.start s.w, ref = wave.start s.plain,
+fire s x = { s with sources = [{ cell = cell x 1, start = 0, amp = 3.4 }], sim = wave.start s.w, ref = wave.start s.plain,
   shots = append s.shots [x], listening = true, record = [] }
 
-finish s := let shotX = last s.shots in
+finish s = let shotX = last s.shots in
   { s with listening = false, echoMap = zipWith (\a b -> a + b) s.echoMap (migrate s shotX) }
 
-tick s := if s.listening == false then s
+tick s = if s.listening == false then s
   else let s2 = range 0 3 |> foldl (\acc _ -> listenStep acc) s in
     if s2.sim.t >= listen then finish s2 else s2
 
-distance s := sqrt ((s.guess.x - s.site.cave.x) ^ 2 + (s.guess.y - s.site.cave.y) ^ 2)
-starsFor s := let d = distance s - s.site.cave.r in if d <= 0 then 3 else if d <= 2 then 2 else if d <= 5 then 1 else 0
+distance s = sqrt ((s.guess.x - s.site.cave.x) ^ 2 + (s.guess.y - s.site.cave.y) ^ 2)
+starsFor s = let d = distance s - s.site.cave.r in if d <= 0 then 3 else if d <= 2 then 2 else if d <= 5 then 1 else 0
 
-tap s p :=
+tap s p =
   if s.revealed || s.listening then s
   else if p.y <= 2 then (if length s.shots < s.site.shots then fire s p.x else s)
   else { s with guess = p }
 
-dig s := if s.guess.x < 0 || s.revealed then s
+dig s = if s.guess.x < 0 || s.revealed then s
   else let st = starsFor s in { s with revealed = true, stars = st, total = s.total + st }
 
-update m s := match m with
+update m s = match m with
   -- frames only while a shot is being listened to: otherwise the app rests
   | Frame t -> let s2 = tick s in { state = s2, cmd = if s2.listening then ui.nextFrame Frame else ui.none }
   | Tap p -> let s2 = tap s p in { state = s2, cmd = if s2.listening && s.listening == false then ui.nextFrame Frame else ui.none }
@@ -115,23 +115,23 @@ update m s := match m with
 -- ---------------------------------------------------------------- the pictures
 -- the ground in cross-section: soil, harder layers, the waves of the shot in red and blue, the echo map glowing
 -- over it, and once you dig, the cave
-mix a b t := a + (b - a) * t
+mix a b t = a + (b - a) * t
 
 -- one colour channel of the scene, from that channel of each colour used
-channel s glowL waveL c := range 0 n |> map (\i ->
-  y := yOf i
-  base := if y == 0 then c.grass else if layerAt s.site i > 1 then c.deep else c.soil
-  v := if y <= 1 then waveL[i] else 0 -- underground the wave is not seen, only what reaches the surface
-  withWave := if v > 0 then mix base c.up v else mix base c.down (0 - v)
+channel s glowL waveL c = range 0 n |> map (\i ->
+  y = yOf i
+  base = if y == 0 then c.grass else if layerAt s.site i > 1 then c.deep else c.soil
+  v = if y <= 1 then waveL[i] else 0 -- underground the wave is not seen, only what reaches the surface
+  withWave = if v > 0 then mix base c.up v else mix base c.down (0 - v)
   if s.revealed && inside s.site.cave i then (if s.site.rock then c.rock else c.hole)
   else mix withWave c.light (0.9 * glowL[i]))
 
-scene s :=
-  most := maximum s.echoMap + 0.000001
-  shown := s.showMap && (s.site.echoMap || s.revealed) -- without a map, it is shown once you have dug
-  glowL := s.echoMap |> map (\e -> if shown then (e / most) ^ 1.6 else 0)
-  waveL := if s.listening then vlist s.sim.cur |> map (\u -> u / (abs u + 0.35)) else map (\-> 0) s.echoMap
-  marks := append (append
+scene s =
+  most = maximum s.echoMap + 0.000001
+  shown = s.showMap && (s.site.echoMap || s.revealed) -- without a map, it is shown once you have dug
+  glowL = s.echoMap |> map (\e -> if shown then (e / most) ^ 1.6 else 0)
+  waveL = if s.listening then vlist s.sim.cur |> map (\u -> u / (abs u + 0.35)) else map (\-> 0) s.echoMap
+  marks = append (append
       (s.shots |> map ({ x = it, y = 0, kind = "source", label = "" }))
       (if s.guess.x >= 0 then [{ x = s.guess.x, y = s.guess.y, kind = "guess", label = if s.revealed then "" else "dig here?" }] else []))
       (if s.revealed then [{ x = s.site.cave.x, y = s.site.cave.y, kind = "truth", label = "" }] else [])
@@ -141,19 +141,19 @@ scene s :=
     blue = channel s glowL waveL { grass = 0.3, soil = 0.45, deep = 0.38, up = 0.24, down = 0.66, light = 0.75, rock = 0.5, hole = 0.09 } }
 
 -- what the sensors heard, time going down: one column per sensor, the cave's echo in red and blue
-heard s :=
-  times := listen / everyRow
-  got := length s.record
-  loudest := (s.record |> map (\row -> row |> map abs |> maximum) |> append [0.000001]) |> maximum
+heard s =
+  times = listen / everyRow
+  got = length s.record
+  loudest = (s.record |> map (\row -> row |> map abs |> maximum) |> append [0.000001]) |> maximum
   let vs = range 0 (cols * times) |> map (\i -> let t = floor (i / cols) in
     if t < got then (let a = s.record[t][i % cols] / loudest in a / (abs a + 0.4) * 1.4) else 2) in
-  shade hot cold paper := vs |> map (\x -> if x == 2 then paper * 0.6 else if x > 0 then mix paper hot x else mix paper cold (0 - x))
+  shade hot cold paper = vs |> map (\x -> if x == 2 then paper * 0.6 else if x > 0 then mix paper hot x else mix paper cold (0 - x))
   -- a depth scale down the left edge: the row where an echo from straight below at that depth arrives
-  depthRow m := round ((2 * (m / 5) / speed + peakDelay) / everyRow)
-  ticks := [50, 100, 150, 200] |> map (\m -> { x = 0, y = depthRow m, kind = "tick", label = show m ++ " m" })
+  depthRow m = round ((2 * (m / 5) / speed + peakDelay) / everyRow)
+  ticks = [50, 100, 150, 200] |> map (\m -> { x = 0, y = depthRow m, kind = "tick", label = show m ++ " m" })
   { columns = cols, marks = ticks, red = shade 0.85 0.1 0.96, green = shade 0.15 0.42 0.95, blue = shade 0.24 0.66 0.93 }
 
-say s :=
+say s =
   if s.revealed then
     (if s.stars == 3 then "Right on it! " else if s.stars == 2 then "Close. " else if s.stars == 1 then "Not far. " else "Missed. ")
     ++ "You dug " ++ show (round (distance s * cellSize / meter)) ++ " m from the middle of the "
@@ -166,9 +166,9 @@ say s :=
   else if length s.shots < s.site.shots then "Bright on the echo map: where the echo could have come from. Shoot again somewhere else to sharpen it, or tap where you think it is."
   else "No bangs left. Tap where you think it is, then dig."
 
-stars k := if k == 0 then "☆☆☆" else if k == 1 then "★☆☆" else if k == 2 then "★★☆" else "★★★"
+stars k = if k == 0 then "☆☆☆" else if k == 1 then "★☆☆" else if k == 2 then "★★☆" else "★★★"
 
-view s := ui.column [
+view s = ui.column [
   ui.heading ("Echoes · " ++ s.site.name),
   ui.note (s.site.note ++ " Each cell is 5 m; the ground shown is 400 m wide and 240 m deep."),
   ui.pixels (scene s) Tap,
@@ -180,4 +180,4 @@ view s := ui.column [
   ui.note "What the sensors heard, minus the ground's own echo: one column per sensor, time running down, the depth an echo from straight below would come from on the left. The arch is the cave's echo, earliest above it.",
   ui.pixels (heard s) (\p -> MapOn s.showMap) ]
 
-main := ui.program { init = begin 0 0, start = ui.none, update = update, view = view }
+main = ui.program { init = begin 0 0, start = ui.none, update = update, view = view }

@@ -5,6 +5,10 @@ before 1.0, a minor version may change the language.
 
 ## Unreleased
 
+- **Definitions are written with `=`**: `x = 1`, `f x y = x * y`, and block lines `s = p * p` under a definition.
+  `:=` is no longer accepted; it stops with a message saying what to write. To move a notebook or a `.qi` file over,
+  replace every `:=` with `=` (nothing else in quiri uses `:=`). `=` was already the sign in `let x = 1 in`, records and
+  type heads; comparing stays `==`, and a stray `=` in an expression now says so.
 - Reactivity: a cell that starts with a setting line (`%notes off`, `%types off`, …) or `%proofs` now tells
   jupyterlab-reactive the names it uses and defines, so running it first runs the cells it needs, imports
   included. Before, such a cell was reported as using nothing, and running it alone could fail with

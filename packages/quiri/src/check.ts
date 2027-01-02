@@ -212,7 +212,7 @@ export class Checker {
    *  of every type. The definition was checked against the signature with its variables free to become
    *  anything; here they are held fixed (each its own type, equal to nothing else), and the definition's own
    *  type must still fit. Otherwise the signature claims more than the definition does: `bad : a -> b` with
-   *  `bad x := x` only works when a and b are the same type. (Units and effects in a signature stay free.) */
+   *  `bad x = x` only works when a and b are the same type. (Units and effects in a signature stay free.) */
   private signatureHolds(name: string, sig: TypeAst, scheme: Scheme, at: Pos): void {
     const vars = new Map<string, Type>();
     let st: Type;
@@ -1701,7 +1701,7 @@ export class Checker {
         }
         if (sig && isValue(body)) this.signatureHolds(it.name, sig, scheme, it.at);
         this.values.set(it.name, { kind: 'value', scheme });
-        // a name defined from literals (cells := cols * rows) is a number the checker knows, for sizes
+        // a name defined from literals (cells = cols * rows) is a number the checker knows, for sizes
         const known = it.params.length ? undefined : this.staticNum(it.body, new Scope());
         if (known !== undefined) this.constants.set(it.name, known);
         else this.constants.delete(it.name);
@@ -1942,7 +1942,7 @@ export class Checker {
     const ps = this.pendingScales.splice(0);
     const pa0 = this.pendingAbs.splice(0);
     // a + b with both sides still open: decided after the rest (a later x * 2 may make them numbers). Still open
-    // then: one type variable of class Additive, so add a b := a + b works for numbers, vectors, records … alike
+    // then: one type variable of class Additive, so add a b = a + b works for numbers, vectors, records … alike
     const opened = (p: (typeof ps)[number]) =>
       (p.e.op === '+' || p.e.op === '-') && open(prune(p.l)) && open(prune(p.r));
     const later = ps.filter(opened);

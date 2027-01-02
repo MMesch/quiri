@@ -17,14 +17,14 @@ for k in "$@"; do exts="$exts, \"$(realpath "$k")\""; done
 mkdir -p "$work/content"
 python3 - "$work/content/quiri.ipynb" <<'PY'
 import json, sys
-cells = ["x := 2", "y := x * 10", "z := y + 1", "print (show z)", "w := 5"]
+cells = ["x = 2", "y = x * 10", "z = y + 1", "print (show z)", "w = 5"]
 json.dump({"nbformat": 4, "nbformat_minor": 5,
            "metadata": {"kernelspec": {"name": "quiri", "display_name": "quiri", "language": "quiri"}},
            "cells": [{"cell_type": "code", "id": f"c{i + 1}", "metadata": {}, "execution_count": None,
                       "outputs": [], "source": s} for i, s in enumerate(cells)]}, open(sys.argv[1], "w"), indent=1)
 PY
 # a module file beside the notebook (worker-host.mjs imports it)
-printf 'module geo (area)\narea : Num -> Num\narea r := r * r * 3\n' > "$work/content/geo.qi"
+printf 'module geo (area)\narea : Num -> Num\narea r = r * r * 3\n' > "$work/content/geo.qi"
 cat > "$work/jupyter-lite.json" <<JSON
 { "jupyter-lite-schema-version": 0, "jupyter-config-data": { "exposeAppInBrowser": true } }
 JSON

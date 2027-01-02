@@ -10,12 +10,12 @@ const results = async (cells, s) =>
 
 test('indexing: lists, nested lists, vectors, matrices, text; slices of each; a space keeps a list an argument', async () => {
   const [a, b, c, d, e, f, g] = await results([
-    'xs := [10, 20, 30, 40, 50]\n[xs[0], xs[4], xs[1 + 1]]',
+    'xs = [10, 20, 30, 40, 50]\n[xs[0], xs[4], xs[1 + 1]]',
     '[xs[1..3], xs[3..], xs[..2], xs[..]]',
-    'pts := [[1, 2], [3, 4]]\npts[1][0]',
-    'import linalg (*)\nm := matrix [[1, 2, 3], [4, 5, 6]]\n{ e = m[1, 2], r = vlist m[0, ..], c = vlist m[.., 1] }',
-    'v := vec [5, 6, 7]\n{ one = v[2], part = vlist v[1..] }',
-    's := "quiri"\n{ c = s[0], t = s[1..3] }',
+    'pts = [[1, 2], [3, 4]]\npts[1][0]',
+    'import linalg (*)\nm = matrix [[1, 2, 3], [4, 5, 6]]\n{ e = m[1, 2], r = vlist m[0, ..], c = vlist m[.., 1] }',
+    'v = vec [5, 6, 7]\n{ one = v[2], part = vlist v[1..] }',
+    's = "quiri"\n{ c = s[0], t = s[1..3] }',
     'map (\\x -> [x]) [1, 2]'
   ]);
   assert.match(a, /\[10, 50, 30\]/);
@@ -31,13 +31,13 @@ test('indexing is sound: bounds are proved or checked, messages read as written,
   const s = await newSession();
   const [, a, b, c, d, e, f] = await results(
     [
-      'xs := [10, 20, 30]\npts := [[1, 2], [3, 4]]',
-      'at k := xs[k]\nat 9',
-      'part a b := xs[a..b]\npart 1 9',
+      'xs = [10, 20, 30]\npts = [[1, 2], [3, 4]]',
+      'at k = xs[k]\nat 9',
+      'part a b = xs[a..b]\npart 1 9',
       'xs[-1]',
       'xs[2..9]',
       'pts[1][0]',
-      'import linalg (*)\nm := matrix [[1, 2], [3, 4]]\nm[0..1, 0]'
+      'import linalg (*)\nm = matrix [[1, 2], [3, 4]]\nm[0..1, 0]'
     ],
     s
   );
@@ -59,18 +59,18 @@ test('bounds on types: written and printed as Num > 0 and 0 < Num <= 1; units at
   const s = await newSession();
   const [, , a, , b, c, , d, , e, f, , g] = await results(
     [
-      'half : (n : Num > 0) -> Num > 0\nhalf n := n / 2',
-      'fit : (om : 0 < Num <= 1) -> (x : Num where x > om) -> Num\nfit om x := om * x',
+      'half : (n : Num > 0) -> Num > 0\nhalf n = n / 2',
+      'fit : (om : 0 < Num <= 1) -> (x : Num where x > om) -> Num\nfit om x = om * x',
       '%type half',
-      'boost : (beta : -1 < Num < 1) -> Num\nboost b := b',
+      'boost : (beta : -1 < Num < 1) -> Num\nboost b = b',
       '%type fit',
       'fit 2 3',
-      'import units (meter)\nlong : (d : Num<m> > 2 * meter) -> Num<m>\nlong d := d',
+      'import units (meter)\nlong : (d : Num<m> > 2 * meter) -> Num<m>\nlong d = d',
       '%type long',
-      'inv : (Num != 0) -> Num\ninv x := 1 / x',
+      'inv : (Num != 0) -> Num\ninv x = 1 / x',
       '%type inv',
       'inv 0',
-      'safe : (ys : List (Num >= 0)) -> Num\nsafe ys := sum ys',
+      'safe : (ys : List (Num >= 0)) -> Num\nsafe ys = sum ys',
       '%type safe'
     ],
     s
@@ -86,8 +86,8 @@ test('bounds on types: written and printed as Num > 0 and 0 < Num <= 1; units at
 
 test('a tap in a cell that has not run shows the types of what it uses from cells above that have not run', async () => {
   const s = await newSession();
-  const a = 'square x := x * x',
-    b = 'hyp p q := sqrt (square p + square q)\nhyp 3 4';
+  const a = 'square x = x * x',
+    b = 'hyp p q = sqrt (square p + square q)\nhyp 3 4';
   s.setCells([
     ['a', a],
     ['b', b]

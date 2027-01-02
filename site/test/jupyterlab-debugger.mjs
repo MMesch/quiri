@@ -40,7 +40,7 @@ const P = `[...window.jupyterapp.shell.widgets('main')].find(w => w.context?.pat
 }
 // a cell of three definitions
 await b.eval(
-  `(() => { const p = ${P}; p.content.widgets[1].model.sharedModel.setSource('y := x * 10\\nyy := y + 1\\nyyy := yy * 2'); return 1 })()`
+  `(() => { const p = ${P}; p.content.widgets[1].model.sharedModel.setSource('y = x * 10\\nyy = y + 1\\nyyy = yy * 2'); return 1 })()`
 );
 const bug = await b.eval(
   `(() => { const p = ${P}; const el = p.toolbar.node.querySelector('[data-jp-item-name="debugger-icon"] button, .jp-DebuggerBugButton, button[title*="ebugger"], jp-button[title*="ebugger"]'); return el ? (el.getAttribute('title') || el.className) + ' disabled=' + (el.disabled || el.getAttribute('aria-disabled')) : 'none: ' + [...p.toolbar.node.querySelectorAll('[data-jp-item-name]')].map(e => e.dataset.jpItemName).join(',') })()`

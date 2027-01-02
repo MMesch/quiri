@@ -29,7 +29,7 @@ The signature says what goes in and what comes out: a temperature in kelvin, a f
 n.code("""
 %proofs
 radiance : (t : Num<K> > 0) -> (nu : Num<Hz> > 0) -> Num<W/(m^2 Hz)> > 0
-radiance t nu := 2 * planck * nu ^ 3 / speedOfLight ^ 2 / (exp (planck * nu / (boltzmann * t)) - 1)
+radiance t nu = 2 * planck * nu ^ 3 / speedOfLight ^ 2 / (exp (planck * nu / (boltzmann * t)) - 1)
 """)
 n.md("""
 The units were checked before anything was proved. `exp` only accepts a number without units, and hν/kT has none: joule-seconds times 1/s, divided by joules per kelvin times kelvin. Forget the temperature, here for the CMB's brightest frequency, 160 GHz, and the exponent is an energy divided by joules per kelvin: a temperature. **This cell fails on purpose:**
@@ -49,15 +49,15 @@ The file holds plain numbers; what they mean is in its documentation. So the tab
 n.code("""
 firas <- readCsv "firas.csv" ?
 
-megajansky := 1e6 * jansky
-kilojansky := 1e3 * jansky
+megajansky = 1e6 * jansky
+kilojansky = 1e3 * jansky
 
-measured := firas
+measured = firas
   |> map ({ wavenumber = .wavenumber / cm, intensity = .intensity * megajansky, sigma = .sigma * kilojansky })
   |> filter (.wavenumber > 0 && .sigma > 0) ?
 
 spectrum : (t : Num<K> > 0) -> (w : Num<1/m> > 0) -> Num<W/(m^2 Hz)> > 0
-spectrum t w := radiance t (speedOfLight * w)
+spectrum t w = radiance t (speedOfLight * w)
 """)
 n.md("""
 The fit has one parameter, the temperature. For each candidate, χ² sums the squared deviations in units of the uncertainties. Intensities are in MJy/sr and uncertainties in kJy/sr, but the units take care of the factor 1000 between them, and the compiler checks that each term has no units left. The filter, after the units, is what lets the compiler prove the divisions by σ and the calls to `spectrum`; `linspace` bounds the temperatures:
@@ -65,22 +65,22 @@ The fit has one parameter, the temperature. For each candidate, χ² sums the sq
 n.code("""
 %proofs
 chi2At : (t : Num<K> > 0) -> Num
-chi2At t := sum (map (let r = (.intensity - spectrum t .wavenumber) / .sigma in r ^ 2) measured)
+chi2At t = sum (map (let r = (.intensity - spectrum t .wavenumber) / .sigma in r ^ 2) measured)
 
-coarse := linspace (2.5 * kelvin) (3 * kelvin) 501 |> map (\\t -> { t, chi2 = chi2At t })
-fine := linspace (2.72 * kelvin) (2.73 * kelvin) 1001 |> map (\\t -> { t, chi2 = chi2At t })
+coarse = linspace (2.5 * kelvin) (3 * kelvin) 501 |> map (\\t -> { t, chi2 = chi2At t })
+fine = linspace (2.72 * kelvin) (2.73 * kelvin) 1001 |> map (\\t -> { t, chi2 = chi2At t })
 """)
 n.md("""
 The coarse scan, in steps of a millikelvin, lands near 2.725 K; the fine one, in steps of 10 μK, pins it down. The fitted temperature is stated with a refinement: positive. The compiler cannot see that a minimum over a list of positive temperatures is positive, so it checks it once, here; every use further down then relies on the fact:
 """)
 n.code("""
-lowest := first (sortBy .chi2 fine)
+lowest = first (sortBy .chi2 fine)
 
 temperature : Num<K> > 0
-temperature := lowest.t
+temperature = lowest.t
 
-kelvins := temperature / kelvin
-within := fine |> filter (.chi2 <= lowest.chi2 + 1) |> map (.t / kelvin)
+kelvins = temperature / kelvin
+within = fine |> filter (.chi2 <= lowest.chi2 + 1) |> map (.t / kelvin)
 markdown ("**T = " ++ fmt 5 kelvins ++ " K** (statistical range " ++ fmt 5 (foldl min kelvins within) ++ " to " ++ fmt 5 (foldl max kelvins within)
   ++ "), χ² = " ++ fmt 1 lowest.chi2 ++ " for " ++ show (length measured - 1) ++ " degrees of freedom.")
 """)
@@ -88,8 +88,8 @@ n.md("""
 Dividing by `kelvin` gives the temperature as a plain number of kelvins, for printing. The statistical uncertainty is about 10 μK. The published value, 2.725 ± 0.001 K (Fixsen & Mather 2002), carries a larger uncertainty because it is limited by calibrating the instrument's thermometers, not by noise. A χ² close to the number of points means the spectrum is a blackbody to within FIRAS's tiny errors, which is why it is pictured with error bars enlarged 400 times:
 """)
 n.code("""
-model := linspace 1 23 221 |> map (let w = it / cm in { w, intensity = spectrum temperature w })
-shown := measured |> map { it with +err = 400 * .sigma }
+model = linspace 1 23 221 |> map (let w = it / cm in { w, intensity = spectrum temperature w })
+shown = measured |> map { it with +err = 400 * .sigma }
 
 plot [ errorBars (.wavenumber * cm) (.intensity / megajansky) (.err / megajansky) shown |> named "FIRAS (errors ×400)",
        line (.w * cm) (.intensity / megajansky) model |> named ("Planck, T = " ++ fmt 3 kelvins ++ " K") ]
@@ -100,7 +100,7 @@ n.md("""
 A chart draws plain numbers, so each axis says its unit: `.wavenumber * cm` is the wavenumber counted per centimetre, `.intensity / megajansky` the intensity in MJy/sr. On that scale the data and the curve are indistinguishable. What is left after subtracting the model is best judged in units of each point's own uncertainty: pure noise scatters around zero, mostly within ±1 and rarely beyond ±2, with no pattern.
 """)
 n.code("""
-pulls := measured |> map ({ w = .wavenumber * cm, pull = (.intensity - spectrum temperature .wavenumber) / .sigma })
+pulls = measured |> map ({ w = .wavenumber * cm, pull = (.intensity - spectrum temperature .wavenumber) / .sigma })
 
 plot [ guide .w .pull [{ w = 2, pull = 0 }, { w = 21.6, pull = 0 }], points .w .pull pulls ]
   |> titled "What is left" "data minus Planck curve, in units of each uncertainty"
@@ -113,9 +113,9 @@ Classical physics predicted the Rayleigh–Jeans law, 2ν²kT/c², which is what
 """)
 n.code("""
 rayleighJeans : Num<K> -> Num<Hz> -> Num<W/(m^2 Hz)>
-rayleighJeans t nu := 2 * nu ^ 2 * boltzmann * t / speedOfLight ^ 2
+rayleighJeans t nu = 2 * nu ^ 2 * boltzmann * t / speedOfLight ^ 2
 
-classical := linspace 1 23 221 |> map (let w = it / cm in { w, intensity = rayleighJeans temperature (speedOfLight * w) })
+classical = linspace 1 23 221 |> map (let w = it / cm in { w, intensity = rayleighJeans temperature (speedOfLight * w) })
 
 plot [ line (.w * cm) (.intensity / megajansky) model |> named "Planck (quantum)", line (.w * cm) (.intensity / megajansky) classical |> named "Rayleigh–Jeans (classical)" ]
   |> titled "Why light comes in quanta" ("blackbody at " ++ fmt 3 kelvins ++ " K")
@@ -140,7 +140,7 @@ Falls to n₁ = 1 make the Lyman series (ultraviolet), to 2 the Balmer series (v
 n.code("""
 %proofs
 levels : (lower : Num >= 1) -> (upper : Num > lower) -> Num > 0
-levels lower upper := (upper - lower) * (upper + lower) / (lower * upper) ^ 2
+levels lower upper = (upper - lower) * (upper + lower) / (lower * upper) ^ 2
 """)
 n.md("""
 Written the textbook way, 1 / (lower · lower) − 1 / (upper · upper), the solver could not prove it: that needs comparing two quotients, which it does not do. Choosing the form that makes the reason visible is good writing for the compiler and for readers alike.
@@ -149,24 +149,24 @@ The file gives wavelengths in ångström (10⁻¹⁰ m), so, as for FIRAS, the c
 """)
 n.code("""
 nist <- readCsv "hydrogen.csv"
-hydrogen := nist |> map ({ lower = .lower, upper = .upper, medium = .medium, wavelength = .wavelength_A * angstrom }) ?
+hydrogen = nist |> map ({ lower = .lower, upper = .upper, medium = .medium, wavelength = .wavelength_A * angstrom }) ?
 
 airIndex : (lambda : Num<m> > 200 * nm) -> Num > 1
-airIndex lambda :=
-  s2 := (micrometer / lambda) ^ 2
+airIndex lambda =
+  s2 = (micrometer / lambda) ^ 2
   1 + 0.0000806051 + 0.02480990 / (132.274 - s2) + 0.000174557 / (39.32957 - s2)
 
-seriesName n := if n == 1 then "Lyman" else if n == 2 then "Balmer" else "Paschen"
+seriesName n = if n == 1 then "Lyman" else if n == 2 then "Balmer" else "Paschen"
 """)
 n.md("""
 One filter states what every line must satisfy. From it, and from the promise of `airIndex`, the compiler proves every call to `levels` and to `airIndex`, and the division by the vacuum wavelength. The wavenumber 1/λ comes out per metre:
 """)
 n.code("""
 %proofs
-lines := hydrogen
+lines = hydrogen
   |> filter (.lower >= 1 && .upper > .lower && .wavelength > 90 * nm)
   |> map (
-       vacuum := if .medium == "air" && .wavelength > 200 * nm then .wavelength * airIndex .wavelength else .wavelength
+       vacuum = if .medium == "air" && .wavelength > 200 * nm then .wavelength * airIndex .wavelength else .wavelength
        { series = seriesName .lower, n1 = .lower, n2 = .upper, x = levels .lower .upper,
          wavelength = vacuum, wavenumber = 1 / vacuum })
 """)
@@ -174,18 +174,18 @@ n.md("""
 Bohr's formula says the wavenumbers lie on a straight line through the origin when plotted against 1/n₁² − 1/n₂², with slope R_H. Least squares through the origin gives the slope directly: R_H = Σ x·y / Σ x².
 """)
 n.code("""
-rydberg := sum (map (.x * .wavenumber) lines) / sum (map (.x ^ 2) lines)
+rydberg = sum (map (.x * .wavenumber) lines) / sum (map (.x ^ 2) lines)
 markdown ("**R_H = " ++ fmt 1 (rydberg * cm) ++ " cm⁻¹** from " ++ show (length lines) ++ " lines.")
 """)
 n.md("""
 R_H is a wavenumber, but in Bohr's picture it is also an energy: the energy needed to free the electron from the ground state, h c R_H. With units, converting is multiplying, and dividing by `eV` gives the energy in electronvolts. The compiler checks that h · c · R_H, with R_H per metre, is an energy, which is what allows dividing it by one:
 """)
 n.code("""
-ionization := planck * speedOfLight * rydberg
+ionization = planck * speedOfLight * rydberg
 markdown ("Ionization energy of hydrogen: **" ++ fmt 3 (ionization / eV) ++ " eV**.")
 """)
 n.code("""
-fit := [{ x = 0, wavenumber = 0 * rydberg }, { x = 1, wavenumber = rydberg }]
+fit = [{ x = 0, wavenumber = 0 * rydberg }, { x = 1, wavenumber = rydberg }]
 
 plot [ pointsBy .x (.wavenumber * cm) .series lines, guide .x (.wavenumber * cm) fit ]
   |> titled "One constant for every line" "19 hydrogen lines · dashed: R_H (1/n₁² − 1/n₂²)"
@@ -195,7 +195,7 @@ n.md("""
 Nineteen lines from three series, spanning ultraviolet to infrared, lie on one line. Up close they do not quite: the deviations are a few parts per million.
 """)
 n.code("""
-deviations := lines |> map { it with +ppm = 1000000 * (.wavenumber / (rydberg * .x) - 1) }
+deviations = lines |> map { it with +ppm = 1000000 * (.wavenumber / (rydberg * .x) - 1) }
 
 plot [ guide (.wavelength / angstrom) .ppm [{ wavelength = 900 * angstrom, ppm = 0 }, { wavelength = 20000 * angstrom, ppm = 0 }], pointsBy (.wavelength / angstrom) .ppm .series deviations ]
   |> titled "Beyond Bohr" "deviation from R_H (1/n₁² − 1/n₂²)"
@@ -205,8 +205,8 @@ n.md("""
 Bohr's model ignores relativity. In Dirac's theory each level shifts slightly, most of all the ground state, so the Lyman lines carry the largest correction and pull the fitted slope up. The accepted value for hydrogen, the Rydberg constant corrected for the proton's recoil, is R_H = 109 677.58 cm⁻¹:
 """)
 n.code("""
-accepted := 109677.58 / cm
-electronOverProton := 1 / 1836.15267
+accepted = 109677.58 / cm
+electronOverProton = 1 / 1836.15267
 markdown ("The fit is " ++ fmt 1 (1000000 * (rydberg / accepted - 1)) ++ " ppm above the accepted R_H: fine structure, absent from Bohr's model. Correcting for the proton's recoil gives R∞ = "
   ++ fmt 1 (rydberg * (1 + electronOverProton) * cm) ++ " cm⁻¹, against 109 737.3 cm⁻¹ (CODATA).")
 """)

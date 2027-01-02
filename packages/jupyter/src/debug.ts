@@ -639,7 +639,7 @@ export class Debugger {
         .map(v => ({
           line: v.line,
           endLine: v.endLine,
-          // the value alone: the line itself starts with the name it defines (a := x), so "a = 1" beside it would say
+          // the value alone: the line itself starts with the name it defines (a = x), so "a = 1" beside it would say
           // the name twice; the name goes in name, for the full view's title (the spec leaves the text to the kernel)
           text: shorten(v.short, max),
           fullText: maxFull > 0 ? shorten(v.full, maxFull) : '',

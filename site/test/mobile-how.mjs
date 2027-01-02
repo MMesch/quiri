@@ -73,9 +73,9 @@ check(
 );
 
 // two cells that run, a block in the first; then a third that has not run, and a Markdown cell
-const setup = 'x := 1\ntwice v :=\n  w := v * 2\n  w',
-  cell = 'a := x\nb := twice a + 40\nc := b * 2',
-  later = 'd := c + 1';
+const setup = 'x = 1\ntwice v =\n  w = v * 2\n  w',
+  cell = 'a = x\nb = twice a + 40\nc = b * 2',
+  later = 'd = c + 1';
 await b.eval(`(() => { const m = ${P}.content.model.sharedModel; const n = m.cells.length;
   m.cells[0].setSource(${JSON.stringify(setup)}); m.cells[1].setSource(${JSON.stringify(cell)});
   for (let i = n - 1; i >= 2; i--) m.deleteCell(i);
@@ -94,7 +94,7 @@ await b.eval(`(() => { const m = ${P}.content.model.sharedModel;
   m.insertCell(3, { cell_type: 'markdown', source: 'Some **notes**.' }); return 1 })()`);
 await sleep(1500);
 
-// a tap on b (in c := b * 2): its type, and the How link
+// a tap on b (in c = b * 2): its type, and the How link
 await tapCode(1, 'b * 2');
 check(
   'a tap on a name while reading shows its type',
@@ -138,7 +138,7 @@ check(
 );
 check(
   'a function shows its block on one line',
-  r.some(t => /w := v \* 2, then w/.test(t)),
+  r.some(t => /w = v \* 2, then w/.test(t)),
   r
 );
 // a node with a place: the line is marked in its cell
@@ -158,7 +158,7 @@ await sleep(800);
 
 // inside a function: a block's local and a parameter
 await closePopup();
-await tapCode(0, 'w := v', 0);
+await tapCode(0, 'w = v', 0);
 check(
   "a tap on a block's local inside a function shows its type",
   await wait(`/^w\\s*:\\s*Num/.test(document.querySelector('.jpm-inspect')?.textContent ?? '')`, 8000),
@@ -182,7 +182,7 @@ check(
 await closePopup();
 
 // a long press edits; ✓ reads again
-await tapCode(1, 'a := x', 1, 900);
+await tapCode(1, 'a = x', 1, 900);
 check('a long press on a cell edits it', await wait(`!document.querySelector('.jpm-mod-reading')`, 4000));
 check(
   '✓ Done on the cell being edited',

@@ -9,7 +9,7 @@ import { newSession, run } from './node-session.mjs';
 test('a heat map of 300000 cells draws without overflowing the stack', async () => {
   const s = await newSession();
   const [r] = await run(s, [
-    'import chart (plot, heat)\ncells := range 0 300000 |> map (\\i -> { x = i % 600, y = floor (i / 600), z = i % 7 })\nplot [heat .x .y .z cells]'
+    'import chart (plot, heat)\ncells = range 0 300000 |> map (\\i -> { x = i % 600, y = floor (i / 600), z = i % 7 })\nplot [heat .x .y .z cells]'
   ]);
   assert.equal(r.r.status, 'ok', JSON.stringify(r.r));
 });

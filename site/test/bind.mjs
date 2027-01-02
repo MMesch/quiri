@@ -1,4 +1,4 @@
-// A slider bound to a name: `t := slider 0 10 3` shows a slider; moving it writes the number into the cell, runs the
+// A slider bound to a name: `t = slider 0 10 3` shows a slider; moving it writes the number into the cell, runs the
 // cell again without moving the selection, and a cell that uses t follows (jupyterlab-reactive runs it).
 // Usage: node site/test/bind.mjs PORT [KERNEL] [PAGE]  (a site from site/test/build-test-site.sh with
 // jupyterlab-reactive, or the notebook site: PAGE a/x7/index.html)
@@ -36,7 +36,7 @@ check(
 );
 await sleep(2000); // jupyterlab-reactive opens its comm with the kernel
 await b.eval(
-  `(async () => { const p = ${P}; const c = p.content.widgets; c[0].model.sharedModel.setSource('t := slider 0 10 3'); c[1].model.sharedModel.setSource('t * 2'); p.content.activeCellIndex = 0; await window.jupyterapp.commands.execute('notebook:run-cell'); p.content.activeCellIndex = 1; await window.jupyterapp.commands.execute('notebook:run-cell'); return 1 })()`
+  `(async () => { const p = ${P}; const c = p.content.widgets; c[0].model.sharedModel.setSource('t = slider 0 10 3'); c[1].model.sharedModel.setSource('t * 2'); p.content.activeCellIndex = 0; await window.jupyterapp.commands.execute('notebook:run-cell'); p.content.activeCellIndex = 1; await window.jupyterapp.commands.execute('notebook:run-cell'); return 1 })()`
 );
 const out1 = () =>
   b.eval(`${P}.content.widgets[1].model.outputs.toJSON().map(o => o.data?.['text/plain'] ?? o.text ?? '').join('')`);
@@ -46,7 +46,7 @@ check(
   await out1()
 );
 const S = `${P}.content.widgets[0].node.querySelector('.quiri-bind input[type=range]')`;
-check('a slider is drawn under t := slider 0 10 3', await wait(S));
+check('a slider is drawn under t = slider 0 10 3', await wait(S));
 // the user selects another cell, then moves the slider
 await b.eval(`(${P}.content.activeCellIndex = 2, 1)`);
 await b.eval(
@@ -54,7 +54,7 @@ await b.eval(
 );
 check(
   'moving it writes the number into the cell',
-  await wait(`${P}.content.widgets[0].model.sharedModel.getSource() === 't := slider 0 10 7'`, 5000),
+  await wait(`${P}.content.widgets[0].model.sharedModel.getSource() === 't = slider 0 10 7'`, 5000),
   await b.eval(`${P}.content.widgets[0].model.sharedModel.getSource()`)
 );
 check(

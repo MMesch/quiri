@@ -68,7 +68,7 @@ def test_kernel_info(kernel):
 
 
 def test_values_and_types(kernel):
-    reply, out = run(kernel, "x := 6 * 7\nx")
+    reply, out = run(kernel, "x = 6 * 7\nx")
     assert reply["status"] == "ok"
     assert "42" in texts(out)
 
@@ -80,13 +80,13 @@ def test_print_goes_to_the_cell(kernel):
 
 
 def test_type_error_is_an_error_reply(kernel):
-    reply, out = run(kernel, 'y := 1 + "a"')
+    reply, out = run(kernel, 'y = 1 + "a"')
     assert reply["status"] == "error"
     assert any(m["msg_type"] == "error" for m in out)
 
 
 def test_definitions_persist(kernel):
-    run(kernel, "double n := n * 2")
+    run(kernel, "double n = n * 2")
     reply, out = run(kernel, "double 21")
     assert reply["status"] == "ok" and "42" in texts(out)
 
@@ -138,7 +138,7 @@ def comm_messages(kc, timeout=10):
 
 def test_jupyterlab_reactive_protocol(kernel):
     """jupyterlab-reactive's comm: hello and facts for the cells, then a report after each run."""
-    cells = [{"id": "r1", "kind": "code", "source": "rx := 2"}, {"id": "r2", "kind": "code", "source": "ry := rx * 10"}]
+    cells = [{"id": "r1", "kind": "code", "source": "rx = 2"}, {"id": "r2", "kind": "code", "source": "ry = rx * 10"}]
     msg = kernel.session.msg("comm_open", {"comm_id": "reactive-1", "target_name": "jupyterlab_reactive",
                                            "data": {"type": "open", "version": 1, "cells": cells}})
     kernel.shell_channel.send(msg)
@@ -154,12 +154,12 @@ def test_jupyterlab_reactive_protocol(kernel):
         kernel.shell_channel.send(msg)
         return [m for m in comm_messages(kernel) if m.get("type") == "report"]
 
-    assert run_cell("r1", "rx := 2") == []  # the first run: what changed is unknown, no report
-    assert run_cell("r1", "rx := 3") == [{"type": "report", "cell": "r1", "changed": ["rx"]}]
-    assert run_cell("r1", "rx := 1 + 2") == [{"type": "report", "cell": "r1", "changed": []}]
+    assert run_cell("r1", "rx = 2") == []  # the first run: what changed is unknown, no report
+    assert run_cell("r1", "rx = 3") == [{"type": "report", "cell": "r1", "changed": ["rx"]}]
+    assert run_cell("r1", "rx = 1 + 2") == [{"type": "report", "cell": "r1", "changed": []}]
     # an edit: facts for the cell whose source is new
     kernel.shell_channel.send(kernel.session.msg("comm_msg", {"comm_id": "reactive-1", "data": {
-        "type": "cells", "cells": [cells[0], {"id": "r2", "kind": "code", "source": "ry := rx * 20"}]}}))
+        "type": "cells", "cells": [cells[0], {"id": "r2", "kind": "code", "source": "ry = rx * 20"}]}}))
     got = comm_messages(kernel)
     assert [f["id"] for f in got[0]["cells"]] == ["r2"]
 
@@ -190,7 +190,7 @@ def test_debugger(kernel):
     caps = dap("initialize", clientID="test", adapterID="quiri", linesStartAt1=True)
     assert caps["success"] and caps["body"]["supportsInlineValues"]
     assert dap("attach")["success"]
-    code = "da := 2\ndb := da * 10\ndc := db + 1"
+    code = "da = 2\ndb = da * 10\ndc = db + 1"
     path = dap("dumpCell", code=code)["body"]["sourcePath"]
     assert path.startswith("/quiri/cells/") and path.endswith(".qi")
     bp = dap("setBreakpoints", source={"path": path}, breakpoints=[{"line": 2}])

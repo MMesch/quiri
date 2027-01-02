@@ -25,7 +25,7 @@ n.md(r"""
 `fromTable` turns it into a grid. The first argument says which columns are the dimensions, the second which one holds the values. Multiplying by `kelvin` gives the values their unit:
 """)
 n.code(r"""
-air := fromTable { month = .month, lat = .lat, lon = .lon } (.air * kelvin) rows ?
+air = fromTable { month = .month, lat = .lat, lon = .lon } (.air * kelvin) rows ?
 air
 """)
 n.md(r"""
@@ -46,7 +46,7 @@ n.md(r"""
 `reduce .month mean air` averages over the months, for each place. The result has one dimension fewer, and the type says which:
 """)
 n.code(r"""
-annual := reduce .month mean air ?
+annual = reduce .month mean air ?
 """)
 n.md(r"""
 `Grid { lat : Num, lon : Num } Num<K>`: `month` is gone. The values are still in kelvin. A map of the year's mean temperature (dividing by `kelvin` gives plain numbers for the colour scale):
@@ -74,7 +74,7 @@ n.md(r"""
 How much warmer or colder than its annual mean is each place in each month? That's `air - annual`. The two grids don't have the same dimensions: `annual` has no `month`. `combine` lines them up **by name**, and uses `annual`'s value for every month (this is called broadcasting):
 """)
 n.code(r"""
-anomaly := combine (-) air annual ?
+anomaly = combine (-) air annual ?
 """)
 n.md(r"""
 The type says what happened: the result has all three dimensions, and the difference of two temperatures is still in kelvin. January 2014, compared with the year's mean. Blue is colder, red warmer:
@@ -98,7 +98,7 @@ n.md(r"""
 Average over longitude instead, and you have temperature by latitude and month: the seasons, from the tropics to the Arctic.
 """)
 n.code(r"""
-zonal := reduce .lon mean air ?
+zonal = reduce .lon mean air ?
 
 plot [heat .at.month .at.lat (.value / kelvin) (cells zonal)]
   |> titled "Seasons by latitude, 2014" "mean over longitude"
@@ -108,7 +108,7 @@ n.md(r"""
 Pick two places, and you have their seasons as time series. Denver (40°N, 105°W, which is 255°E) is far inland; Miami (25°N, 80°W, so 280°E) is by the sea:
 """)
 n.code(r"""
-place lat lon := cells (pick .lat lat (pick .lon lon air)) ?
+place lat lon = cells (pick .lat lat (pick .lon lon air)) ?
 
 plot [ line .at.month (.value / kelvin) (place 40 255) |> named "Denver",
        line .at.month (.value / kelvin) (place 25 280) |> named "Miami" ]
@@ -120,7 +120,7 @@ n.md(r"""
 A function can work on **any** grid that has a month dimension, whatever its others are:
 """)
 n.code(r"""
-seasonalRange g := combine (-) (reduce .month maximum g) (reduce .month minimum g) ?
+seasonalRange g = combine (-) (reduce .month maximum g) (reduce .month minimum g) ?
 
 plot [heat .at.lon .at.lat (.value / kelvin) (cells (seasonalRange air))]
   |> titled "Warmest month minus coldest month, 2014" "the range of the seasons" |> xLabel "longitude (°E)" |> yLabel "latitude (°N)" |> zLabel "K"

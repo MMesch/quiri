@@ -15,18 +15,18 @@ Tap **Run** on each cell, from top to bottom (with a keyboard, Shift+Enter). Tap
 
 After a cell runs, each definition's value is shown faintly at the end of its line (tap it to see all of it). To follow a cell line by line, use the debugger: on a phone, **Step through** beside a cell's run button; on a computer, JupyterLab's debugger (the bug in the toolbar). It goes into functions too, also into one defined in another cell.
 
-quiri works out the type of everything you define, so you rarely write one. In this tour each definition shows its type underneath: the first line of the first cell, `%types on`, asks for that. Other notebooks hide types to keep the page quiet. There, end a definition with `?` to see its type (`xs := [1, 2, 3] ?`), or tap a name. With `??` it shows the value too.
+quiri works out the type of everything you define, so you rarely write one. In this tour each definition shows its type underneath: the first line of the first cell, `%types on`, asks for that. Other notebooks hide types to keep the page quiet. There, end a definition with `?` to see its type (`xs = [1, 2, 3] ?`), or tap a name. With `??` it shows the value too.
 """)
 
 md("""
 ## Values
 
-A cell holds items. Each item starts at the left edge; indented lines continue it. `:=` defines a name. A bare expression shows its value.
+A cell holds items. Each item starts at the left edge; indented lines continue it. `=` defines a name. A bare expression shows its value.
 """)
 code("""
-g := 9.81
-greeting := "hello, " ++ "world"
-primes := [2, 3, 5, 7, 11]
+g = 9.81
+greeting = "hello, " ++ "world"
+primes = [2, 3, 5, 7, 11]
 g * 2
 """)
 md("""
@@ -42,17 +42,17 @@ md("""
 Parameters come after the name. A call is written with spaces: `square 4`, not `square(4)`. Parentheses only group.
 """)
 code("""
-square x := x * x
-hyp a b := sqrt (square a + square b)
+square x = x * x
+hyp a b = sqrt (square a + square b)
 hyp 3 4
 """)
 md("""
 A longer definition gets a block: its own names on indented lines, written like the notebook's, and the result on the last line. Those names are local, seen only inside: how far something falls in `t` seconds.
 """)
 code("""
-fallen t :=
-  g := 9.81
-  half := g / 2
+fallen t =
+  g = 9.81
+  half = g / 2
   half * t ^ 2
 fallen 3
 """)
@@ -70,7 +70,7 @@ Types are inferred, but you can state one on its own line first. The checker the
 """)
 code("""
 fall : Num -> Num
-fall t := g * t ^ 2 / 2
+fall t = g * t ^ 2 / 2
 map fall [0, 1, 2, 3]
 """)
 md("""
@@ -88,16 +88,16 @@ Records have named fields. A function that reads fields asks only for those fiel
 The velocity is a vector: `vec [3, 4]` has the type `Vec 2 Num`, two numbers. `norm` is its length, so the speed is `norm p.vel`, and its square is `norm p.vel ^ 2`. Vectors add and subtract with `+` and `-`, and a number scales them with `*`.
 """)
 code("""
-speed p := norm p.vel
-ball := { name = "ball", mass = 0.45, vel = vec [3, 4] }
+speed p = norm p.vel
+ball = { name = "ball", mass = 0.45, vel = vec [3, 4] }
 speed ball
 """)
 md("""
 `{ r with … }` makes a new record from `r`, and each field says what happens to it: `f = …` changes a field that must be there, `+f = …` adds one that must not be, and `-f` removes one. The types follow along.
 """)
 code("""
-moving := { ball with +speed = speed ball }
-stopped := { moving with vel = vec [0, 0], speed = 0 }
+moving = { ball with +speed = speed ball }
+stopped = { moving with vel = vec [0, 0], speed = 0 }
 { stopped with name = "resting ball", -mass, -speed }
 """)
 md("""
@@ -105,7 +105,7 @@ Saying which is meant catches typos: changing a field that does not exist is an 
 """)
 code("""
 momentum : { mass : Num, vel : Vec n Num | r } -> Vec n Num
-momentum { mass, vel } := mass * vel
+momentum { mass, vel } = mass * vel
 [momentum moving, momentum stopped]
 """)
 
@@ -117,16 +117,16 @@ md("""
 code("""
 type Shape = Circle Num | Rect Num Num | Square Num
 
-area s := match s with
+area s = match s with
   | Circle r -> 3.14159 * r ^ 2
   | Rect w h -> w * h
   | Square a -> a ^ 2
 
-shapes := [Circle 1, Rect 2 3, Square 2]
+shapes = [Circle 1, Rect 2 3, Square 2]
 map area shapes
 """)
 code("""
-firstBig := find (area it > 5) shapes
+firstBig = find (area it > 5) shapes
 withDefault (Square 0) firstBig
 """)
 
@@ -136,7 +136,7 @@ md("""
 A list of flat records is shown as a table. `groupBy`, `sortBy`, `map` and `filter` do the rest.
 """)
 code("""
-planets := [
+planets = [
   { name = "Mercury", au = 0.39, moons = 0 },
   { name = "Venus", au = 0.72, moons = 0 },
   { name = "Earth", au = 1, moons = 1 },
@@ -213,7 +213,7 @@ md("""
 Charts are values too. `plot` takes a list of layers: `curve` draws a function, while `line`, `points`, `bars` and others draw rows, naming the axes with accessors such as `.share` (short for `\\r -> r.share`). Titles, labels and log scales are added with small functions.
 """)
 code("""
-logistic t := 1 / (1 + exp (5 - t))
+logistic t = 1 / (1 + exp (5 - t))
 plot [curve logistic 0 10] |> titled "Logistic growth" "" |> xLabel "t" |> yLabel "share"
 """)
 
@@ -232,13 +232,13 @@ You can declare effects of your own, the way `type` declares a type: `effect` na
 """)
 code("""
 effect Fail = Fail : Str -> a
-safeDiv a b := if b == 0 then Fail "division by zero" else a / b
+safeDiv a b = if b == 0 then Fail "division by zero" else a / b
 """)
 md("""
 `Fail : Str -> <Fail> a` is an ordinary function, whose type says that calling it does `Fail`. Every function that calls it says so too: `safeDiv : Num -> Num -> <Fail> Num`, it may fail. It cannot run on its own, because nothing has said yet what failing means. A **handler** says so. `handler` writes one, with a clause for the normal result (`return`) and one for each operation. A handler takes the request apart the way `match` takes apart a value, so the clauses look like `match` arms. This one turns a result into `Some` result, and a failure into `None`:
 """)
 code("""
-orNone := handler
+orNone = handler
   | return x -> Some x
   | Fail msg -> None
 """)
@@ -252,7 +252,7 @@ A handler is an ordinary function. Its type reads:
 
 An arrow with no list has no effects: a signature `square : Num -> Num` promises that `square` never fails or prints. A function that may fail can still be used next to code that prints, or anything else: the caller's list takes its effects in, and you never write `| e` to allow that. A name like `e` appears only to say *the same* other effects here and there, like `a` in `List a -> a`: here, whatever else the computation does, the result still does.
 
-Why a computation for later, and not just a value? Because the handler has to be in place *while* the code runs: by the time a plain value reached `orNone`, the failure would already have happened. Since the type asks for a computation for later, quiri delays the argument for you: `orNone (safeDiv 1 0)` hands `safeDiv 1 0` over without running it, and the handler runs it. (Written out, a computation for later is `\\-> e`, short for `\\() -> e`: a function that takes no real argument. You need it only to keep one in a name, like `job := \\-> safeDiv 1 0`.)
+Why a computation for later, and not just a value? Because the handler has to be in place *while* the code runs: by the time a plain value reached `orNone`, the failure would already have happened. Since the type asks for a computation for later, quiri delays the argument for you: `orNone (safeDiv 1 0)` hands `safeDiv 1 0` over without running it, and the handler runs it. (Written out, a computation for later is `\\-> e`, short for `\\() -> e`: a function that takes no real argument. You need it only to keep one in a name, like `job = \\-> safeDiv 1 0`.)
 """)
 code("""
 [orNone (safeDiv 1 4), orNone (safeDiv 1 0)]
@@ -263,7 +263,7 @@ md("""
 `twice f x` applies `f` twice. What effects does it have? Whatever `f` has, and its type says exactly that:
 """)
 code("""
-twice f x := f (f x)
+twice f x = f (f x)
 """)
 md("""
 `twice : (a -> <e> a) -> a -> <e> a`. The `e` is an **effect variable**: like the type variable `a`, it stands for whatever fits. If `f` fails, `twice f` fails; if `f` only computes, so does `twice f`:
@@ -288,16 +288,16 @@ An effect can also provide a **value**. Below, `Gravity` is read like a variable
 code("""
 effect World = Gravity : Num > 0
 
-flightTime v := 2 * v / Gravity
-peak v := v ^ 2 / (2 * Gravity)
-launch v := { seconds = flightTime v, metres = peak v }
+flightTime v = 2 * v / Gravity
+peak v = v ^ 2 / (2 * Gravity)
+launch v = { seconds = flightTime v, metres = peak v }
 """)
 md("""
 Only the outermost call chooses the planet, with a handler. A clause that ends with `resume v` continues the computation with `v` as the result of the request. `planet g` answers every request for gravity with `g`. Its signature asks for a positive `g`, so its answer keeps `Gravity`'s promise; without it, the compiler would check each answer when the code runs:
 """)
 code("""
 planet : (g : Num > 0) -> (\\-> <World | e> a) -> <e> a
-planet g := handler
+planet g = handler
   | Gravity -> resume g
 
 [planet 9.81 (launch 10), planet 1.62 (launch 10), planet 3.71 (launch 10)]
@@ -306,7 +306,7 @@ md("""
 A clause can do more than answer. This one says each time gravity is asked for. Its type, `(\\-> <World, IO | e> a) -> <IO | e> a`, shows that it takes `World` away and leaves `IO`, because its clause prints:
 """)
 code("""
-noisyEarth := handler
+noisyEarth = handler
   | Gravity -> print "gravity asked for"; resume 9.81
 
 noisyEarth (launch 10)
@@ -332,17 +332,17 @@ code("""
 %type ss.median
 """)
 code("""
-masses := [5.97, 0.642, 4.87, 0.330, 1898]
+masses = [5.97, 0.642, 4.87, 0.330, 1898]
 { median = ss.median masses, mean = ss.mean masses }
 """)
 
 md("""
 ## One function, several types
 
-Some functions work on more than one type. `+` adds numbers (with the same units), vectors, matrices and records of numbers; `sum` adds up a list of any of them; `<`, `maximum` and `sortBy` order numbers or text. The types say so with a **class** after them: `sum : List a -> a where a is Additive` reads "for any type `a` that can be added". Functions you write get classes too when they need them: `bigger` compares, so it works for anything `Ordered`, and `plus a b := a + b` would add numbers, vectors or records alike. As soon as something makes a value a number (`x + 1`, `x * 2`), the type says `Num`. In the same way `++` joins text and lists (class `Combine`, with `empty` for "nothing yet"), so `concatAll xs := foldl (\\acc x -> acc ++ x) empty xs` joins a list of texts or a list of lists. You can write the class in a signature yourself, the same way (`Additive a => …` works too):
+Some functions work on more than one type. `+` adds numbers (with the same units), vectors, matrices and records of numbers; `sum` adds up a list of any of them; `<`, `maximum` and `sortBy` order numbers or text. The types say so with a **class** after them: `sum : List a -> a where a is Additive` reads "for any type `a` that can be added". Functions you write get classes too when they need them: `bigger` compares, so it works for anything `Ordered`, and `plus a b = a + b` would add numbers, vectors or records alike. As soon as something makes a value a number (`x + 1`, `x * 2`), the type says `Num`. In the same way `++` joins text and lists (class `Combine`, with `empty` for "nothing yet"), so `concatAll xs = foldl (\\acc x -> acc ++ x) empty xs` joins a list of texts or a list of lists. You can write the class in a signature yourself, the same way (`Additive a => …` works too):
 """)
 code("""
-bigger a b := if a > b then a else b ?
+bigger a b = if a > b then a else b ?
 [sum [vec [1, 2], vec [3, 4]], vec [1, 2] + vec [10, 20]]
 """)
 code("""
@@ -364,22 +364,22 @@ An **instance** gives the methods for one type, written `Shape is Shaped =`, the
 """)
 code("""
 Shape is Shaped =
-  area2 s := area s
-  label s := match s with | Circle r -> "circle" | Rect w h -> "rectangle" | Square a -> "square"
+  area2 s = area s
+  label s = match s with | Circle r -> "circle" | Rect w h -> "rectangle" | Square a -> "square"
 """)
 md("""
 The law fails, and the message names a value that breaks it: a rectangle with one negative side, whose area is negative. Nothing in the type stops that, so the check found a real gap, and either the area or the type should change. Here the area takes the absolute value, and the law holds:
 """)
 code("""
 Shape is Shaped =
-  area2 s := abs (area s)
-  label s := match s with | Circle r -> "circle" | Rect w h -> "rectangle" | Square a -> "square"
+  area2 s = abs (area s)
+  label s = match s with | Circle r -> "circle" | Rect w h -> "rectangle" | Square a -> "square"
 """)
 md("""
 A function that uses the methods works for every type in the class. Which instance runs is decided by the type, and each type has at most one, so it is never in doubt:
 """)
 code("""
-describe s := label s ++ " of area " ++ fmt 1 (area2 s)
+describe s = label s ++ " of area " ++ fmt 1 (area2 s)
 map describe shapes
 """)
 md("""
@@ -390,7 +390,7 @@ Classes follow PureScript and Haskell, with three differences. Laws are checked,
 A class can also be about a type that holds values, like `List`, `Opt` or `Vec 3`. In `fmap : (a -> b) -> f a -> f b where f is Mappable`, the `f` stands for such a container, so `f a` is "an `f` of `a`s". `fmap` changes every value inside and keeps the container; `toList` (class `Foldable`) lists the values inside. A function written with them works for every container:
 """)
 code("""
-total xs := sum (toList xs)
+total xs = sum (toList xs)
 [fmap (\\x -> x * 2) [1, 2, 3], toList (fmap (\\x -> x + 1) (Some 4)), [total (vec [1, 2, 3]), total (Some 5)]]
 """)
 
@@ -401,7 +401,7 @@ md("""
 """)
 code("""
 %js
-hyp a b := sqrt (square a + square b)
+hyp a b = sqrt (square a + square b)
 """)
 code("""
 %stats

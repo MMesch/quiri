@@ -23,7 +23,7 @@ For types, the evidence is simply **a value of the type**. The type `Num` says "
 """)
 n.code(r"""
 seat : { train : Str, car : Num, place : Num }
-seat := { train = "9:00 to Paris", car = 7, place = 42 }
+seat = { train = "9:00 to Paris", car = 7, place = 42 }
 """)
 n.md(r"""
 So **proving a statement means writing a value of its type**, and the type checker confirms the proof. A type that has no values at all is a statement that can never be shown; Step 5 makes one.
@@ -40,17 +40,17 @@ The simplest true statement of this kind is "if a, then a". Its proof hands back
 """)
 n.code(r"""
 identity : a -> a
-identity x := x
+identity x = x
 """)
 n.md(r"""
 Two more. "If a, then (if b, then a)": having `a`, extra evidence for `b` changes nothing. And the chain rule of logic, the **syllogism**: if b implies c, and a implies b, then a implies c. Its proof is function composition:
 """)
 n.code(r"""
 konst : a -> b -> a
-konst x y := x
+konst x y = x
 
 chain : (b -> c) -> (a -> b) -> a -> c
-chain f g x := f (g x)
+chain f g x = f (g x)
 """)
 n.md(r"""
 Below each definition the compiler prints the type it checked, which is the statement proved. The letters may come out renamed: `a`, `b` and `c` are only names.
@@ -61,14 +61,14 @@ Ordinary programs often want the same composition for functions that may fail. T
 """)
 n.code(r"""
 chainAny : (b -> <e> c) -> (a -> <e> b) -> a -> <e> c
-chainAny f g x := f (g x)
+chainAny f g x = f (g x)
 """)
 n.md(r"""
 **Using** an implication is calling the function. The rule logicians call *modus ponens* ("from a, and a implies b, conclude b") is function application:
 """)
 n.code(r"""
 modusPonens : (a -> b) -> a -> b
-modusPonens f x := f x
+modusPonens f x = f x
 """)
 n.md(r"""
 ## Step 2: a signature is a claim, and the compiler holds you to it
@@ -77,7 +77,7 @@ A type variable in a signature means **any type at all**: `a -> b` claims "from 
 """)
 n.code(r"""
 anything : a -> b
-anything x := x
+anything x = x
 """)
 n.md(r"""
 The definition does have a type, `a -> a`, but that is a smaller claim than the signature makes: it only works when a and b are the same. A proof of a weaker statement is not a proof of a stronger one.
@@ -86,7 +86,7 @@ The same happens when a proof uses something about one particular type. "From an
 """)
 n.code(r"""
 sameThing : a -> a
-sameThing x := x + 1
+sameThing x = x + 1
 """)
 n.md(r"""
 ## Step 3: *and* is a pair
@@ -95,27 +95,27 @@ Evidence for "a and b" is evidence for a together with evidence for b: a record 
 """)
 n.code(r"""
 first : { left : a, right : b } -> a
-first p := p.left
+first p = p.left
 
 turnAround : { left : a, right : b } -> { left : b, right : a }
-turnAround p := { left = p.right, right = p.left }
+turnAround p = { left = p.right, right = p.left }
 """)
 n.md(r"""
 Here is the theorem the correspondence is named for, in a way. "If a and b, then c" says the same as "if a, then (if b, then c)". The two directions of that equivalence are the programs called `uncurry` and `curry`, after Haskell Curry:
 """)
 n.code(r"""
 uncurry : (a -> b -> c) -> { left : a, right : b } -> c
-uncurry f p := f p.left p.right
+uncurry f p = f p.left p.right
 
 curry : ({ left : a, right : b } -> c) -> a -> b -> c
-curry f x y := f { left = x, right = y }
+curry f x y = f { left = x, right = y }
 """)
 n.md(r"""
 Proofs are programs, so they run. Given evidence, they compute evidence. Here a two-argument function is turned into one that takes a pair, and back:
 """)
 n.code(r"""
-area w h := w * h
-byPair := uncurry area
+area w h = w * h
+byPair = uncurry area
 { pair = byPair { left = 3, right = 4 }, back = curry byPair 3 4 }
 """)
 n.md(r"""
@@ -127,7 +127,7 @@ n.code(r"""
 type Or a b = Left a | Right b
 
 orTurnAround : Or a b -> Or b a
-orTurnAround e := match e with
+orTurnAround e = match e with
   | Left x -> Right x
   | Right y -> Left y
 """)
@@ -136,7 +136,7 @@ n.md(r"""
 """)
 n.code(r"""
 byCases : (a -> c) -> (b -> c) -> Or a b -> c
-byCases f g e := match e with
+byCases f g e = match e with
   | Left x -> f x
   | Right y -> g y
 """)
@@ -145,7 +145,7 @@ n.md(r"""
 """)
 n.code(r"""
 distribute : { left : a, right : Or b c } -> Or { left : a, right : b } { left : a, right : c }
-distribute p := match p.right with
+distribute p = match p.right with
   | Left y -> Left { left = p.left, right = y }
   | Right z -> Right { left = p.left, right = z }
 """)
@@ -164,7 +164,7 @@ From false, anything follows (logicians say *ex falso quodlibet*). The proof is 
 """)
 n.code(r"""
 fromFalse : Never -> a
-fromFalse n := match n with
+fromFalse n = match n with
   | Never m -> fromFalse m
 """)
 n.md(r"""
@@ -172,10 +172,10 @@ n.md(r"""
 """)
 n.code(r"""
 notNot : a -> (a -> Never) -> Never
-notNot x notX := notX x
+notNot x notX = notX x
 
 contrapositive : (a -> b) -> (b -> Never) -> a -> Never
-contrapositive f notB x := notB (f x)
+contrapositive f notB x = notB (f x)
 """)
 n.md(r"""
 ## Step 6: what cannot be proved this way
@@ -184,14 +184,14 @@ Some statements of classical logic have no program. The best known is the **law 
 """)
 n.code(r"""
 excludedMiddle : Or a (a -> Never)
-excludedMiddle := Left 0
+excludedMiddle = Left 0
 """)
 n.md(r"""
 The logic of programs is **constructive**: proving "a or b" means saying which one, with evidence. What it can prove is "not not (a or not a)", the statement that excluded middle can never be refuted. The proof is short but clever: given a refutation `k`, it offers `Right`, and if that answer is ever used with an `a`, it goes back and answers `Left` with that `a` instead:
 """)
 n.code(r"""
 notNotExcludedMiddle : (Or a (a -> Never) -> Never) -> Never
-notNotExcludedMiddle k := k (Right (\x -> k (Left x)))
+notNotExcludedMiddle k = k (Right (\x -> k (Left x)))
 """)
 n.md(r"""
 ## Step 7: the honest catch, and why proofs check for a smaller case
@@ -200,7 +200,7 @@ There is one way to write a program of any type: let it call itself forever. qui
 """)
 n.code(r"""
 loop : a -> b
-loop x := loop x
+loop x = loop x
 """)
 n.md(r"""
 Its type claims everything follows from everything, but `loop` never produces evidence: calling it runs forever. A program that never finishes proves nothing. Proof assistants refuse such definitions by checking that every recursive call is on a smaller piece of the input, so every proof finishes. (Do not run `loop 1`: it never stops.)

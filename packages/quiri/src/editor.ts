@@ -16,7 +16,7 @@ const STYLE: Partial<Record<Tok['k'], string>> = {
   err: 'invalid'
 };
 const BRACKETS = new Set(['(', ')', '[', ']', '{', '}']);
-const DEFINING = new Set([':=', '<-', ':']);
+const DEFINING = new Set(['=', '<-', ':']);
 
 /** One line's tokens, kept while the editor walks along that line. */
 interface State {
@@ -41,7 +41,7 @@ const quiri = StreamLanguage.define<State>({
     stream.pos = Math.max(t.e, stream.pos + 1);
     if (t.k === 'op') return BRACKETS.has(t.v) ? 'bracket' : 'operator';
     if (t.k === 'id') {
-      // a name being defined (x := …, f x := …, xs <- …, f : …) stands out from names being used
+      // a name being defined (x = …, f x = …, xs <- …, f : …) stands out from names being used
       const i = state.toks.indexOf(t),
         rest = state.toks.slice(i + 1);
       const first = state.toks[0] === t,

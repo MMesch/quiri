@@ -42,11 +42,11 @@ T<sub>k+1</sub> = T<sub>k</sub> − κ (T<sub>k</sub> − 20)
 After three minutes a thermometer reads 60 °C. The misfit is J = ½ (T<sub>3</sub> − 60)², and the question is dJ/dκ: should κ go up or down, and how much does it matter?
 """)
 n.code(r"""
-room := 20
-reading := 60
-step kappa t := t - kappa * (t - room)
-cooling kappa := let t1 = step kappa 90 in let t2 = step kappa t1 in [90, t1, t2, step kappa t2]
-misfit kappa := (nth (cooling kappa) 3 - reading) ^ 2 / 2
+room = 20
+reading = 60
+step kappa t = t - kappa * (t - room)
+cooling kappa = let t1 = step kappa 90 in let t2 = step kappa t1 in [90, t1, t2, step kappa t2]
+misfit kappa = (nth (cooling kappa) 3 - reading) ^ 2 / 2
 { temperatures = cooling 0.1, misfit = misfit 0.1 }
 """)
 n.md(r"""
@@ -59,11 +59,11 @@ s<sub>k+1</sub> = (1 − κ) s<sub>k</sub> − (T<sub>k</sub> − 20),  where s<
 At the end, dJ/dκ = (T<sub>3</sub> − 60) · s<sub>3</sub>. In code, one line per minute:
 """)
 n.code(r"""
-forwards kappa :=
-  ts := cooling kappa
-  s1 := 0 - (ts[0] - room)
-  s2 := (1 - kappa) * s1 - (ts[1] - room)
-  s3 := (1 - kappa) * s2 - (ts[2] - room)
+forwards kappa =
+  ts = cooling kappa
+  s1 = 0 - (ts[0] - room)
+  s2 = (1 - kappa) * s1 - (ts[1] - room)
+  s3 = (1 - kappa) * s2 - (ts[2] - room)
   (ts[3] - reading) * s3
 forwards 0.1
 """)
@@ -79,11 +79,11 @@ Now κ. It acts once in each step, pushing T<sub>k+1</sub> by −(T<sub>k</sub> 
 dJ/dκ = λ<sub>1</sub> · (−(T<sub>0</sub> − 20)) + λ<sub>2</sub> · (−(T<sub>1</sub> − 20)) + λ<sub>3</sub> · (−(T<sub>2</sub> − 20))
 """)
 n.code(r"""
-backwards kappa :=
-  ts := cooling kappa
-  l3 := ts[3] - reading
-  l2 := (1 - kappa) * l3
-  l1 := (1 - kappa) * l2
+backwards kappa =
+  ts = cooling kappa
+  l3 = ts[3] - reading
+  l2 = (1 - kappa) * l3
+  l1 = (1 - kappa) * l2
   l1 * (0 - (ts[0] - room)) + l2 * (0 - (ts[1] - room)) + l3 * (0 - (ts[2] - room))
 { forwards = forwards 0.1, backwards = backwards 0.1, quirisDerivative = derivative misfit 0.1 }
 """)
@@ -100,11 +100,11 @@ Look at what each way had to know.
 Simulations have few things to measure and many parameters, which is why the backward way is the one used. To see it pay off, give the tea a different cooling rate for each of 30 minutes (the lid was on, then off, the room got warmer). That makes 30 parameters, with a thermometer reading every minute:
 """)
 n.code(r"""
-readings := range 0 31 |> map (\t -> round (10 * (room + 70 * exp (0 - 0.08 * t))) / 10)
-temps kappas := zip (range 0 30) kappas |> scanl (\t p -> step p.snd t) 90
-misfitAll kappas := zip (temps kappas) readings |> map ((.fst - .snd) ^ 2 / 2) |> sum
-overTime ys := zip (range 0 (length ys)) ys |> map ({ t = .fst, y = .snd })
-everyMinute := range 0 30 |> map (\-> 0.05)
+readings = range 0 31 |> map (\t -> round (10 * (room + 70 * exp (0 - 0.08 * t))) / 10)
+temps kappas = zip (range 0 30) kappas |> scanl (\t p -> step p.snd t) 90
+misfitAll kappas = zip (temps kappas) readings |> map ((.fst - .snd) ^ 2 / 2) |> sum
+overTime ys = zip (range 0 (length ys)) ys |> map ({ t = .fst, y = .snd })
+everyMinute = range 0 30 |> map (\-> 0.05)
 plot [named "readings" (points .t .y (overTime readings)), named "κ = 0.05 every minute" (line .t .y (overTime (temps everyMinute)))]
   |> xLabel "minutes" |> yLabel "°C"
 """)
@@ -116,15 +116,15 @@ The backward pass for this is the same three-line reasoning in a loop, from minu
 One backward run gives all 30 slopes. Here it is beside quiri's `gradient`:
 """)
 n.code(r"""
-adjointGradient kappas :=
-  ts := temps kappas
-  back := range 0 31 |> reverse |> foldl (\s k ->
-    residual := ts[k] - readings[k]
+adjointGradient kappas =
+  ts = temps kappas
+  back = range 0 31 |> reverse |> foldl (\s k ->
+    residual = ts[k] - readings[k]
     if k == 30 then { lam = residual, slopes = [] }
     else { lam = (1 - kappas[k]) * s.lam + residual, slopes = [s.lam * (0 - (ts[k] - room))] ++ s.slopes }) { lam = 0, slopes = [] }
   back.slopes
 
-byHand := adjointGradient everyMinute
+byHand = adjointGradient everyMinute
 plot [named "adjoint, by hand" (bars .t .y (overTime byHand)), named "quiri's gradient" (points .t .y (overTime (gradient misfitAll everyMinute)))]
   |> titled "dJ/dκ for each minute's cooling rate" "one backward pass for all 30" |> xLabel "minute" |> yLabel "slope"
 """)
@@ -162,26 +162,26 @@ u<sub>k+1</sub> = 2u<sub>k</sub> − u<sub>k−1</sub> + r² q ⊙ (L u<sub>k</s
 where L is the second difference (u<sub>i−1</sub> − 2u<sub>i</sub> + u<sub>i+1</sub>), ⊙ multiplies cell by cell, and s<sub>k</sub> is a **Ricker wavelet**, the standard pulse of seismic modelling, injected at cell 10. A seismometer at cell 50 records u there. The true rock has a fast layer between cells 26 and 34:
 """)
 n.code(r"""
-n := 60
-r := 0.5
-steps := 240
-lapl := sparse n (range 1 (n - 1) |> flatMap (\i -> [{ row = i, col = i - 1, value = 1 }, { row = i, col = i, value = -2 }, { row = i, col = i + 1, value = 1 }]))
-ricker k := let a = (pi * 0.06 * (k - 30)) ^ 2 in (1 - 2 * a) * exp (0 - a)
-zero := vec (range 0 n |> map (\-> 0))
-spike j := matchSize zero (vec (range 0 n |> map (\i -> if i == j then 1 else 0)))
-times v w := vzip (\a b -> a * b) v w
-source := spike 10
-receiver := spike 50
+n = 60
+r = 0.5
+steps = 240
+lapl = sparse n (range 1 (n - 1) |> flatMap (\i -> [{ row = i, col = i - 1, value = 1 }, { row = i, col = i, value = -2 }, { row = i, col = i + 1, value = 1 }]))
+ricker k = let a = (pi * 0.06 * (k - 30)) ^ 2 in (1 - 2 * a) * exp (0 - a)
+zero = vec (range 0 n |> map (\-> 0))
+spike j = matchSize zero (vec (range 0 n |> map (\i -> if i == j then 1 else 0)))
+times v w = vzip (\a b -> a * b) v w
+source = spike 10
+receiver = spike 50
 
-fields q :=
-  d := vmap (\c -> r * r * c) q
+fields q =
+  d = vmap (\c -> r * r * c) q
   range 1 steps |> scanl (\s k -> { prev = s.cur, cur = 2 * s.cur - s.prev + times d (mulSparse lapl s.cur) + ricker k * source }) { prev = zero, cur = zero }
     |> map .cur
-record q := fields q |> map (dot receiver)
+record q = fields q |> map (dot receiver)
 
-trueQ := matchSize zero (vec (range 0 n |> map (\i -> if i > 25 && i < 35 then 1.5 else 1)))
-flat := matchSize zero (vec (range 0 n |> map (\-> 1)))
-observed := record trueQ
+trueQ = matchSize zero (vec (range 0 n |> map (\i -> if i > 25 && i < 35 then 1.5 else 1)))
+flat = matchSize zero (vec (range 0 n |> map (\-> 1)))
+observed = record trueQ
 plot [named "recorded (true rock)" (line .t .y (overTime observed)), named "simulated (uniform rock)" (line .t .y (overTime (record flat)))]
   |> titled "The seismogram at cell 50" "" |> xLabel "time step" |> yLabel "displacement"
 """)
@@ -189,7 +189,7 @@ n.md(r"""
 The fast layer makes the pulse arrive earlier, and sends back an echo from each of its edges. The whole wavefield, time downwards and distance across, shows this:
 """)
 n.code(r"""
-spaceTime us := range 0 (length us) |> filter (it % 2 == 0) |> flatMap (\k -> zip (range 0 n) (vlist (us[k])) |> map ({ x = .fst, t = k, u = .snd }))
+spaceTime us = range 0 (length us) |> filter (it % 2 == 0) |> flatMap (\k -> zip (range 0 n) (vlist (us[k])) |> map ({ x = .fst, t = k, u = .snd }))
 plot [diverging .x .t .u (spaceTime (fields trueQ))] |> titled "The wavefield in the true rock" "the fast layer is between cells 26 and 34" |> xLabel "cell" |> yLabel "time step"
 """)
 n.md(r"""
@@ -214,17 +214,17 @@ Applying the recipe of Step 1 to this simulation, term by term:
 the product, cell by cell and summed over time, of the backward wavefield with the curvature of the forward one.
 """)
 n.code(r"""
-adjoint q :=
-  d := vmap (\c -> r * r * c) q
-  us := fields q
-  residual := zip (us |> map (dot receiver)) observed |> map (.fst - .snd)
+adjoint q =
+  d = vmap (\c -> r * r * c) q
+  us = fields q
+  residual = zip (us |> map (dot receiver)) observed |> map (.fst - .snd)
   range 0 (length us) |> reverse |> foldl (\s k ->
     { grad = s.grad + times s.l1 (r * r * mulSparse lapl (us[k])),
       l1 = 2 * s.l1 - s.l2 + mulSparse lapl (times d s.l1) + residual[k] * receiver,
       l2 = s.l1,
       lambdas = s.lambdas ++ [s.l1] }) { grad = zero, l1 = zero, l2 = zero, lambdas = [] }
 
-back := adjoint flat
+back = adjoint flat
 plot [diverging .x .t .u (spaceTime (reverse back.lambdas))] |> titled "The adjoint wavefield" "it starts at the receiver, at the end, and runs back in time" |> xLabel "cell" |> yLabel "time step"
 """)
 n.md(r"""
@@ -233,9 +233,9 @@ The adjoint field is born at the receiver late in the record, where the recorded
 Now the check. `gradient` differentiates the misfit by **reverse-mode automatic differentiation**: it records every arithmetic operation of the simulation and walks back over them. Our hand-written adjoint and the automatic one should agree to rounding:
 """)
 n.code(r"""
-misfit q := zip (record q) observed |> map ((.fst - .snd) ^ 2 / 2) |> sum
-byHand := vlist back.grad
-automatic := gradient (\qs -> misfit (matchSize zero (vec qs))) (vlist flat)
+misfit q = zip (record q) observed |> map ((.fst - .snd) ^ 2 / 2) |> sum
+byHand = vlist back.grad
+automatic = gradient (\qs -> misfit (matchSize zero (vec qs))) (vlist flat)
 { cells26to28 = byHand |> drop 26 |> take 3, automatic = automatic |> drop 26 |> take 3,
   largestDifference = zip byHand automatic |> map (abs (.fst - .snd)) |> maximum }
 """)
@@ -243,8 +243,8 @@ n.md(r"""
 They agree to about 10⁻¹³. That is no coincidence: reverse-mode automatic differentiation *is* the adjoint method, applied mechanically to each operation instead of to each time step. Writing the adjoint by hand still pays in practice: it keeps only two wavefields in memory instead of a record of every operation, and it can be run on a different, coarser or faster code than the simulation. A finite-difference estimate, for comparison, needs one extra simulation per cell, 60 here, and millions for a real Earth model:
 """)
 n.code(r"""
-nudge := 0.000001
-finiteDifference i := (misfit (flat + nudge * spike i) - misfit flat) / nudge
+nudge = 0.000001
+finiteDifference i = (misfit (flat + nudge * spike i) - misfit flat) / nudge
 { finiteDifference = [finiteDifference 26, finiteDifference 27, finiteDifference 28] }
 """)
 n.md(r"""
@@ -255,19 +255,19 @@ Close, but only to about five digits (the nudge trades rounding against the curv
 Now a slab of rock in 2D, 41 × 41 cells, between two boreholes: sources hang in the left one (column 5), seismometers in the right one (column 35). The same scheme with the five-point Laplacian. The hidden truth, which the rest of the notebook tries to find: a slow body (q = 0.6, as in fractured or gas-filled rock) and a fast one (q = 1.4):
 """)
 n.code(r"""
-nx := 41
-cells := nx * nx
-zero2 := vec (range 0 cells |> map (\-> 0))
-onGrid f := matchSize zero2 (vec (range 0 cells |> map (\i -> f (i % nx) (floor (i / nx)))))
-inside i := let x = i % nx in let y = floor (i / nx) in x > 0 && x < nx - 1 && y > 0 && y < nx - 1
-lapl2 := sparse cells (range 0 cells |> filter inside |> flatMap (\i ->
+nx = 41
+cells = nx * nx
+zero2 = vec (range 0 cells |> map (\-> 0))
+onGrid f = matchSize zero2 (vec (range 0 cells |> map (\i -> f (i % nx) (floor (i / nx)))))
+inside i = let x = i % nx in let y = floor (i / nx) in x > 0 && x < nx - 1 && y > 0 && y < nx - 1
+lapl2 = sparse cells (range 0 cells |> filter inside |> flatMap (\i ->
   [{ row = i, col = i, value = -4 }, { row = i, col = i - 1, value = 1 }, { row = i, col = i + 1, value = 1 }, { row = i, col = i - nx, value = 1 }, { row = i, col = i + nx, value = 1 }]))
 
-blob cx cy rad x y := (x - cx) ^ 2 + (y - cy) ^ 2 < rad ^ 2
-truth := onGrid (\x y -> if blob 18 14 5 x y then 0.6 else if blob 24 27 5 x y then 1.4 else 1)
-uniform := onGrid (\x y -> 1)
-picture v := range 0 cells |> map (\i -> { x = i % nx, y = nx - 1 - floor (i / nx), v = nth (vlist v) i })
-boreholes := [{ x = 5, y = 8 }, { x = 5, y = 16 }, { x = 5, y = 24 }, { x = 5, y = 32 }, { x = 35, y = 4 }, { x = 35, y = 37 }]
+blob cx cy rad x y = (x - cx) ^ 2 + (y - cy) ^ 2 < rad ^ 2
+truth = onGrid (\x y -> if blob 18 14 5 x y then 0.6 else if blob 24 27 5 x y then 1.4 else 1)
+uniform = onGrid (\x y -> 1)
+picture v = range 0 cells |> map (\i -> { x = i % nx, y = nx - 1 - floor (i / nx), v = nth (vlist v) i })
+boreholes = [{ x = 5, y = 8 }, { x = 5, y = 16 }, { x = 5, y = 24 }, { x = 5, y = 32 }, { x = 35, y = 4 }, { x = 35, y = 37 }]
 plot [heat .x .y .v (picture truth), named "source borehole" (path .x .y [{ x = 5, y = 3 }, { x = 5, y = 36 }]), named "seismometers" (path .x .y [{ x = 35, y = 3 }, { x = 35, y = 36 }])]
   |> titled "The hidden rock: q = c²" "slow body upper left, fast body lower right" |> xLabel "x (cells)" |> yLabel "height (cells)" |> zLabel "q"
 """)
@@ -275,19 +275,19 @@ n.md(r"""
 A survey is a set of sources, a **mask** that is 1 at the seismometers and 0 elsewhere, a **window** saying which time steps of the recordings to compare, and the recorded data. Recording with a mask keeps the adjoint simple: the residual is a whole field, zero away from the seismometers, and it goes straight into the backward simulation as its source. One function gives the misfit and its gradient, summed over all the sources:
 """)
 n.code(r"""
-steps2 := 170
-fields2 q src :=
-  d := vmap (\c -> r * r * c) q
+steps2 = 170
+fields2 q src =
+  d = vmap (\c -> r * r * c) q
   range 1 steps2 |> scanl (\s k -> { prev = s.cur, cur = 2 * s.cur - s.prev + times d (mulSparse lapl2 s.cur) + vmap (\x -> ricker k * x) src }) { prev = zero2, cur = zero2 }
     |> map .cur
-survey srcs mask window := { sources = srcs, mask = mask, window = window, data = srcs |> map (\src -> fields2 truth src |> map (times mask)) }
+survey srcs mask window = { sources = srcs, mask = mask, window = window, data = srcs |> map (\src -> fields2 truth src |> map (times mask)) }
 
-misfitAndGradient sv q :=
-  d := vmap (\c -> r * r * c) q
+misfitAndGradient sv q =
+  d = vmap (\c -> r * r * c) q
   let one src obs =
-    us := fields2 q src
-    residual := zip (range 0 (length us)) (zip us obs) |> map (\p -> if sv.window p.fst then times sv.mask p.snd.fst - p.snd.snd else zero2)
-    back := range 0 (length us) |> reverse |> foldl (\s k ->
+    us = fields2 q src
+    residual = zip (range 0 (length us)) (zip us obs) |> map (\p -> if sv.window p.fst then times sv.mask p.snd.fst - p.snd.snd else zero2)
+    back = range 0 (length us) |> reverse |> foldl (\s k ->
       { grad = s.grad + times s.l1 (r * r * mulSparse lapl2 (us[k])),
         l1 = 2 * s.l1 - s.l2 + mulSparse lapl2 (times d s.l1) + residual[k],
         l2 = s.l1 }) { grad = zero2, l1 = zero2, l2 = zero2 }
@@ -299,11 +299,11 @@ n.md(r"""
 With one source (depth 20) and one seismometer (straight across), the gradient in the uniform starting rock shows where that one seismogram is sensitive. Seismologists call it a **sensitivity kernel**. The window keeps only the direct wave, steps 70 to 115 (30 cells at half a cell per step, after the pulse's start): later, echoes from the walls of our box arrive, each with a kernel of its own. It is far larger in the few cells right at the source and the seismometer, where the waves are strongest, so the picture leaves those out:
 """)
 n.code(r"""
-direct k := k >= 70 && k <= 115
-onePair := survey [onGrid (\x y -> if x == 5 && y == 20 then 1 else 0)] (onGrid (\x y -> if x == 35 && y == 20 then 1 else 0)) direct
-kernel := (misfitAndGradient onePair uniform).grad
-near cx cy x y := (x - cx) ^ 2 + (y - cy) ^ 2 < 10
-awayFromEnds := onGrid (\x y -> if near 5 20 x y || near 35 20 x y then 0 else 1)
+direct k = k >= 70 && k <= 115
+onePair = survey [onGrid (\x y -> if x == 5 && y == 20 then 1 else 0)] (onGrid (\x y -> if x == 35 && y == 20 then 1 else 0)) direct
+kernel = (misfitAndGradient onePair uniform).grad
+near cx cy x y = (x - cx) ^ 2 + (y - cy) ^ 2 < 10
+awayFromEnds = onGrid (\x y -> if near 5 20 x y || near 35 20 x y then 0 else 1)
 plot [diverging .x .y .v (picture (times awayFromEnds kernel))] |> titled "Sensitivity of one seismogram" "source at left, seismometer at right, both at depth 20" |> xLabel "x (cells)" |> yLabel "height (cells)"
 """)
 n.md(r"""
@@ -314,9 +314,9 @@ Not a thin ray from source to seismometer, as the simplest tomography assumes, b
 Now the full survey: four sources down the left borehole, and seismometers all along the right one. Each sees the hidden bodies from a different angle:
 """)
 n.code(r"""
-full := survey ([8, 16, 24, 32] |> map (\y -> onGrid (\x yy -> if x == 5 && yy == y then 1 else 0)))
+full = survey ([8, 16, 24, 32] |> map (\y -> onGrid (\x yy -> if x == 5 && yy == y then 1 else 0)))
                (onGrid (\x y -> if x == 35 && y > 3 && y < 37 then 1 else 0)) (\k -> true)
-misfitOnly sv q := zip sv.sources sv.data |> map (\p -> zip (fields2 q p.fst) p.snd |> map (\u -> let v = times sv.mask u.fst - u.snd in dot v v / 2) |> sum) |> sum
+misfitOnly sv q = zip sv.sources sv.data |> map (\p -> zip (fields2 q p.fst) p.snd |> map (\u -> let v = times sv.mask u.fst - u.snd in dot v v / 2) |> sum) |> sum
 length full.data
 """)
 n.md(r"""
@@ -329,19 +329,19 @@ The inversion walks downhill, as `minimize` would, but with our own gradient:
 Fifteen rounds, each three simulations per source:
 """)
 n.code(r"""
-between := onGrid (\x y -> if x > 8 && x < 32 then 1 else 0)
-smooth v := v + 0.2 * mulSparse lapl2 v
-improve sv s it :=
-  mg := misfitAndGradient sv s.q
-  g := smooth (smooth (smooth (times between mg.grad)))
-  big := vlist g |> map abs |> maximum
-  p := vmap (\x -> 0 - 0.1 * x / big) g
-  trial := misfitOnly sv (s.q + p)
-  slope := dot mg.grad p
-  a := 0 - slope / (2 * (trial - mg.misfit - slope))
-  step := if a > 0 && a < 3 then a else 0.5
+between = onGrid (\x y -> if x > 8 && x < 32 then 1 else 0)
+smooth v = v + 0.2 * mulSparse lapl2 v
+improve sv s it =
+  mg = misfitAndGradient sv s.q
+  g = smooth (smooth (smooth (times between mg.grad)))
+  big = vlist g |> map abs |> maximum
+  p = vmap (\x -> 0 - 0.1 * x / big) g
+  trial = misfitOnly sv (s.q + p)
+  slope = dot mg.grad p
+  a = 0 - slope / (2 * (trial - mg.misfit - slope))
+  step = if a > 0 && a < 3 then a else 0.5
   { q = s.q + vmap (\x -> step * x) p, history = s.history ++ [{ round = it, misfit = mg.misfit }] }
-result := range 0 15 |> foldl (improve full) { q = uniform, history = [] }
+result = range 0 15 |> foldl (improve full) { q = uniform, history = [] }
 plot [line .round .misfit result.history] |> logY |> titled "Misfit" "summed over the four sources" |> xLabel "round" |> yLabel "J"
 """)
 n.md(r"""
@@ -354,7 +354,7 @@ n.md(r"""
 Both bodies, in the right places, with the right signs: slow upper left, fast lower right. Their edges are blurred, and their contrast is weaker than the truth. That is what the data allow: the waves only pass from left to right, so the bodies are sharper across than along the boreholes, and features smaller than a wavelength (about 8 cells here) cannot be resolved. Here is how far each is from the truth, before and after:
 """)
 n.code(r"""
-distance a b := zip (vlist a) (vlist b) |> map ((.fst - .snd) ^ 2) |> sum |> sqrt
+distance a b = zip (vlist a) (vlist b) |> map ((.fst - .snd) ^ 2) |> sum |> sqrt
 { start = distance uniform truth, recovered = distance result.q truth }
 """)
 n.md(r"""
@@ -369,44 +369,44 @@ A weather forecast starts from today's state of the atmosphere, and nobody measu
 The classic small stand-in for the atmosphere is the **Lorenz system**, three variables that Edward Lorenz derived from a model of convection in 1963, and the first example of chaos. Observations of all three, with errors, every 8 steps over the first 120:
 """)
 n.code(r"""
-dtl := 0.01
-lorenz u := let x = u[0] in let y = u[1] in let z = u[2] in [10 * (y - x), x * (28 - z) - y, x * y - 8 / 3 * z]
-stepL u := zip u (lorenz u) |> map (.fst + dtl * .snd)
-runL n u0 := range 0 n |> scanl (\u _ -> stepL u) u0
+dtl = 0.01
+lorenz u = let x = u[0] in let y = u[1] in let z = u[2] in [10 * (y - x), x * (28 - z) - y, x * y - 8 / 3 * z]
+stepL u = zip u (lorenz u) |> map (.fst + dtl * .snd)
+runL n u0 = range 0 n |> scanl (\u _ -> stepL u) u0
 
-realStart := [1.5, -1.2, 24]
-reality := runL 800 realStart
-observedAt k := k % 8 == 0 && k <= 120
-noise k := 0.5 * sin (91.7 * k + 3.1 * k * k)
-observations := range 0 121 |> map (\k -> reality[k] |> map (\v -> v + noise k))
-mismatch u0 := zip (range 0 121) (runL 120 u0) |> map (\p ->
+realStart = [1.5, -1.2, 24]
+reality = runL 800 realStart
+observedAt k = k % 8 == 0 && k <= 120
+noise k = 0.5 * sin (91.7 * k + 3.1 * k * k)
+observations = range 0 121 |> map (\k -> reality[k] |> map (\v -> v + noise k))
+mismatch u0 = zip (range 0 121) (runL 120 u0) |> map (\p ->
   if observedAt p.fst then zip p.snd (observations[p.fst]) |> map ((.fst - .snd) ^ 2 / 2) |> sum else 0) |> sum
 """)
 n.md(r"""
 The adjoint of one step u<sub>k+1</sub> = u<sub>k</sub> + Δt f(u<sub>k</sub>) is λ<sub>k</sub> = λ<sub>k+1</sub> + Δt J<sup>T</sup> λ<sub>k+1</sub> + (residual at k, if observed), where J is the matrix of slopes of f (its Jacobian), written out below. The gradient with respect to the starting state is simply λ<sub>0</sub>:
 """)
 n.code(r"""
-plus a b := zip a b |> map (.fst + .snd)
-adjointLorenz u0 :=
-  us := runL 120 u0
+plus a b = zip a b |> map (.fst + .snd)
+adjointLorenz u0 =
+  us = runL 120 u0
   range 0 121 |> reverse |> foldl (\lam k ->
-    u := us[k]
+    u = us[k]
     let x = u[0] in let y = u[1] in let z = u[2] in
     let a = lam[0] in let b = lam[1] in let c = lam[2] in
-    back := [a + dtl * (0 - 10 * a + (28 - z) * b + y * c), b + dtl * (10 * a - b + x * c), c + dtl * (0 - x * b - 8 / 3 * c)]
-    residual := if observedAt k then zip u (observations[k]) |> map (.fst - .snd) else [0, 0, 0]
+    back = [a + dtl * (0 - 10 * a + (28 - z) * b + y * c), b + dtl * (10 * a - b + x * c), c + dtl * (0 - x * b - 8 / 3 * c)]
+    residual = if observedAt k then zip u (observations[k]) |> map (.fst - .snd) else [0, 0, 0]
     plus back residual) [0, 0, 0]
 
-firstGuess := [2, -0.5, 22]
+firstGuess = [2, -0.5, 22]
 { adjoint = adjointLorenz firstGuess, automatic = gradient mismatch firstGuess }
 """)
 n.md(r"""
 The two agree. `minimize` finds the best starting state with the same gradient, computed automatically:
 """)
 n.code(r"""
-analysis := minimize mismatch firstGuess
-forecast from := runL 800 from |> map (it[0])
-overTime2 name ys := named name (line .t .y (zip (range 0 (length ys)) ys |> map ({ t = .fst * dtl, y = .snd })))
+analysis = minimize mismatch firstGuess
+forecast from = runL 800 from |> map (it[0])
+overTime2 name ys = named name (line .t .y (zip (range 0 (length ys)) ys |> map ({ t = .fst * dtl, y = .snd })))
 plot [ overTime2 "reality" (reality |> map (it[0])), overTime2 "from the first guess" (forecast firstGuess), overTime2 "from the 4D-Var analysis" (forecast analysis),
        named "observations" (points .t .y (range 0 121 |> filter observedAt |> map (\k -> { t = k * dtl, y = observations[k][0] }))),
        rules .t .name [{ t = 1.2, name = "end of observations" }] ]
@@ -424,15 +424,15 @@ n<sub>k</sub> = β<sub>k</sub> S<sub>k</sub> I<sub>k</sub> (new cases),  S<sub>k
 When people change their behaviour, β changes, so here there is a separate β<sub>k</sub> for each of the 80 days. That makes 80 unknowns, which is the case the adjoint is made for. The "true" epidemic below has β falling by half between days 30 and 45, as after a lockdown; the reported daily cases have 10% errors. To choose between the many β curves that fit similar data, the misfit also penalises day-to-day jumps (a smoothness penalty):
 """)
 n.code(r"""
-days := 80
-gamma := 0.1
-trueBeta k := if k < 30 then 0.3 else if k < 45 then 0.3 - 0.15 * (k - 30) / 15 else 0.15
-states betas := zip (range 0 days) betas |> scanl (\st p -> let nk = p.snd * st.s * st.i in { s = st.s - nk, i = st.i + nk - gamma * st.i, cases = nk }) { s = 0.999, i = 0.001, cases = 0 }
-newCases betas := states betas |> drop 1 |> map .cases
-reported := newCases (range 0 days |> map trueBeta) |> map (\c -> c * (1 + 0.1 * sin (7.3 * c * 10000)))
-weight := 1000000
-jumps bs := zip bs (drop 1 bs) |> map ((.fst - .snd) ^ 2) |> sum
-epidemicMisfit bs := weight / 2 * (zip (newCases bs) reported |> map ((.fst - .snd) ^ 2) |> sum) + 1000 * jumps bs
+days = 80
+gamma = 0.1
+trueBeta k = if k < 30 then 0.3 else if k < 45 then 0.3 - 0.15 * (k - 30) / 15 else 0.15
+states betas = zip (range 0 days) betas |> scanl (\st p -> let nk = p.snd * st.s * st.i in { s = st.s - nk, i = st.i + nk - gamma * st.i, cases = nk }) { s = 0.999, i = 0.001, cases = 0 }
+newCases betas = states betas |> drop 1 |> map .cases
+reported = newCases (range 0 days |> map trueBeta) |> map (\c -> c * (1 + 0.1 * sin (7.3 * c * 10000)))
+weight = 1000000
+jumps bs = zip bs (drop 1 bs) |> map ((.fst - .snd) ^ 2) |> sum
+epidemicMisfit bs = weight / 2 * (zip (newCases bs) reported |> map ((.fst - .snd) ^ 2) |> sum) + 1000 * jumps bs
 """)
 n.md(r"""
 The adjoint has two variables per day, λ<sub>S</sub> and λ<sub>I</sub>. Working back through one day, everything that n<sub>k</sub> touches (S falls by it, I rises by it, and it is compared with the report) gathers into one number w<sub>k</sub> = −λ<sub>S,k+1</sub> + λ<sub>I,k+1</sub> + weight · (n<sub>k</sub> − reported<sub>k</sub>), and then:
@@ -440,21 +440,21 @@ The adjoint has two variables per day, λ<sub>S</sub> and λ<sub>I</sub>. Workin
 λ<sub>S,k</sub> = λ<sub>S,k+1</sub> + β<sub>k</sub> I<sub>k</sub> w<sub>k</sub>,  λ<sub>I,k</sub> = (1 − γ) λ<sub>I,k+1</sub> + β<sub>k</sub> S<sub>k</sub> w<sub>k</sub>,  ∂J/∂β<sub>k</sub> = S<sub>k</sub> I<sub>k</sub> w<sub>k</sub> (+ the penalty's slope)
 """)
 n.code(r"""
-adjointEpidemic bs :=
-  sts := states bs
-  back := range 0 days |> reverse |> foldl (\acc k ->
-    st := sts[k]
-    b := bs[k]
-    w := 0 - acc.ls + acc.li + weight * (b * st.s * st.i - reported[k])
+adjointEpidemic bs =
+  sts = states bs
+  back = range 0 days |> reverse |> foldl (\acc k ->
+    st = sts[k]
+    b = bs[k]
+    w = 0 - acc.ls + acc.li + weight * (b * st.s * st.i - reported[k])
     { ls = acc.ls + b * st.i * w, li = (1 - gamma) * acc.li + b * st.s * w, grad = [st.s * st.i * w] ++ acc.grad }) { ls = 0, li = 0, grad = [] }
-  penalty k := 2000 * ((if k > 0 then bs[k] - bs[k - 1] else 0) - (if k < days - 1 then bs[k + 1] - bs[k] else 0))
+  penalty k = 2000 * ((if k > 0 then bs[k] - bs[k - 1] else 0) - (if k < days - 1 then bs[k + 1] - bs[k] else 0))
   zip (range 0 days) back.grad |> map (\p -> p.snd + penalty p.fst)
 
-flatStart := range 0 days |> map (\-> 0.2)
+flatStart = range 0 days |> map (\-> 0.2)
 { largestDifference = zip (adjointEpidemic flatStart) (gradient epidemicMisfit flatStart) |> map (abs (.fst - .snd)) |> maximum }
 """)
 n.code(r"""
-fitted := minimize epidemicMisfit flatStart
+fitted = minimize epidemicMisfit flatStart
 plot [ named "true β" (line .day .beta (range 0 days |> map (\k -> { day = k, beta = trueBeta k }))),
        named "recovered from the case counts" (line .day .beta (zip (range 0 days) fitted |> map ({ day = .fst, beta = .snd }))) ]
   |> titled "Transmission rate, day by day" "from 80 daily case counts with 10% errors" |> xLabel "day" |> yLabel "β"

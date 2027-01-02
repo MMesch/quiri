@@ -106,6 +106,6 @@ test('an import in the same cell is seen by the inline check of the lines after 
   assert.equal(s.checker.moduleAliases.has('maths'), true);
   // a built-in module, and names imported by list
   const t = await newSession();
-  assert.deepEqual(t.diagnose('import units (meter)\nd := 3 * meter'), []);
+  assert.deepEqual(t.diagnose('import units (meter)\nd = 3 * meter'), []);
   assert.equal(t.checker.moduleAliases.has('units'), false, 'the check leaves the session as it was');
 });

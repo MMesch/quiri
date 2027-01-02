@@ -134,11 +134,11 @@ n.md("""
 `reverse` as defined above appends at every step, which is slow for long lists. The usual fast version moves elements one by one onto an accumulator. It is a different program, and the question is whether it computes the same thing for every list:
 """)
 n.code("""
-revOnto xs acc := match xs with
+revOnto xs acc = match xs with
   | [] -> acc
   | [x, ..rest] -> revOnto rest [x, ..acc]
 
-fastReverse xs := revOnto xs []
+fastReverse xs = revOnto xs []
 
 fastReverse [1, 2, 3, 4]
 """)
@@ -177,11 +177,11 @@ Induction works on any type of your own with constructors. A tree is a leaf, or 
 n.code("""
 type Tree = Leaf | Node Tree Num Tree
 
-mirror t := match t with
+mirror t = match t with
   | Leaf -> Leaf
   | Node l v r -> Node (mirror r) v (mirror l)
 
-size t := match t with
+size t = match t with
   | Leaf -> 0
   | Node l v r -> size l + 1 + size r
 
@@ -208,7 +208,7 @@ n.md("""
 
 A step may unfold a definition once, in either direction, use the induction hypothesis or a proof above, and do arithmetic; and it may do one such thing on each side of the step. Arithmetic is exact: sums, differences and products of numbers and terms, and division by a number. Some definitions are not used, because their equations would not be safe:
 
-* **a function that might not finish**: one that calls itself on something other than a part of what it matches. `f x := f x + 1` would give `f x == f x + 1`, and from it `0 == 1`. A function that calls itself only on `rest`, or on the parts of a constructor, finishes, so its equations are safe;
+* **a function that might not finish**: one that calls itself on something other than a part of what it matches. `f x = f x + 1` would give `f x == f x + 1`, and from it `0 == 1`. A function that calls itself only on `rest`, or on the parts of a constructor, finishes, so its equations are safe;
 * **a case that overlaps an earlier one**: in `match xs with | [x] -> 1 | [x, ..rest] -> 2`, the second case holds only for lists of two or more, not for every list `[x, ..rest]`;
 * **cases with conditions** (`| x if x > 0 -> …`).
 

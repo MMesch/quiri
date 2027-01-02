@@ -21,8 +21,8 @@ n.md("""
 Every number is stored in SI units: metres, seconds, kilograms, kelvin. A unit is simply a constant, from the module `units` (imported at the top): `km` is 1000 metres, `hour` is 3600 seconds. So a quantity is written the way it is spoken, a number times a unit:
 """)
 n.code("""
-distance := 42.195 * km
-duration := 2 * hour + 1 * minute + 9 * second
+distance = 42.195 * km
+duration = 2 * hour + 1 * minute + 9 * second
 """)
 n.md("""
 The types under the cell read "a number in metres" and "a number in seconds": `Num<m>`, `Num<s>`. The unit is part of the type, like `List` or `Str`.
@@ -38,7 +38,7 @@ n.md("""
 Dividing a distance by a time gives a speed. The compiler does the same with the units:
 """)
 n.code("""
-speed := distance / duration
+speed = distance / duration
 speed as km / hour
 """)
 n.md("""
@@ -74,7 +74,7 @@ The message names the operation (`'+'`), the side (`right of`) and the two units
 A function that does arithmetic gets units in its type without being told. Kinetic energy is half the mass times the speed squared:
 """)
 n.code("""
-kinetic m v := m * v ^ 2 / 2
+kinetic m v = m * v ^ 2 / 2
 """)
 n.md("""
 `kinetic : Num<u> -> Num<v> -> Num<u v^2>` reads: for any units `u` and `v`, give a number in `u` and one in `v`, and get one in u·v². The letters `u`, `v` are unit variables, just as `a`, `b` are type variables in `List a`. With a mass in kilograms and a speed in metres per second, the result is in kg m²/s², which is a joule:
@@ -91,15 +91,15 @@ n.md("""
 Sometimes the inferred type is more general than the idea. Here is the time to fall a height h, √(2h/g):
 """)
 n.code("""
-g := 9.81 * meter / second ^ 2
-fallTime h := sqrt (2 * h / g)
+g = 9.81 * meter / second ^ 2
+fallTime h = sqrt (2 * h / g)
 """)
 n.md("""
 The type `Num<u^2 m/s^2> -> Num<u>` is correct: if the height is in u²·m/s², the time is in u. It is just not how anyone thinks about falling. A signature says what is meant, and the compiler checks that the definition agrees:
 """)
 n.code("""
 fallTimeFrom : (Num<m> >= 0) -> Num<s>
-fallTimeFrom h := sqrt (2 * h / g)
+fallTimeFrom h = sqrt (2 * h / g)
 
 fallTimeFrom (20 * meter) / second
 """)
@@ -111,7 +111,7 @@ A signature with units is documentation that cannot go out of date: if someone c
 `exp`, `log` and the trigonometric functions only make sense for plain numbers: e to the power of three metres means nothing. A physical formula gets there by dividing quantities of the same kind. In the Boltzmann factor exp(−E/kT), an energy is divided by an energy, and the compiler checks that it is:
 """)
 n.code("""
-gap := 1.1 * eV
+gap = 1.1 * eV
 exp (0 - gap / (boltzmann * 300 * kelvin))
 """)
 n.md("""
@@ -123,9 +123,9 @@ A CSV file holds plain numbers; its column names only hint at units. Multiplying
 """)
 n.code("""
 penguins <- readCsv "penguins.csv"
-measured := penguins |> filter (not (isNaN .body_mass_g) && not (isNaN .flipper_length_mm))
-masses := map (.body_mass_g * gram) measured
-flippers := map (.flipper_length_mm * mm) measured
+measured = penguins |> filter (not (isNaN .body_mass_g) && not (isNaN .flipper_length_mm))
+masses = map (.body_mass_g * gram) measured
+flippers = map (.flipper_length_mm * mm) measured
 """)
 n.code("""
 [mean masses / kilogram, mean flippers / cm]
@@ -152,7 +152,7 @@ n.md("""
 A list can have any length. A **vector** carries its length in its type:
 """)
 n.code("""
-v := vec [1, 2, 3]
+v = vec [1, 2, 3]
 """)
 n.md("""
 `Vec 3 Num` reads "a vector of 3 numbers". Functions on vectors say in their types which sizes must agree. The dot product needs two vectors of the same size, and units may differ:
@@ -191,8 +191,8 @@ n.md("""
 What about a vector made from data, whose length the compiler cannot know while checking the code? It gets an **unknown size**, written `?1`. Once the cell has run, the length is known, and from then on it is a fixed number in every later cell:
 """)
 n.code("""
-mass := vec masses
-flipper := vec flippers
+mass = vec masses
+flipper = vec flippers
 """)
 n.md("""
 Both are `Vec 342 ...`: 342 penguins had both measurements. Because they come from the same rows, they have the same size, and they can be combined. A selection of rows is a different size, and combining it with the full vector is an error, caught at once.
@@ -202,14 +202,14 @@ Both are `Vec 342 ...`: 342 penguins had both measurements. Because they come fr
 Inside a function, there is no data yet. Two vectors made from two lists have two unknown sizes, `?1` and `?2`, and the compiler cannot assume they are equal. **This cell fails on purpose:**
 """)
 n.code("""
-similarity xs ys := dot (vec xs) (vec ys)
+similarity xs ys = dot (vec xs) (vec ys)
 """)
 n.md("""
 When the code knows something the compiler cannot see, here that both lists come from the same rows, `matchSize a b` says so. It checks at run time that `b` has the size of `a`, and gives `b` back with `a`'s size in its type. It is the vector version of the runtime checks in [facts in types](proofs.ipynb): what cannot be proved is checked, visibly:
 """)
 n.code("""
-similarity xs ys :=
-  a := vec xs
+similarity xs ys =
+  a = vec xs
   dot a (matchSize a (vec ys))
 
 similarity [1, 2, 3] [4, 5, 6]
@@ -220,11 +220,11 @@ n.md("""
 Often the size is not hidden in data at all: it is a number in the code. A grid of 240 × 100 cells has 24,000 values, and the compiler can work that out from the definitions. A **`Size n`** is a number whose value the type knows. Where a function asks for a `Size`, a number the compiler can work out (a literal, or a name defined from literals with `+`, `-`, `*` and `/`) becomes the size in the type:
 """)
 n.code("""
-cols := 240
-rows := 100
-cells := cols * rows
-grid := vfill cells 0
-wave := vgen cells (\\i -> sin (i / 40))
+cols = 240
+rows = 100
+cells = cols * rows
+grid = vfill cells 0
+wave = vgen cells (\\i -> sin (i / 40))
 """)
 n.md("""
 Both are `Vec 24000 Num`, so `grid + wave` needs no `matchSize`. `vfill n x` repeats `x`; `vgen n f` computes `f 0`, `f 1` … `f (n - 1)`; `vsize v` gives a vector's size back as a `Size`. Sizes add, subtract and scale by known numbers, and the types follow:
@@ -237,7 +237,7 @@ A function can take a size as an argument and use it in its result type. `pad m 
 """)
 n.code("""
 pad : Size m -> Vec n Num -> Vec (n + m) Num
-pad m v := vappend v (vfill m 0)
+pad m v = vappend v (vfill m 0)
 
 (pad 3 (vec [1, 2]))?
 """)
@@ -246,7 +246,7 @@ A body that does not give what the signature says is refused, with the two sizes
 """)
 n.code("""
 shorter : Size n -> Vec n Num
-shorter k := vfill (k - 1) 0
+shorter k = vfill (k - 1) 0
 """)
 n.md("""
 A number the compiler cannot work out, such as the length of a list read from a file, still works: its size is an unknown size, `?1`, as in Step 11. Arithmetic that is not a sum, a difference or a multiple, like `vsize a * vsize b`, gives a plain number.
@@ -262,23 +262,23 @@ n.md("""
 A straight-line fit shows the sizes at work. Predict a penguin's mass from its flipper length, mass ≈ a + b · flipper. The design matrix has one row per penguin and two columns: a column of ones (for a) and the flipper lengths in millimetres (for b). Its type, `Matrix 342 2 Num`, is known as soon as it is written, because `fromColumns` was given two columns:
 """)
 n.code("""
-ones := vmap (\\-> 1) flipper
-design := fromColumns [ones, vmap (it / mm) flipper]
+ones = vmap (\\-> 1) flipper
+design = fromColumns [ones, vmap (it / mm) flipper]
 """)
 n.md("""
 Least squares solves the normal equations (XᵀX) c = Xᵀy. Each step's type shows its shape, and its units: Xᵀ X is 2 × 2 and plain, Xᵀ y is a vector of 2 masses:
 """)
 n.code("""
-normal := matmul (transpose design) design
-right := mulVec (transpose design) mass
-coefficients := solve normal right
+normal = matmul (transpose design) design
+right = mulVec (transpose design) mass
+coefficients = solve normal right
 """)
 n.md("""
 `solve` takes a matrix in some unit u and a vector in v, and returns v/u: here plain and kilograms, so the coefficients are masses. The intercept is in kilograms and the slope in kilograms per millimetre of flipper:
 """)
 n.code("""
-intercept := vhead coefficients
-slope := vhead (vtail coefficients)
+intercept = vhead coefficients
+slope = vhead (vtail coefficients)
 markdown ("mass ≈ " ++ fmt 2 (intercept / kilogram) ++ " kg + " ++ fmt 1 (slope / gram) ++ " g per mm of flipper")
 """)
 n.md("""
@@ -294,10 +294,10 @@ The same steps, as a function for any number of rows and columns. The signature 
 """)
 n.code("""
 lstsq : Matrix n k Num -> Vec n Num<v> -> Vec k Num<v>
-lstsq x y := solve (matmul (transpose x) x) (mulVec (transpose x) y)
+lstsq x y = solve (matmul (transpose x) x) (mulVec (transpose x) y)
 """)
 n.code("""
-line := { a = intercept, b = slope }
+line = { a = intercept, b = slope }
 plot [ points (.flipper_length_mm) (.body_mass_g) measured,
        guide .x .y [{ x = 170, y = (line.a + 170 * line.b) / gram }, { x = 235, y = (line.a + 235 * line.b) / gram }] ]
   |> titled "Mass and flipper length" "342 penguins, least-squares line"
@@ -309,11 +309,11 @@ n.md("""
 `2i` is an imaginary number, and `3 + 4i` has the type `Complex`. Complex numbers carry units like any other number. An AC circuit's impedance is Z = R + iωL: a 50 Ω resistor in series with a 20 mH coil, at 1 kHz. quiri has no ohm or henry, so they are written from volts, amperes and seconds; the type comes out as `Complex<V/A>`, and `abs` and `phase` give the size and the angle:
 """)
 n.code("""
-ohm := volt / ampere
-henry := volt * second / ampere
-omega := 2 * pi * 1000 * hertz
-impedance := 50 * ohm + 1i * omega * (20 * 0.001 * henry)
-current := 230 * volt / impedance
+ohm = volt / ampere
+henry = volt * second / ampere
+omega = 2 * pi * 1000 * hertz
+impedance = 50 * ohm + 1i * omega * (20 * 0.001 * henry)
+current = 230 * volt / impedance
 { impedance = impedance / ohm, size = abs impedance / ohm, angleDegrees = phase impedance * 180 / pi, current = abs current / ampere }
 """)
 n.md("""
@@ -354,7 +354,7 @@ The trade is deliberate. Because quiri's sizes are linear arithmetic, the compil
 | `vec rows` (in a function) | `Vec ?1 Num` | a size known when the code runs |
 | `matrix [[1, 2], [3, 4]]` | `Matrix 2 2 Num` | 2 rows, 2 columns |
 | `matchSize a b` | `b` with `a`'s size | checked when the code runs |
-| `vfill cells 0` (`cells := 240 * 100`) | `Vec 24000 Num` | a size the compiler worked out |
+| `vfill cells 0` (`cells = 240 * 100`) | `Vec 24000 Num` | a size the compiler worked out |
 | `vgen n f`, `vsize v` | `Vec n a`, `Size n` | sizes from numbers, and back |
 | `pad : Size m -> Vec n Num -> Vec (n + m) Num` | | a size as an argument |
 | `50 * ohm + 1i * omega * coil` | `Complex<V/A>` | a complex impedance |

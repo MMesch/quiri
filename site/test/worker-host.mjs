@@ -46,7 +46,7 @@ const run = code =>
     f.onIOPub = m => { const c = m.content; if (c.text) out.push(c.text); if (c.data) out.push(c.data['text/plain'] ?? Object.keys(c.data).join(',')); if (c.evalue) out.push('error: ' + c.evalue); };
     const r = await f.done; return { status: r.content.status, out: out.join('').trim() };
   })()`);
-let r = await run('a := 2 + 3\nprint (show (a * 2))');
+let r = await run('a = 2 + 3\nprint (show (a * 2))');
 check('a cell runs and prints', r.status === 'ok' && r.out.includes('10'), r);
 r = await run('a + 1');
 check('a later cell sees the earlier definition', r.out.includes('6'), r);
@@ -63,13 +63,13 @@ r = await run('nope + 1');
 check('an error comes back as an error', r.status === 'error' && /nope/.test(r.out), r);
 
 // the page during a long run: 16 ms timers (what a frame needs), and the longest time between two of them
-await run('count n acc :=\n  if n == 0 then acc else count (n - 1) (acc + n)');
+await run('count n acc =\n  if n == 0 then acc else count (n - 1) (acc + n)');
 const frames = await b.eval(`(async () => {
   let last = performance.now(), worst = 0, n = 0, on = true;
   const tick = () => { const t = performance.now(); worst = Math.max(worst, t - last); last = t; n++; if (on) setTimeout(tick, 16); };
   setTimeout(tick, 16);
   const t0 = performance.now();
-  const f = ${K}.requestExecute({ code: 'big := count 600000000 0', store_history: true }, false, { cellId: 'long' });
+  const f = ${K}.requestExecute({ code: 'big = count 600000000 0', store_history: true }, false, { cellId: 'long' });
   await f.done; on = false;
   worst = Math.max(worst, performance.now() - last); // the gap up to the end of the run
   return { ms: Math.round(performance.now() - t0), frames: n, worst: Math.round(worst) };
@@ -88,7 +88,7 @@ const stopAfter = (code, ms) =>
     const r = await f.done;
     return { status: r.content.status, ename: r.content.ename ?? ename, ms: Math.round(performance.now() - t0) };
   })()`);
-const many = Array.from({ length: 60 }, (_, i) => `s${i} := count 40000000 ${i}`).join('\n');
+const many = Array.from({ length: 60 }, (_, i) => `s${i} = count 40000000 ${i}`).join('\n');
 let st = await stopAfter(many, 500);
 console.log('stop between items:', JSON.stringify(st));
 check(
@@ -99,7 +99,7 @@ check(
 r = await run('a + 1');
 check('after a Stop between items, the names are still there', r.out.includes('6'), r);
 if (worker) {
-  st = await stopAfter('huge := count 9000000000 0', 500);
+  st = await stopAfter('huge = count 9000000000 0', 500);
   console.log('stop in one long item:', JSON.stringify(st));
   check('Stop ends one long item (the worker starts again)', st.status === 'error' && st.ms < 4000, st);
   r = await run('a + 1');
@@ -113,12 +113,12 @@ check('the long run finished with its value', /1\.8e\+?17/.test(r.out), r);
 // an app: drawn by the page, its update and view run where the kernel runs
 const APP = `import ui
 type Msg = Add Num | Reset | Roll | Rolled Num
-upd msg s := match msg with
+upd msg s = match msg with
   | Add k -> ui.only { s with n = s.n + k }
   | Reset -> ui.only { s with n = 0 }
   | Roll -> { state = s, cmd = ui.random Rolled }
   | Rolled r -> ui.only { s with die = 1 + floor (6 * r), rolls = s.rolls + 1 }
-vw s := ui.card "Counter"
+vw s = ui.card "Counter"
   [ ui.stat "The count" s.n, ui.stat "Rolls" s.rolls,
     ui.row [ui.button "+1" (Add 1), ui.button "+10" (Add 10), ui.button "Reset" Reset, ui.button "Roll" Roll] ]
 ui.program { init = { n = 0, die = 1, rolls = 0 }, start = ui.none, update = upd, view = vw }`;
@@ -161,10 +161,10 @@ check('Reset', await wait(`${APPQ}.querySelector('.qa-stat-value')?.textContent.
 const ANIM = `import ui
 import units (second)
 type A = Frame Num<s> | Tap { x : Num, y : Num }
-anim msg s := match msg with
+anim msg s = match msg with
   | Frame t -> { state = { s with t = t, n = s.n + 1 }, cmd = ui.nextFrame Frame }
   | Tap p -> ui.only s
-wave s := ui.column [ ui.stat "frames" s.n,
+wave s = ui.column [ ui.stat "frames" s.n,
   ui.field { columns = 160, values = map (\\i -> sin (i / 7 + 3 * s.t / second)) (range 0 16000), range = 1, ground = [], marks = [] } Tap ]
 ui.program { init = { t = 0 * second, n = 0 }, start = ui.nextFrame Frame, update = anim, view = wave }`;
 await b.eval(

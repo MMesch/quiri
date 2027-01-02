@@ -9,12 +9,12 @@ const [port, kernel = 'quiri', path = kernel.startsWith('quiri') ? 'quiri.ipynb'
   process.argv.slice(2);
 const K = {
   quiri: {
-    setup: 'x := 1\ntwice v :=\n  let w = v * 2 in\n  w',
-    cell: 'a := x\nb := twice a + 40\nc := b * 2',
-    first: 'a := x',
-    stop: 'b := twice a + 40',
-    next: 'c := b * 2',
-    into: 'twice v :=',
+    setup: 'x = 1\ntwice v =\n  let w = v * 2 in\n  w',
+    cell: 'a = x\nb = twice a + 40\nc = b * 2',
+    first: 'a = x',
+    stop: 'b = twice a + 40',
+    next: 'c = b * 2',
+    into: 'twice v =',
     intoNext: 'let w = v * 2 in'
   },
   xpython: {
@@ -132,7 +132,7 @@ check(
 );
 await b.screenshot('/tmp/shots/mobile-debugger-' + kernel + '.png');
 await tap(NEXT);
-// quiri stops at the steps a line works out (twice a, in b := twice a + 40): still line 2, with that value
+// quiri stops at the steps a line works out (twice a, in b = twice a + 40): still line 2, with that value
 if (kernel.startsWith('quiri')) {
   await sleep(600);
   const stepVars = await b.eval(

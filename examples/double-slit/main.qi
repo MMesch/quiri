@@ -10,125 +10,125 @@ import units (*)
 import linalg (*)
 
 -- ---------------------------------------------------------------- the grid
-cols := 240          -- 200 columns of space, then the screen
-rows := 120
-n := cols * rows
-cell := 0.05 * nm    -- each grid cell is 0.05 nm across
-dt := 0.2            -- one step, in units of m h² / ħ (stable for steps below 0.25)
-tick := electronMass * cell ^ 2 / hbar
-wallX := 70          -- the wall with the slits: columns 70 to 72
-detX := 182          -- where electrons are detected
-screenX := 200       -- the screen, drawn from here to the right edge
-middle := 60
-stepsPerFrame := 8   -- on the CPU; on the graphics card (gpu.repeat) twice as many
-gpuSteps := 16
+cols = 240          -- 200 columns of space, then the screen
+rows = 120
+n = cols * rows
+cell = 0.05 * nm    -- each grid cell is 0.05 nm across
+dt = 0.2            -- one step, in units of m h² / ħ (stable for steps below 0.25)
+tick = electronMass * cell ^ 2 / hbar
+wallX = 70          -- the wall with the slits: columns 70 to 72
+detX = 182          -- where electrons are detected
+screenX = 200       -- the screen, drawn from here to the right edge
+middle = 60
+stepsPerFrame = 8   -- on the CPU; on the graphics card (gpu.repeat) twice as many
+gpuSteps = 16
 
 -- every field of the grid has n values; the checker knows n (cols * rows), so their type says so: Vec 28800 Num
-like := vfill n 0
+like = vfill n 0
 
-xOf i := i % cols
-yOf i := floor (i / cols)
+xOf i = i % cols
+yOf i = floor (i / cols)
 
 -- the kinetic energy, as a sparse matrix: ψ's second differences (the five-point Laplacian)
-neighbours i := [{ dx = 0 - 1, dy = 0 }, { dx = 1, dy = 0 }, { dx = 0, dy = 0 - 1 }, { dx = 0, dy = 1 }]
+neighbours i = [{ dx = 0 - 1, dy = 0 }, { dx = 1, dy = 0 }, { dx = 0, dy = 0 - 1 }, { dx = 0, dy = 1 }]
   |> filter (xOf i + .dx >= 0 && xOf i + .dx < cols && yOf i + .dy >= 0 && yOf i + .dy < rows)
   |> map ({ row = i, col = i + .dx + cols * .dy, value = 1 })
-laplacian := sparse n (range 0 n |> flatMap (\i -> [{ row = i, col = i, value = 0 - 4 }, ..neighbours i]))
+laplacian = sparse n (range 0 n |> flatMap (\i -> [{ row = i, col = i, value = 0 - 4 }, ..neighbours i]))
 
 -- where ψ may be (1), where it is soaked up near the edges (between 0 and 1), and the wall (0)
-inUpper d y := abs (y - (middle - d / 2)) <= 2.5
-inLower d y := abs (y - (middle + d / 2)) <= 2.5
-inSlit d y := inUpper d y || inLower d y
-soak x y := let e = min (min x (screenX - 1 - x)) (min y (rows - 1 - y)) in
+inUpper d y = abs (y - (middle - d / 2)) <= 2.5
+inLower d y = abs (y - (middle + d / 2)) <= 2.5
+inSlit d y = inUpper d y || inLower d y
+soak x y = let e = min (min x (screenX - 1 - x)) (min y (rows - 1 - y)) in
   if e >= 14 then 1 else exp (0 - (0.025 * (14 - e)) ^ 2)
 -- open: which slits are open (both, or the one the electron was seen at)
-keepWith open d := vgen n (\i -> let x = xOf i in let y = yOf i in
+keepWith open d = vgen n (\i -> let x = xOf i in let y = yOf i in
   if x >= screenX then 0
   else if x >= wallX && x <= wallX + 2 && open d y == false then 0
   else soak x y)
-keepOf d := keepWith inSlit d
-isWall d i := let x = xOf i in x >= wallX && x <= wallX + 2 && inSlit d (yOf i) == false
+keepOf d = keepWith inSlit d
+isWall d i = let x = xOf i in x >= wallX && x <= wallX + 2 && inSlit d (yOf i) == false
 
 -- an electron: a wave packet coming from the left, k radians per cell
-packet k := let g = range 0 n |> map (\i -> let x = xOf i in let y = yOf i in
+packet k = let g = range 0 n |> map (\i -> let x = xOf i in let y = yOf i in
     if x >= screenX then 0 else exp (0 - ((x - 32) ^ 2 + (y - middle) ^ 2) / 256)) in
-  total := sqrt (sum (map (it * it) g))
+  total = sqrt (sum (map (it * it) g))
   { re = vgen n (\i -> g[i] / total * cos (k * xOf i)),
     im = vgen n (\i -> g[i] / total * sin (k * xOf i)) }
 
 -- one step of Schrödinger's equation, iħ ∂ψ/∂t = -ħ²/2m ∇²ψ, for the real and the imaginary part in turn
-evolve keep w :=
-  re := vzip (\k v -> k * v) keep (w.re - 0.5 * dt * mulSparse laplacian w.im)
+evolve keep w =
+  re = vzip (\k v -> k * v) keep (w.re - 0.5 * dt * mulSparse laplacian w.im)
   { re = re, im = vzip (\k v -> k * v) keep (w.im + 0.5 * dt * mulSparse laplacian re) }
-evolveN m keep w := range 0 m |> foldl (\v _ -> evolve keep v) w
+evolveN m keep w = range 0 m |> foldl (\v _ -> evolve keep v) w
 
-density w := vzip (\a b -> a * a + b * b) w.re w.im
+density w = vzip (\a b -> a * a + b * b) w.re w.im
 
 -- the wave number (radians per cell) of an electron with energy e: ħk = √(2 m e)
-kOf e := sqrt (2 * electronMass * e) / hbar * cell
+kOf e = sqrt (2 * electronMass * e) / hbar * cell
 -- a number to three significant digits, for showing
-short x := if x == 0 then 0 else let p = 10 ^ (floor (log10 (abs x)) - 2) in round (x / p) * p
+short x = if x == 0 then 0 else let p = 10 ^ (floor (log10 (abs x)) - 2) in round (x / p) * p
 
 -- ---------------------------------------------------------------- random numbers (Park and Miller)
-nextSeed s := (s * 16807) % 2147483647
-uniform s := s / 2147483647
+nextSeed s = (s * 16807) % 2147483647
+uniform s = s / 2147483647
 
 -- a row of the screen, drawn at random from the weights ws (u between 0 and 1): the rows whose running total
 -- stays below u times the whole come before it
-pick ws u := min (length ws - 1) (count (it < u * sum ws) (drop 1 (scanl (+) 0 ws)))
+pick ws u = min (length ws - 1) (count (it < u * sum ws) (drop 1 (scanl (+) 0 ws)))
 
 -- ---------------------------------------------------------------- the app
 type Msg = Frame Num<s> | Processor Str | Stepped Num (List Num) (List Num) | Spacing Num | Energy Num | Watch Bool | Clear | Ignore
 
 -- Every electron has the same wave, so one wave is computed and replayed: each pass adds the dots of this many
 -- electrons, each landing where |ψ|² says, independently of the others
-perPass := 200   -- per whole wave; about a seventh of it gets through the slits: some 25 dots a pass
+perPass = 200   -- per whole wave; about a seventh of it gets through the slits: some 25 dots a pass
 
-start d k := { wave = packet k, keep = keepOf d, wall = range 0 n |> map (\i -> if isWall d i then 1 else 0), profile = map (\-> 0) (range 0 rows), d = d, k = k, watch = false, steps = 0, electrons = 0,
+start d k = { wave = packet k, keep = keepOf d, wall = range 0 n |> map (\i -> if isWall d i then 1 else 0), profile = map (\-> 0) (range 0 rows), d = d, k = k, watch = false, steps = 0, electrons = 0,
   arrived = 0, hits = map (\-> 0) (range 0 rows), seed = 12345, seen = "", measured = false, total = 0, gen = 0, perFrame = stepsPerFrame, processor = "" }
 
-fresh s := { s with wave = packet s.k, keep = keepOf s.d, steps = 0, arrived = 0, measured = false, seen = "" }
+fresh s = { s with wave = packet s.k, keep = keepOf s.d, steps = 0, arrived = 0, measured = false, seen = "" }
 
 -- watching the slits: as soon as some of the wave is through, the electron is found at one slit, with the
 -- chances |ψ|² gives each. What came through the other slit is gone, and for the rest of this pass only the slit
 -- where it was seen is open
-measure dens s :=
-  side up i := xOf i > wallX + 2 && xOf i < wallX + 30 && (if up then yOf i < middle else yOf i >= middle)
-  pUp := range 0 n |> filter (side true) |> map (nth dens) |> sum
-  pDown := range 0 n |> filter (side false) |> map (nth dens) |> sum
-  up := uniform s.seed * (pUp + pDown) < pUp
-  cut := vgen n (\i -> if xOf i > wallX + 2 && (if up then yOf i >= middle else yOf i < middle) then 0 else 1)
-  re := vzip (\c v -> c * v) cut s.wave.re
-  im := vzip (\c v -> c * v) cut s.wave.im
-  norm := sqrt (sum (vlist (vzip (\a b -> a * a + b * b) re im)))
+measure dens s =
+  side up i = xOf i > wallX + 2 && xOf i < wallX + 30 && (if up then yOf i < middle else yOf i >= middle)
+  pUp = range 0 n |> filter (side true) |> map (nth dens) |> sum
+  pDown = range 0 n |> filter (side false) |> map (nth dens) |> sum
+  up = uniform s.seed * (pUp + pDown) < pUp
+  cut = vgen n (\i -> if xOf i > wallX + 2 && (if up then yOf i >= middle else yOf i < middle) then 0 else 1)
+  re = vzip (\c v -> c * v) cut s.wave.re
+  im = vzip (\c v -> c * v) cut s.wave.im
+  norm = sqrt (sum (vlist (vzip (\a b -> a * a + b * b) re im)))
   { s with wave = { re = vmap (it / norm) re, im = vmap (it / norm) im }, measured = true, seed = nextSeed s.seed,
     keep = keepWith (if up then inUpper else inLower) s.d,
     seen = if up then "seen at the upper slit" else "seen at the lower slit" }
 
 -- the share of the wave that has reached the detector, and the dots it has made so far
-detect dens s :=
-  column := range 0 rows |> map (\y -> dens[detX + cols * y])
-  arrived := s.arrived + sum column * s.k * dt * s.perFrame
-  due := floor (arrived * perPass) - floor (s.arrived * perPass)
-  dots := range 0 due |> foldl (\acc _ -> { seed = nextSeed acc.seed, ys = [pick column (uniform acc.seed), ..acc.ys] }) { seed = s.seed, ys = [] }
+detect dens s =
+  column = range 0 rows |> map (\y -> dens[detX + cols * y])
+  arrived = s.arrived + sum column * s.k * dt * s.perFrame
+  due = floor (arrived * perPass) - floor (s.arrived * perPass)
+  dots = range 0 due |> foldl (\acc _ -> { seed = nextSeed acc.seed, ys = [pick column (uniform acc.seed), ..acc.ys] }) { seed = s.seed, ys = [] }
   { s with arrived = arrived, seed = dots.seed, profile = zipWith (\a b -> a + b) s.profile column,
     hits = zipWith (\y h -> h + count (it == y) dots.ys) (range 0 rows) s.hits,
     total = s.total + due }
 
-through dens := range 0 n |> filter (xOf it > wallX + 2) |> map (nth dens) |> sum
+through dens = range 0 n |> filter (xOf it > wallX + 2) |> map (nth dens) |> sum
 
 -- the steps of a frame: on the graphics card when the browser has WebGPU (gpu.repeat), else here
-stepped s w :=
-  dens := vlist (density w)
-  s1 := detect dens { s with wave = w, steps = s.steps + s.perFrame }
-  s2 := if s1.watch && s1.measured == false && through dens > 0.004 then measure dens s1 else s1
+stepped s w =
+  dens = vlist (density w)
+  s1 = detect dens { s with wave = w, steps = s.steps + s.perFrame }
+  s2 = if s1.watch && s1.measured == false && through dens > 0.004 then measure dens s1 else s1
   -- the wave has gone (soaked up, or arrived): the next pass
   if sum dens < 0.02 || s2.steps > 1100 then { (fresh s2) with electrons = s2.electrons + 1 } else s2
 
 -- a new start that keeps the settings (and makes any steps still running for the old one be ignored)
-again s t := { t with watch = s.watch, gen = s.gen + 1, perFrame = s.perFrame, processor = s.processor }
+again s t = { t with watch = s.watch, gen = s.gen + 1, perFrame = s.perFrame, processor = s.processor }
 
-update m s := match m with
+update m s = match m with
   | Frame t -> { state = s, cmd = gpu.repeat s.perFrame (evolve s.keep) s.wave (\w -> Stepped s.gen (vlist w.re) (vlist w.im)) }
   | Stepped g re im -> { state = if g == s.gen then stepped s { re = matchSize like (vec re), im = matchSize like (vec im) } else s, cmd = ui.nextFrame Frame }
   | Processor p -> ui.only { s with processor = p, perFrame = if nth (split ":" p) 0 == "GPU" then gpuSteps else stepsPerFrame }
@@ -139,31 +139,31 @@ update m s := match m with
   | Clear -> ui.only { s with hits = map (\-> 0) s.hits, profile = map (\-> 0) s.profile, total = 0, electrons = 0 }
 
 -- ---------------------------------------------------------------- the picture
-hash i := let v = sin (i * 12.9898) * 43758.5453 in v - floor v
-gain := 1200
+hash i = let v = sin (i * 12.9898) * 43758.5453 in v - floor v
+gain = 1200
 
-colours s :=
-  dens := density s.wave
+colours s =
+  dens = density s.wave
   -- per pixel, once: brightness from |ψ|², and the cosine and sine of ψ's phase
-  bright := vlist (vmap (\p -> min 1 ((p * gain) ^ 0.35)) dens)
-  cosP := vlist (vzip (\a p -> a / (sqrt p + 0.0000001)) s.wave.re dens)
-  sinP := vlist (vzip (\b p -> b / (sqrt p + 0.0000001)) s.wave.im dens)
+  bright = vlist (vmap (\p -> min 1 ((p * gain) ^ 0.35)) dens)
+  cosP = vlist (vzip (\a p -> a / (sqrt p + 0.0000001)) s.wave.re dens)
+  sinP = vlist (vzip (\b p -> b / (sqrt p + 0.0000001)) s.wave.im dens)
   -- the screen: a dot for each electron that landed on a row (they pile up), over the glow of the arriving waves
-  mostHits := max 1 (maximum s.hits)
-  mostGlow := maximum s.profile + 0.0000001
-  dot i := if hash i < s.hits[yOf i] / 22 then 1 else 0
-  glow i := s.profile[yOf i] / mostGlow
-  channel screen wall space := range 0 n |> map (\i ->
+  mostHits = max 1 (maximum s.hits)
+  mostGlow = maximum s.profile + 0.0000001
+  dot i = if hash i < s.hits[yOf i] / 22 then 1 else 0
+  glow i = s.profile[yOf i] / mostGlow
+  channel screen wall space = range 0 n |> map (\i ->
     if xOf i >= screenX then screen i else if s.wall[i] == 1 then wall else space i)
   { columns = cols, marks = [],
     red = channel (\i -> 0.06 + 0.22 * glow i + 0.85 * dot i) 0.32 (\i -> 0.02 + bright[i] * (0.5 + 0.5 * cosP[i])),
     green = channel (\i -> 0.06 + 0.16 * glow i + 0.85 * dot i) 0.34 (\i -> 0.03 + bright[i] * (0.5 + 0.5 * (0 - 0.5 * cosP[i] + 0.866 * sinP[i]))),
     blue = channel (\i -> 0.1 + 0.08 * glow i + 0.7 * dot i) 0.4 (\i -> 0.07 + bright[i] * (0.5 + 0.5 * (0 - 0.5 * cosP[i] - 0.866 * sinP[i]))) }
 
-wavelength s := 2 * pi / s.k * cell
-energy s := (hbar * s.k / cell) ^ 2 / (2 * electronMass)
+wavelength s = 2 * pi / s.k * cell
+energy s = (hbar * s.k / cell) ^ 2 / (2 * electronMass)
 
-view s := ui.column [
+view s = ui.column [
   ui.heading "Two slits, one electron at a time",
   ui.note "Brightness: where the electron may be. Colour: the phase of its wave. On the screen at the right, each dot is one electron arriving.",
   ui.pixels (colours s) (\p -> Ignore),
@@ -174,4 +174,4 @@ view s := ui.column [
   ui.row [ ui.toggle "Watch the slits (the screen starts again)" s.watch Watch, ui.button "Clear the screen" Clear ],
   ui.note (if s.watch then (if s.seen == "" then "Watching which slit the electron takes…" else "This electron was " ++ s.seen ++ ": its wave now comes from that slit alone. Electron by electron, the stripes fade.") else "Not watching: each electron's wave goes through both slits and interferes with itself.") ]
 
-main := ui.program { init = start 24 0.9, start = ui.batch [gpu.status Processor, ui.nextFrame Frame], update = update, view = view }
+main = ui.program { init = start 24 0.9, start = ui.batch [gpu.status Processor, ui.nextFrame Frame], update = update, view = view }

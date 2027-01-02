@@ -75,7 +75,7 @@ classRules.Ordered = (t: Type) => {
 };
 
 // ---------------------------------------------------------------- classes declared in notebooks
-// class Shape a = area : a -> Num, with laws; Figure is Shape = area f := …
+// class Shape a = area : a -> Num, with laws; Figure is Shape = area f = …
 // An instance is found from the types where they say (the checker marks the method, codegen calls area@Figure),
 // else at run time from the value the method is given (dispatch below). One instance per type, found from the
 // type's name alone (no overlap): which instance runs is always plain.

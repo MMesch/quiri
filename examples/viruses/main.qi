@@ -9,59 +9,59 @@ import ui
 -- ---------------------------------------------------------------- small geometry
 type Msg = Virus Str | Pick Str | Choose Str | Cut Bool
 
-v3 x y z := { x = x, y = y, z = z }
-plus a b := v3 (a.x + b.x) (a.y + b.y) (a.z + b.z)
-times k a := v3 (k * a.x) (k * a.y) (k * a.z)
-len a := sqrt (a.x * a.x + a.y * a.y + a.z * a.z)
-unit a := times (1 / len a) a
-dist a b := len (plus a (times (0 - 1) b))
+v3 x y z = { x = x, y = y, z = z }
+plus a b = v3 (a.x + b.x) (a.y + b.y) (a.z + b.z)
+times k a = v3 (k * a.x) (k * a.y) (k * a.z)
+len a = sqrt (a.x * a.x + a.y * a.y + a.z * a.z)
+unit a = times (1 / len a) a
+dist a b = len (plus a (times (0 - 1) b))
 
 -- a copy of a shape: where it is, which way it points, how big
-at p d s := { x = p.x, y = p.y, z = p.z, dx = d.x, dy = d.y, dz = d.z, s = s }
-up := v3 0 1 0
+at p d s = { x = p.x, y = p.y, z = p.z, dx = d.x, dy = d.y, dz = d.z, s = s }
+up = v3 0 1 0
 
-part id label colour shape size long copies := { id = id, label = label, colour = colour, shape = shape, size = size, length = long, opacity = 1, instances = copies, path = [] }
-tube id label colour radius points := { id = id, label = label, colour = colour, shape = "tube", size = radius, length = 0, opacity = 1, instances = [], path = points }
-seeThrough o p := { p with opacity = o }
+part id label colour shape size long copies = { id = id, label = label, colour = colour, shape = shape, size = size, length = long, opacity = 1, instances = copies, path = [] }
+tube id label colour radius points = { id = id, label = label, colour = colour, shape = "tube", size = radius, length = 0, opacity = 1, instances = [], path = points }
+seeThrough o p = { p with opacity = o }
 
 -- a number between 0 and 1 that looks random, the same every time
-noise i := let v = sin (i * 12.9898 + 78.233) * 43758.5453 in v - floor v
+noise i = let v = sin (i * 12.9898 + 78.233) * 43758.5453 in v - floor v
 
 -- n points spread evenly over a sphere (a Fibonacci spiral)
-spread n := range 0 n |> map (\i -> let y = 1 - 2 * (i + 0.5) / n in let r = sqrt (1 - y * y) in
+spread n = range 0 n |> map (\i -> let y = 1 - 2 * (i + 0.5) / n in let r = sqrt (1 - y * y) in
   let a = i * 2.399963 in v3 (r * cos a) y (r * sin a))
 
 -- every pair, and every triple, of different elements of a list, each once
-pairsOf xs := match xs with
+pairsOf xs = match xs with
   | [a, ..rest] -> append (map (\b -> { a = a, b = b }) rest) (pairsOf rest)
   | [] -> []
-triplesOf xs := match xs with
+triplesOf xs = match xs with
   | [a, ..rest] -> append (map (\p -> { a = a, b = p.a, c = p.b }) (pairsOf rest)) (triplesOf rest)
   | [] -> []
 
 -- the icosahedron: 12 corners; its 20 faces are the triples of corners that are 2 apart from each other
-golden := (1 + sqrt 5) / 2
-corners := [v3 0 1 golden, v3 0 1 (0 - golden), v3 0 (0 - 1) golden, v3 0 (0 - 1) (0 - golden),
+golden = (1 + sqrt 5) / 2
+corners = [v3 0 1 golden, v3 0 1 (0 - golden), v3 0 (0 - 1) golden, v3 0 (0 - 1) (0 - golden),
   v3 1 golden 0, v3 1 (0 - golden) 0, v3 (0 - 1) golden 0, v3 (0 - 1) (0 - golden) 0,
   v3 golden 0 1, v3 golden 0 (0 - 1), v3 (0 - golden) 0 1, v3 (0 - golden) 0 (0 - 1)]
-near a b := abs (dist a b - 2) < 0.01
-faces := triplesOf corners |> filter (\t -> near t.a t.b && near t.b t.c && near t.a t.c)
+near a b = abs (dist a b - 2) < 0.01
+faces = triplesOf corners |> filter (\t -> near t.a t.b && near t.b t.c && near t.a t.c)
 
 -- the points of a triangular lattice with n steps per edge on every face, each once
-lattice n := faces |> flatMap (\f -> range 0 (n + 1) |> flatMap (\i -> range 0 (n + 1 - i) |> map (\j ->
+lattice n = faces |> flatMap (\f -> range 0 (n + 1) |> flatMap (\i -> range 0 (n + 1 - i) |> map (\j ->
     let k = n - i - j in { p = times (1 / n) (plus (plus (times i f.a) (times j f.b)) (times k f.c)), corner = i == n || j == n || k == n })))
   |> foldl (\seen q -> if any (\o -> dist o.p q.p < 0.01) seen then seen else append seen [q]) []
 
 -- ---------------------------------------------------------------- adenovirus
-adenoR := 46 / len (first corners)          -- the capsid is about 92 nm from corner to corner
-adenoGrid := lattice 5
-hexons := adenoGrid |> filter (\q -> q.corner == false) |> map (\q -> at (times adenoR q.p) (unit q.p) 1)
-pentons := adenoGrid |> filter (.corner) |> map (\q -> at (times adenoR q.p) (unit q.p) 1)
-fibres := corners |> map (\c -> at (times (adenoR + 3) c) (unit c) 1)
-yarn n r := range 0 n |> map (\i -> let t = i / n * 2 * pi in
+adenoR = 46 / len (first corners)          -- the capsid is about 92 nm from corner to corner
+adenoGrid = lattice 5
+hexons = adenoGrid |> filter (\q -> q.corner == false) |> map (\q -> at (times adenoR q.p) (unit q.p) 1)
+pentons = adenoGrid |> filter (.corner) |> map (\q -> at (times adenoR q.p) (unit q.p) 1)
+fibres = corners |> map (\c -> at (times (adenoR + 3) c) (unit c) 1)
+yarn n r = range 0 n |> map (\i -> let t = i / n * 2 * pi in
   times (r * (0.62 + 0.3 * sin (7 * t))) (v3 (sin (11 * t) * cos (3 * t)) (sin (11 * t) * sin (3 * t)) (cos (11 * t))))
 
-adenovirus := {
+adenovirus = {
   name = "Adenovirus",
   about = "A virus without an envelope: its DNA sits in a protein shell shaped like an icosahedron, 20 triangular faces with 12 corners. Fibres stick out from the corners. Adenoviruses cause colds and eye infections in people; they are also used to carry genes into cells.",
   facts = "About 90 nm across, plus fibres of about 30 nm. Genome: one double-stranded DNA molecule, about 36,000 base pairs in human adenoviruses.",
@@ -77,22 +77,22 @@ adenovirus := {
     { id = "genome", text = "The genetic material: a single linear DNA molecule, packed inside the shell with small proteins that help condense it. Drawn here as a loose coil." } ] }
 
 -- ---------------------------------------------------------------- bacteriophage T4
-headY := 95
+headY = 95
 -- coils of DNA inside the head, narrowing towards its two ends as the head does
-spool := [29, 23, 17, 11] |> flatMap (\r -> range 0 230 |> map (\i -> let t = i / 230 in
+spool = [29, 23, 17, 11] |> flatMap (\r -> range 0 230 |> map (\i -> let t = i / 230 in
   let y = headY - 44 + 88 * t in let squeeze = min 1 (1.6 * (1 - abs (y - headY) / 60)) in
   let a = i * 0.9 + r in v3 (r * squeeze * cos a) y (r * squeeze * sin a)))
-sheathRings := range 0 24 |> map (\k -> at (v3 0 (0 - 58 + 3.8 * k) 0) up 1)
-legs := range 0 6 |> flatMap (\k -> let a = k * pi / 3 + 0.3 in
-  base := v3 (20 * cos a) (0 - 66) (20 * sin a)
-  d1 := unit (v3 (0.78 * cos a) (0 - 0.3) (0.78 * sin a))
-  knee := plus base (times 78 d1)
-  d2 := unit (v3 (0.45 * cos a) (0 - 0.9) (0.45 * sin a))
+sheathRings = range 0 24 |> map (\k -> at (v3 0 (0 - 58 + 3.8 * k) 0) up 1)
+legs = range 0 6 |> flatMap (\k -> let a = k * pi / 3 + 0.3 in
+  base = v3 (20 * cos a) (0 - 66) (20 * sin a)
+  d1 = unit (v3 (0.78 * cos a) (0 - 0.3) (0.78 * sin a))
+  knee = plus base (times 78 d1)
+  d2 = unit (v3 (0.45 * cos a) (0 - 0.9) (0.45 * sin a))
   [at base d1 1, at knee d2 1])
-shortFibres := range 0 6 |> map (\k -> let a = k * pi / 3 in at (v3 (14 * cos a) (0 - 70) (14 * sin a)) (unit (v3 (0 - 0.4 * cos a) (0 - 1) (0 - 0.4 * sin a))) 1)
-whiskers := range 0 6 |> map (\k -> let a = k * pi / 3 + 0.5 in at (v3 (8 * cos a) 31 (8 * sin a)) (unit (v3 (cos a) 0.35 (sin a))) 1)
+shortFibres = range 0 6 |> map (\k -> let a = k * pi / 3 in at (v3 (14 * cos a) (0 - 70) (14 * sin a)) (unit (v3 (0 - 0.4 * cos a) (0 - 1) (0 - 0.4 * sin a))) 1)
+whiskers = range 0 6 |> map (\k -> let a = k * pi / 3 + 0.5 in at (v3 (8 * cos a) 31 (8 * sin a)) (unit (v3 (cos a) 0.35 (sin a))) 1)
 
-phage := {
+phage = {
   name = "Bacteriophage T4",
   about = "A virus that infects bacteria (E. coli). It lands on a cell on its tail fibres, its baseplate changes shape, the sheath contracts and drives the inner tube through the cell wall, and the DNA in the head is injected into the cell.",
   facts = "Head about 120 nm long; tail about 93 nm long with its contractile sheath; long tail fibres of two rods of about 80 nm each. Genome: double-stranded DNA of about 172,000 base pairs.",
@@ -118,17 +118,17 @@ phage := {
     { id = "short", text = "Shorter fibres folded under the baseplate. After the long fibres find a cell, they unfold and bind to it firmly, anchoring the baseplate before the sheath contracts." } ] }
 
 -- ---------------------------------------------------------------- influenza A
-fluR := 50
-fluPoints := spread 375
-haSpikes := range 0 375 |> filter (\i -> i % 5 != 0) |> map (\i -> let d = fluPoints[i] in at (times fluR d) d 1)
-naSpikes := range 0 375 |> filter (\i -> i % 5 == 0) |> map (\i -> let d = fluPoints[i] in at (times fluR d) d 1)
-m2 := spread 7 |> map (\d -> let e = unit (plus d (v3 0.31 0.17 0.23)) in at (times (fluR - 1.5) e) e 1)
+fluR = 50
+fluPoints = spread 375
+haSpikes = range 0 375 |> filter (\i -> i % 5 != 0) |> map (\i -> let d = fluPoints[i] in at (times fluR d) d 1)
+naSpikes = range 0 375 |> filter (\i -> i % 5 == 0) |> map (\i -> let d = fluPoints[i] in at (times fluR d) d 1)
+m2 = spread 7 |> map (\d -> let e = unit (plus d (v3 0.31 0.17 0.23)) in at (times (fluR - 1.5) e) e 1)
 -- the eight segments differ in length, so each is a part of its own; they share one id, and so are picked together
-rnpLengths := [62, 58, 54, 50, 46, 42, 38, 34]
-rnpParts := zipWith (\i l -> let a = i * 2 * pi / 7 in let r = if i == 0 then 0 else 13 in
+rnpLengths = [62, 58, 54, 50, 46, 42, 38, 34]
+rnpParts = zipWith (\i l -> let a = i * 2 * pi / 7 in let r = if i == 0 then 0 else 13 in
   part "rnp" "RNA segments (RNPs)" "#7ee0b0" "cylinder" 5.5 l [at (v3 (r * cos a) (40 - l) (r * sin a)) up 1]) (range 0 8) rnpLengths
 
-influenza := {
+influenza = {
   name = "Influenza A virus",
   about = "An enveloped virus: a lipid membrane taken from the cell it budded from, studded with two kinds of spikes, lined with a protein layer, and holding the genome in eight separate pieces.",
   facts = "Mostly spherical, about 80 to 120 nm across (some are long filaments). Genome: eight pieces of single-stranded RNA, about 13,600 nucleotides in all.",
@@ -147,20 +147,20 @@ influenza := {
     { id = "rnp", text = "The genome in eight pieces, each a strand of RNA wrapped in nucleoprotein with its own polymerase. They are packed as one in the middle and seven around it." } ] }
 
 -- ---------------------------------------------------------------- SARS-CoV-2
-covR := 42
-covPoints := spread 26
-spikes := range 0 26 |> map (\i -> let d = covPoints[i] in
-  tilt := unit (plus d (v3 (0.35 * (noise i - 0.5)) (0.35 * (noise (i + 50) - 0.5)) (0.35 * (noise (i + 90) - 0.5))))
+covR = 42
+covPoints = spread 26
+spikes = range 0 26 |> map (\i -> let d = covPoints[i] in
+  tilt = unit (plus d (v3 (0.35 * (noise i - 0.5)) (0.35 * (noise (i + 50) - 0.5)) (0.35 * (noise (i + 90) - 0.5))))
   at (times covR d) tilt 1)
-mDots := spread 340 |> map (\d -> at (times (covR + 0.6) d) d 1)
-eDots := range 0 6 |> map (\i -> let d = unit (plus (nth (spread 6) i) (v3 0.2 0.4 0.1)) in at (times (covR + 0.4) d) d 1)
+mDots = spread 340 |> map (\d -> at (times (covR + 0.6) d) d 1)
+eDots = range 0 6 |> map (\i -> let d = unit (plus (nth (spread 6) i) (v3 0.2 0.4 0.1)) in at (times (covR + 0.4) d) d 1)
 -- the packages lie along a spiral just inside the membrane, so the RNA can run from one to the next
-beads := range 0 26 |> map (\i -> let t = (i + 0.5) / 26 in let y = 1 - 2 * t in let r = sqrt (1 - y * y) in
+beads = range 0 26 |> map (\i -> let t = (i + 0.5) / 26 in let y = 1 - 2 * t in let r = sqrt (1 - y * y) in
   let a = t * 2 * pi * 4.3 in times 28 (v3 (r * cos a) y (r * sin a)))
-beadPath := range 0 260 |> map (\i -> let t = (i + 5) / 270 in let y = 1 - 2 * t in let r = sqrt (1 - y * y) in
+beadPath = range 0 260 |> map (\i -> let t = (i + 5) / 270 in let y = 1 - 2 * t in let r = sqrt (1 - y * y) in
   let a = t * 2 * pi * 4.3 in times 28 (v3 (r * cos a) y (r * sin a)))
 
-coronavirus := {
+coronavirus = {
   name = "SARS-CoV-2 (coronavirus)",
   about = "An enveloped RNA virus. Its crown of spikes gave coronaviruses their name. Inside the membrane, the long RNA genome is wrapped by nucleocapsid protein into small packages, packed like beads on a string.",
   facts = "About 80 nm across inside the membrane; spikes up to about 23 nm long, about 26 per particle on average in one large study. Genome: single-stranded RNA of about 30,000 nucleotides, among the longest of all RNA viruses.",
@@ -180,14 +180,14 @@ coronavirus := {
     { id = "rna", text = "The genome, one long strand of RNA, running from package to package. Drawn here as a thread linking the packages." } ] }
 
 -- ---------------------------------------------------------------- tobacco mosaic virus
-perTurn := 16.333
-rise := 2.3 / perTurn                     -- 2.3 nm per turn of the helix
-segment := 40                             -- the piece shown, in nm (the whole rod is 300 nm)
-subunits := range 0 (round (segment / rise)) |> map (\k -> let a = k * 2 * pi / perTurn in
+perTurn = 16.333
+rise = 2.3 / perTurn                     -- 2.3 nm per turn of the helix
+segment = 40                             -- the piece shown, in nm (the whole rod is 300 nm)
+subunits = range 0 (round (segment / rise)) |> map (\k -> let a = k * 2 * pi / perTurn in
   let d = v3 (cos a) 0 (sin a) in at (plus (times 5.6 d) (v3 0 (k * rise - segment / 2) 0)) d 1)
-helix := range 0 (round (segment / 2.3 * 18)) |> map (\k -> let a = k * 2 * pi / 18 in v3 (4 * cos a) (k * 2.3 / 18 - segment / 2) (4 * sin a))
+helix = range 0 (round (segment / 2.3 * 18)) |> map (\k -> let a = k * 2 * pi / 18 in v3 (4 * cos a) (k * 2.3 / 18 - segment / 2) (4 * sin a))
 
-tmv := {
+tmv = {
   name = "Tobacco mosaic virus",
   about = "A plant virus shaped like a rigid rod: 2130 copies of one coat protein stack in a helix, like bricks in a spiral staircase, around a single strand of RNA. It was the first virus discovered, more than a century ago. Shown is a 40 nm piece of the 300 nm rod.",
   facts = "300 nm long and 18 nm wide, with a 4 nm channel along its axis. Genome: single-stranded RNA of about 6,400 nucleotides, three to each coat protein.",
@@ -200,26 +200,26 @@ tmv := {
     { id = "rna", text = "The genome, a single strand of RNA wound in a helix between the coat proteins, 4 nm from the axis, three nucleotides per protein." },
     { id = "channel", text = "A hollow channel 4 nm wide runs along the axis of the rod." } ] }
 
-viruses := [coronavirus, influenza, adenovirus, phage, tmv]
-virusNamed n := let found = viruses |> filter (\v -> v.name == n) in if length found == 0 then coronavirus else found[0]
+viruses = [coronavirus, influenza, adenovirus, phage, tmv]
+virusNamed n = let found = viruses |> filter (\v -> v.name == n) in if length found == 0 then coronavirus else found[0]
 
 -- ---------------------------------------------------------------- the app
-start := { virus = "SARS-CoV-2 (coronavirus)", selected = "", cut = false }
+start = { virus = "SARS-CoV-2 (coronavirus)", selected = "", cut = false }
 
-labelOf v id := let ps = v.parts |> filter (\p -> p.id == id) in if length ps == 0 then "" else (ps[0]).label
-idOf v label := let ps = v.parts |> filter (\p -> p.label == label) in if length ps == 0 then "" else (ps[0]).id
-noteOf v id := let ns = v.notes |> filter (\n -> n.id == id) in if length ns == 0 then "" else (ns[0]).text
+labelOf v id = let ps = v.parts |> filter (\p -> p.id == id) in if length ps == 0 then "" else (ps[0]).label
+idOf v label = let ps = v.parts |> filter (\p -> p.label == label) in if length ps == 0 then "" else (ps[0]).id
+noteOf v id = let ns = v.notes |> filter (\n -> n.id == id) in if length ns == 0 then "" else (ns[0]).text
 -- each part's label once (the influenza segments are eight parts with one label)
-labels v := v.parts |> map (.label) |> foldl (\seen l -> if any (\o -> o == l) seen then seen else append seen [l]) []
-copies v id := v.parts |> filter (\p -> p.id == id) |> map (\p -> length p.instances) |> sum
+labels v = v.parts |> map (.label) |> foldl (\seen l -> if any (\o -> o == l) seen then seen else append seen [l]) []
+copies v id = v.parts |> filter (\p -> p.id == id) |> map (\p -> length p.instances) |> sum
 
-update msg s := match msg with
+update msg s = match msg with
   | Virus n -> ui.only { s with virus = n, selected = "" }
   | Pick id -> ui.only { s with selected = if id == s.selected then "" else id }
   | Choose label -> ui.only { s with selected = idOf (virusNamed s.virus) label }
   | Cut on -> ui.only { s with cut = on }
 
-view s := let v = virusNamed s.virus in ui.column [
+view s = let v = virusNamed s.virus in ui.column [
   ui.heading "Viruses in 3D",
   ui.choose "Virus" (viruses |> map (.name)) s.virus Virus,
   ui.model { title = v.name, parts = v.parts, selected = s.selected, cut = s.cut } Pick,
@@ -230,4 +230,4 @@ view s := let v = virusNamed s.virus in ui.column [
      ui.note (let n = copies v s.selected in if n > 1 then show n ++ " copies drawn here." else "") ]),
   ui.note "Tap a part to read what it does; tap it again, or the background, to see the whole virus. The models are simplified from published structures; sizes are roughly to scale within each virus." ]
 
-main := ui.program { init = start, start = ui.none, update = update, view = view }
+main = ui.program { init = start, start = ui.none, update = update, view = view }

@@ -29,7 +29,7 @@ n.md("""
 For physics, one event at a time is more natural. `rows` turns the columns into a list of events, and its type follows from the columns' type: each event has an `mu1` and an `mu2` record.
 """)
 n.code("""
-events := rows cols ?
+events = rows cols ?
 """)
 n.md("""
 ## Four-vectors
@@ -37,20 +37,20 @@ n.md("""
 A particle's energy and momentum form a four-vector (E, pₓ, p_y, p_z). Each muon record already is one, with its charge as an extra field. Records of numbers add field by field, so the four-vector of a pair is simply `mu1 + mu2` (the charges add up too, to the pair's total charge). The spacetime product below only needs the four momentum fields, and its inferred type says exactly that, so it works for muons, photons or protons alike.
 """)
 n.code("""
-dot a b := a.e * b.e - a.px * b.px - a.py * b.py - a.pz * b.pz
+dot a b = a.e * b.e - a.px * b.px - a.py * b.py - a.pz * b.pz
 """)
 n.md("""
 The invariant mass is the length of the total four-vector in spacetime: m² = p·p, with the minus signs of special relativity. Taking the square root needs m² ≥ 0. Does it follow?
 """)
 n.code("""
 %proofs
-massOf p := sqrt (dot p p)
+massOf p = sqrt (dot p p)
 """)
 n.md("""
 It does not: a four-vector can be *spacelike*, with m² < 0. A real pair of particles never is, but measured momenta are rounded, and the solver is right not to assume physics it has not been told. So the fact becomes part of `massOf`'s type, `dot p p >= 0` for its four-vector `p`, and it is checked wherever `massOf` is used. How often would that check fail on real data?
 """)
 n.code("""
-squares := map (let p = .mu1 + .mu2 in dot p p) events
+squares = map (let p = .mu1 + .mu2 in dot p p) events
 count (it < 0) squares
 """)
 n.md("""
@@ -58,13 +58,13 @@ We decide explicitly: rounding errors below zero count as zero. `max`'s type say
 """)
 n.code("""
 %proofs
-mass p := sqrt (max 0 (dot p p))
+mass p = sqrt (max 0 (dot p p))
 """)
 n.md("""
 The mass of every event. Inside parentheses, `.mu1` means "this event's `mu1`", so `(mass (.mu1 + .mu2))` is a function of the event, the same as `\\ev -> mass (ev.mu1 + ev.mu2)`:
 """)
 n.code("""
-masses := map (mass (.mu1 + .mu2)) events
+masses = map (mass (.mu1 + .mu2)) events
 """)
 n.md("""
 ## A histogram with logarithmic bins
@@ -74,20 +74,20 @@ The masses span almost three orders of magnitude, so the bins grow by a constant
 n.code("""
 %proofs
 logHistogram : (lo : Num > 0) -> (hi : Num > lo) -> (n : Num >= 1) -> List Num -> List { mass : Num, events : Num, perGeV : Num }
-logHistogram lo hi n xs :=
-  width := log (hi / lo) / n
-  index x := if x > lo then floor (log (x / lo) / width) else -1
+logHistogram lo hi n xs =
+  width = log (hi / lo) / n
+  index x = if x > lo then floor (log (x / lo) / width) else -1
   xs
     |> map index
     |> filter (it >= 0 && it < n)
     |> groupBy (it)
     |> map (
-         a := lo * exp (.key * width)
+         a = lo * exp (.key * width)
          { mass = a * exp (width / 2), events = length .rows, perGeV = length .rows / (a * (exp width - 1)) })
     |> sortBy .mass
 """)
 n.code("""
-spectrum := logHistogram 0.25 150 150 masses
+spectrum = logHistogram 0.25 150 150 masses
 """)
 n.md("""
 ## The spectrum
@@ -95,12 +95,12 @@ n.md("""
 A chart is a list of layers. Each layer names what goes on the axes with accessors (`.mass` is short for `\\b -> b.mass`) and the rows to draw; small functions then add a title, axis labels or log scales. Colours, fonts, grid and tooltips come with good defaults. The peak labels sit just above the highest bin near each known particle.
 """)
 n.code("""
-known := [
+known = [
   { name = "η", mass = 0.548 }, { name = "ω", mass = 0.78 }, { name = "φ", mass = 1.02 },
   { name = "J/ψ", mass = 3.097 }, { name = "ψ′", mass = 3.686 }, { name = "Υ", mass = 9.8 }, { name = "Z", mass = 91.19 } ]
 
-labelHeight p := 1.7 * foldl (\\best b -> if abs (b.mass - p.mass) < 0.05 * p.mass then max best b.perGeV else best) 0 spectrum
-peaks := known |> map { it with +y = labelHeight it } |> filter (.y > 0)
+labelHeight p = 1.7 * foldl (\\best b -> if abs (b.mass - p.mass) < 0.05 * p.mass then max best b.perGeV else best) 0 spectrum
+peaks = known |> map { it with +y = labelHeight it } |> filter (.y > 0)
 
 plot [ steps .mass .perGeV spectrum, labels .mass .y .name peaks ]
   |> titled "Muon pairs at CMS, 2011" "40,000 events · CERN Open Data"
@@ -117,8 +117,8 @@ Zooming in near 10 GeV, the Υ peak splits into three: the bound states of a bot
 n.code("""
 %proofs
 linearHistogram : (lo : Num) -> (hi : Num > lo) -> (n : Num >= 1) -> List Num -> List { mass : Num, events : Num, err : Num }
-linearHistogram lo hi n xs :=
-  width := (hi - lo) / n
+linearHistogram lo hi n xs =
+  width = (hi - lo) / n
   xs
     |> filter (it >= lo && it < hi)
     |> groupBy (floor ((it - lo) / width))
@@ -126,7 +126,7 @@ linearHistogram lo hi n xs :=
     |> sortBy .mass
 """)
 n.code("""
-upsilons := [{ name = "Υ(1S)", mass = 9.460 }, { name = "Υ(2S)", mass = 10.023 }, { name = "Υ(3S)", mass = 10.355 }]
+upsilons = [{ name = "Υ(1S)", mass = 9.460 }, { name = "Υ(2S)", mass = 10.023 }, { name = "Υ(3S)", mass = 10.355 }]
 
 plot [ bars .mass .events (linearHistogram 8.5 11.5 60 masses), rules .mass .name upsilons ]
   |> titled "The Υ family" "muon pairs between 8.5 and 11.5 GeV"
@@ -142,12 +142,12 @@ zEvents <- readCsv "zmumu.csv"
 """)
 n.code("""
 %proofs
-muonMass := 0.10566
-fromDetector mu := {
+muonMass = 0.10566
+fromDetector mu = {
   e = sqrt ((mu.pt * cosh mu.eta) ^ 2 + muonMass ^ 2),
   px = mu.pt * cos mu.phi, py = mu.pt * sin mu.phi, pz = mu.pt * sinh mu.eta }
-zMasses := map (mass (fromDetector .mu1 + fromDetector .mu2)) zEvents
-zBins := linearHistogram 70 110 80 zMasses
+zMasses = map (mass (fromDetector .mu1 + fromDetector .mu2)) zEvents
+zBins = linearHistogram 70 110 80 zMasses
 """)
 n.md("""
 The line shape of a short-lived particle is a relativistic Breit–Wigner curve. Its denominator, (m² − M²)² + M²Γ², must not vanish. A width that is zero or negative is unphysical, so rather than ask every caller to prove the parameters positive, the function handles that case itself; in the other branch the compiler proves the denominator positive and the result non-negative:
@@ -155,9 +155,9 @@ The line shape of a short-lived particle is a relativistic Breit–Wigner curve.
 n.code("""
 %proofs
 breitWigner : Num -> Num -> Num -> Num >= 0
-breitWigner mz width m :=
+breitWigner mz width m =
   if mz > 0 && width > 0 then
-    d := m ^ 2 - mz ^ 2
+    d = m ^ 2 - mz ^ 2
     (mz * width) ^ 2 / (d ^ 2 + (mz * width) ^ 2)
   else 0
 """)
@@ -167,25 +167,25 @@ The detector measures each muon's momentum to about a percent, which blurs the p
 n.code("""
 %proofs
 gaussian : Num -> Num -> Num >= 0
-gaussian sigma t := if sigma > 0 then exp (-(t ^ 2) / (2 * sigma ^ 2)) else 0
+gaussian sigma t = if sigma > 0 then exp (-(t ^ 2) / (2 * sigma ^ 2)) else 0
 
-zWidth := 2.4952
-offsets := linspace (-3) 3 25
-smeared mz sigma m := sum (map (gaussian 1 it * breitWigner mz zWidth (m + it * sigma)) offsets)
+zWidth = 2.4952
+offsets = linspace (-3) 3 25
+smeared mz sigma m = sum (map (gaussian 1 it * breitWigner mz zWidth (m + it * sigma)) offsets)
 """)
 n.md("""
 Below the peak there is a tail: a muon that radiates a photon on its way out loses energy, and the pair's mass comes out low. The simple model has no such tail, so the fit uses the window from 84 to 98 GeV, with a background that may slope. That makes five parameters: M, σ, the normalisation, and the background's level and slope. A list pattern names them. The best values make χ², the weighted squared distance between model and data, as small as possible:
 """)
 n.code("""
-window := zBins |> filter (.mass > 84 && .mass < 98)
-model [mz, sigma, norm, c0, c1] m := norm * smeared mz sigma m + c0 + c1 * (m - 91)
-chi2 p := sum (map (\\b -> (b.events - model p b.mass) ^ 2 / max 1 b.events) window)
+window = zBins |> filter (.mass > 84 && .mass < 98)
+model [mz, sigma, norm, c0, c1] m = norm * smeared mz sigma m + c0 + c1 * (m - 91)
+chi2 p = sum (map (\\b -> (b.events - model p b.mass) ^ 2 / max 1 b.events) window)
 """)
 n.md("""
 `minimize` (from the module `calculus`) walks downhill on χ² from a starting guess (the BFGS method). Which way is downhill comes from χ²'s derivatives with respect to all five parameters, and those are not estimated from nearby values: automatic differentiation computes them exactly, through the sum over the Gaussian, every Breit–Wigner term and the histogram:
 """)
 n.code("""
-fit := minimize chi2 [91, 1.5, 70, 10, 0]
+fit = minimize chi2 [91, 1.5, 70, 10, 0]
 
 markdown (match fit with
   | [mz, sigma, ..rest] -> "**M = " ++ fmt 2 mz ++ " GeV**, detector resolution σ = " ++ fmt 1 sigma ++ " GeV, χ² = " ++ fmt 0 (chi2 fit) ++ " for " ++ show (length window - 5) ++ " degrees of freedom. The world average is M = 91.19 GeV."
@@ -207,8 +207,8 @@ Invariant mass is called invariant because every observer agrees on it. A boost 
 n.code("""
 %proofs
 boost : (beta : -1 < Num < 1) -> { e : Num, px : Num, py : Num, pz : Num } -> { e : Num, px : Num, py : Num, pz : Num }
-boost beta p :=
-  gamma := 1 / sqrt ((1 - beta) * (1 + beta))
+boost beta p =
+  gamma = 1 / sqrt ((1 - beta) * (1 + beta))
   { p with e = gamma * (p.e - beta * p.pz), pz = gamma * (p.pz - beta * p.e) }
 """)
 n.md("""
@@ -216,7 +216,7 @@ The invariance itself is a law about all velocities and all four-vectors. Floati
 """)
 n.code("""
 law massIsInvariant (beta : -1 < Num < 1) (p : { e : Num, px : Num, py : Num, pz : Num }) :
-  gamma2 := 1 / ((1 - beta) * (1 + beta))
+  gamma2 = 1 / ((1 - beta) * (1 + beta))
   abs (dot (boost beta p) (boost beta p) - dot p p) <= 1e-9 * gamma2 * (1 + p.e ^ 2 + p.px ^ 2 + p.py ^ 2 + p.pz ^ 2)
 
 law gammaAtLeastOne (beta : -1 < Num < 1) :

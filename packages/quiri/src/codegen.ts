@@ -153,7 +153,7 @@ class Ctx {
     return `$rt.st.l(${JSON.stringify(this.steps!.cell)},${at?.line ?? 0},${this.locals()})`;
   }
   /** recorded tracing: e with each step of its chain recording its value (chainSteps), else e as it is */
-  /** outer false: a definition's value (x := …, let x = …): its last step is the value the name shows at the next
+  /** outer false: a definition's value (x = …, let x = …): its last step is the value the name shows at the next
    *  stop, so it is not a stop of its own */
   traced(e: Expr, outer = true): string {
     if (!this.steps) return gen(e, this);
@@ -2087,7 +2087,7 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
         const env = [...c.env];
         return { body: `${destructure(env)}const ${self}=${expr};return ${self}`, env };
       }
-      expr = c.traced(it.body, false); // x := …: the steps of its value, when tracing (its name shows the last)
+      expr = c.traced(it.body, false); // x = …: the steps of its value, when tracing (its name shows the last)
       break;
     }
     case 'bind':
@@ -2102,7 +2102,7 @@ export function genItem(it: Item, g: GenEnv = {}): GenResult | undefined {
 }
 
 // ---------------------------------------------------------------- calls of itself in tail position, as a loop
-// f n acc := if n == 0 then acc else f (n - 1) (acc + n): the call of f is the last thing f does, so instead of
+// f n acc = if n == 0 then acc else f (n - 1) (acc + n): the call of f is the last thing f does, so instead of
 // calling it (one stack frame per step, a stack overflow after some thousands) the parameters get the new
 // values and the body runs again. Each round copies them into constants, so a function made in one round keeps
 // the values it saw. Tail positions: the branches of if and match, the body of let, an annotated expression.

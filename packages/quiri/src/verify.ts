@@ -686,7 +686,7 @@ export class Verifier {
     let eq = pure ? this.exprOf(t, lift, budget) : undefined;
     let boolEq: Expr | undefined;
     if (!eq && pure) {
-      // a small predicate: positive x := x > 0
+      // a small predicate: positive x = x > 0
       const f = this.formula(it.body, { env: inner.env, facts: [] }, false);
       boolEq = f.k === 'prop' ? undefined : this.exprOfF(f, lift, { n: 0, max: 11 });
       if (boolEq) this.inline.set(it.name, { params: names, body: it.body });
@@ -701,14 +701,14 @@ export class Verifier {
       });
       preds[i] = preds[i] ? ({ k: 'bin', op: '&&', l: preds[i]!, r: p, at } as Expr) : p;
     }
-    // shown as written when the body is a plain formula (mid a b := (a + b) / 2), else in the solver's form
+    // shown as written when the body is a plain formula (mid a b = (a + b) / 2), else in the solver's form
     const src = eq || boolEq ? plainFormula(it.body) : undefined;
     if (src && eq) eq = src;
     else if (src && boolEq) boolEq = src;
-    // only a formula is worth an equation: a body that is just a call (h x := ratio 1 x) says it already
+    // only a formula is worth an equation: a body that is just a call (h x = ratio 1 x) says it already
     const formula = (x?: Expr) =>
       !!x && (x.k === 'neg' || (x.k === 'bin' && x.op !== '++' && x.op !== '|>' && x.op !== '>>'));
-    if (!formula(eq) && !(eq?.k === 'app' && this.hooks.numResult?.(it.name))) eq = undefined; // clamp lo hi x := max lo (min hi x) is worth it too
+    if (!formula(eq) && !(eq?.k === 'app' && this.hooks.numResult?.(it.name))) eq = undefined; // clamp lo hi x = max lo (min hi x) is worth it too
     if (!formula(boolEq)) {
       if (boolEq) this.inline.delete(it.name);
       boolEq = undefined;

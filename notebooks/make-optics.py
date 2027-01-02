@@ -26,8 +26,8 @@ n.md("""
 Loaded by column: one list per Arrow column, nested like the structs. For one event at a time, `rows` turns it into a list of records:
 """)
 n.code("""
-events := rows zEvents
-ev := match events with | [e, ..rest] -> e
+events = rows zEvents
+ev = match events with | [e, ..rest] -> e
 """)
 n.md("""
 ## Lenses
@@ -35,7 +35,7 @@ n.md("""
 `lens .mu1.pt` is the path to the first muon's transverse momentum. `view` reads through it, `set` replaces, `over` transforms; nothing is modified in place, each returns a new record:
 """)
 n.code("""
-pt := lens .mu1.pt ?
+pt = lens .mu1.pt ?
 { read = view pt ev, replaced = view pt (set pt 50 ev), doubled = view pt (over pt (2 * it) ev) }
 """)
 n.md("""
@@ -61,10 +61,10 @@ n.md("""
 `both` joins two paths into one that points at both muons; `>>` composes, so `muons >> lens .pt` reaches both momenta. `every` steps into every element of a list, and `filtered` keeps only the targets that pass a test (here a row expression, the muon's charge):
 """)
 n.code("""
-muons := both (lens .mu1) (lens .mu2) ?
+muons = both (lens .mu1) (lens .mu2) ?
 
-momenta := every >> muons >> lens .pt
-positive := every >> muons >> filtered (.q > 0) >> lens .pt
+momenta = every >> muons >> lens .pt
+positive = every >> muons >> filtered (.q > 0) >> lens .pt
 
 { inFirstEvent = listOf (muons >> lens .pt) ev, allMuons = length (listOf momenta events), positiveMuons = length (listOf positive events) }
 """)
@@ -76,24 +76,24 @@ A lens points at exactly one thing, a traversal at any number. The type records 
 The particles notebook fitted the Z peak at M = 90.90 GeV, 0.32 % below the world average of 91.19 GeV: the 2011 momentum calibration was slightly off. A calibration multiplies every muon's transverse momentum by a common factor. With a traversal that is one line, whatever the nesting:
 """)
 n.code("""
-scale := 91.1876 / 90.90
-calibrated := over momenta (it * scale) events
+scale = 91.1876 / 90.90
+calibrated = over momenta (it * scale) events
 """)
 n.md("""
 To see the effect, the pair masses before and after (the four-vector functions are the ones from the particles notebook):
 """)
 n.code("""
 %proofs
-muonMass := 0.10566
-fourVector mu := {
+muonMass = 0.10566
+fourVector mu = {
   e = sqrt ((mu.pt * cosh mu.eta) ^ 2 + muonMass ^ 2),
   px = mu.pt * cos mu.phi, py = mu.pt * sin mu.phi, pz = mu.pt * sinh mu.eta }
-plus a b := { e = a.e + b.e, px = a.px + b.px, py = a.py + b.py, pz = a.pz + b.pz }
-pairMass ev := let p = plus (fourVector ev.mu1) (fourVector ev.mu2) in sqrt (max 0 (p.e ^ 2 - p.px ^ 2 - p.py ^ 2 - p.pz ^ 2))
+plus a b = { e = a.e + b.e, px = a.px + b.px, py = a.py + b.py, pz = a.pz + b.pz }
+pairMass ev = let p = plus (fourVector ev.mu1) (fourVector ev.mu2) in sqrt (max 0 (p.e ^ 2 - p.px ^ 2 - p.py ^ 2 - p.pz ^ 2))
 """)
 n.code("""
-before := map pairMass events
-after := map pairMass calibrated
+before = map pairMass events
+after = map pairMass calibrated
 
 -- the compiler cannot know a median is non-zero, so the division below is checked when it runs
 markdown ("Median pair mass: " ++ fmt 3 (median before) ++ " GeV before, " ++ fmt 3 (median after) ++ " GeV after, a ratio of " ++ fmt 5 (median after / median before)
@@ -103,7 +103,7 @@ n.md("""
 With both momenta multiplied by s, every pair mass grows by s as well (exactly, apart from the muon's tiny rest mass), so the whole peak moves onto the world average:
 """)
 n.code("""
-bins ms := ms |> filter (it >= 80 && it < 100) |> groupBy (floor (it * 2) / 2) |> map ({ mass = .key + 0.25, events = length .rows }) |> sortBy .mass
+bins ms = ms |> filter (it >= 80 && it < 100) |> groupBy (floor (it * 2) / 2) |> map ({ mass = .key + 0.25, events = length .rows }) |> sortBy .mass
 
 plot [ steps .mass .events (bins before) |> named "measured",
        steps .mass .events (bins after) |> named "calibrated",
@@ -117,7 +117,7 @@ n.md("""
 Optics do not care whether the data are rows or columns. On the column form, `muons >> lens .pt` points at two whole columns, so the calibration maps over two lists instead of copying 10,583 records. The results are identical:
 """)
 n.code("""
-calibratedColumns := over (muons >> lens .pt) (map (it * scale)) zEvents
+calibratedColumns = over (muons >> lens .pt) (map (it * scale)) zEvents
 rows calibratedColumns == calibrated
 """)
 n.md("""
@@ -140,7 +140,7 @@ For JavaScript libraries that speak Arrow (Arquero, DuckDB-Wasm, Perspective), `
 `some` points at the value inside `Some` and at nothing in `None`, so updates skip missing results without a `match`:
 """)
 n.code("""
-fits := [Some { mass = 90.90, width = 2.50 }, None, Some { mass = 90.86, width = 2.47 }]
+fits = [Some { mass = 90.90, width = 2.50 }, None, Some { mass = 90.86, width = 2.47 }]
 { masses = listOf (every >> some >> lens .mass) fits, corrected = listOf (every >> some >> lens .mass) (over (every >> some >> lens .mass) (it * scale) fits) }
 """)
 n.md("""

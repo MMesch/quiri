@@ -8,112 +8,112 @@ module maths (gamma, lgamma, digamma, beta, erf, erfc, factorial, choose, gcd, l
 
 -- the gamma function: gamma n is (n - 1)! for whole n, and it goes between them (Lanczos, about 15 digits)
 gamma : Num -> Num
-gamma x := primGamma x
+gamma x = primGamma x
 
 -- the logarithm of gamma, for large arguments where gamma itself overflows
 lgamma : (Num > 0) -> Num
-lgamma x := primLgamma x
+lgamma x = primLgamma x
 
 -- the derivative of lgamma
 digamma : Num -> Num
-digamma x := primDigamma x
+digamma x = primDigamma x
 
 -- the beta function, gamma a * gamma b / gamma (a + b)
 beta : (Num > 0) -> (Num > 0) -> Num > 0
-beta a b := primBeta a b
+beta a b = primBeta a b
 
 -- the error function: the probability that a normal value is within x times √2 of its mean
 erf : Num -> Num where it >= 0 - 1 && it <= 1
-erf x := primErf x
+erf x = primErf x
 
 -- 1 - erf x, accurate also where it is tiny (the tail of a normal distribution)
 erfc : Num -> Num where it >= 0 && it <= 2
-erfc x := primErfc x
+erfc x = primErfc x
 
 -- n! (1 * 2 * … * n), exactly for whole n up to 170; gamma (n + 1) in between
 factorial : (Num >= 0) -> Num >= 1
-factorial x := primFactorial x
+factorial x = primFactorial x
 
 -- the number of ways to choose k things from n (the binomial coefficient)
 choose : (Num >= 0) -> (Num >= 0) -> Num >= 0
-choose n k := primChoose n k
+choose n k = primChoose n k
 
 -- the greatest common divisor of two whole numbers
 gcd : Num -> Num -> Num >= 0
-gcd a b := primGcd a b
+gcd a b = primGcd a b
 
 -- the least common multiple of two whole numbers
 lcm : Num -> Num -> Num >= 0
-lcm a b := primLcm a b
+lcm a b = primLcm a b
 
 -- log (1 + x), accurate for x near 0
 log1p : (x : Num where x > 0 - 1) -> Num
-log1p x := primLog1p x
+log1p x = primLog1p x
 
 -- exp x - 1, accurate for x near 0
 expm1 : Num -> Num where it > 0 - 1
-expm1 x := primExpm1 x
+expm1 x = primExpm1 x
 
 -- the logarithm to base 2
 log2 : (Num > 0) -> Num
-log2 x := primLog2 x
+log2 x = primLog2 x
 
 -- the cube root (its units are the cube root of the units: m^3 to m)
 cbrt : Num<u^3> -> Num<u>
-cbrt x := primCbrt x
+cbrt x = primCbrt x
 
 -- the inverse of sinh
 asinh : Num -> Num
-asinh x := primAsinh x
+asinh x = primAsinh x
 
 -- the inverse of cosh (from 1 on)
 acosh : (Num >= 1) -> Num >= 0
-acosh x := primAcosh x
+acosh x = primAcosh x
 
 -- the inverse of tanh (between -1 and 1)
 atanh : (x : Num where x > 0 - 1 && x < 1) -> Num
-atanh x := primAtanh x
+atanh x = primAtanh x
 
 -- the length of the hypotenuse, sqrt (a^2 + b^2), without overflow
 hypot : Num<u> -> Num<u> -> Num<u> >= 0
-hypot a b := primHypot a b
+hypot a b = primHypot a b
 
 -- clamp lo hi x: x kept between lo and hi
 clamp : (lo : Num<u>) -> (hi : Num<u> where hi >= lo) -> Num<u> -> Num<u> where it >= lo && it <= hi
-clamp lo hi x := primClamp lo hi x
+clamp lo hi x = primClamp lo hi x
 
 -- lerp a b t: from a (t = 0) to b (t = 1) in a straight line
 lerp : Num<u> -> Num<u> -> Num -> Num<u>
-lerp a b t := primLerp a b t
+lerp a b t = primLerp a b t
 
 -- mod a b: the remainder, between 0 and b also for negative a (mod (0 - 7) 3 is 2)
 mod : (a : Num<u>) -> (b : Num<u> where b > 0) -> Num<u> where it >= 0 && it < b
-mod a b := primMod a b
+mod a b = primMod a b
 
 -- -1, 0 or 1
 sign : Num<u> -> Num where it >= 0 - 1 && it <= 1
-sign x := primSign x
+sign x = primSign x
 
 -- the whole part, towards 0
 trunc : Num -> Num
-trunc x := primTrunc x
+trunc x = primTrunc x
 
 -- the part after the point, x - floor x (between 0 and 1)
 frac : Num -> Num where it >= 0 && it < 1
-frac x := primFrac x
+frac x = primFrac x
 
 -- degrees to radians
 radians : Num -> Num
-radians x := primRadians x
+radians x = primRadians x
 
 -- radians to degrees
 degrees : Num -> Num
-degrees x := primDegrees x
+degrees x = primDegrees x
 
 -- 2 pi, a full turn in radians
 tau : Num where it > 6.28 && it < 6.29
-tau := primTau
+tau = primTau
 
 -- Euler's number, exp 1
 e : Num where it > 2.71 && it < 2.72
-e := primE
+e = primE

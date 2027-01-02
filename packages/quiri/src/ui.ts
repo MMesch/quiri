@@ -5,11 +5,11 @@
 //   view    the state gives what to draw: Html m, whose controls send messages of type m
 //
 //   type Msg = Pick Str | SetMass Num<g>
-//   update msg s := match msg
+//   update msg s = match msg
 //     Pick x    -> { s with species = x }
 //     SetMass x -> { s with minMass = x }
-//   view s := ui.page "Penguins" [ui.choose "Species" names s.species Pick, …] [ui.chart […]]
-//   main := ui.app { init = start, update = update, view = view }
+//   view s = ui.page "Penguins" [ui.choose "Species" names s.species Pick, …] [ui.chart […]]
+//   main = ui.app { init = start, update = update, view = view }
 //
 // The state and the messages are ordinary typed values, so update can be tested, given laws and
 // explained with %why like any function; only the drawing is not quiri's (React draws it: ui-render.ts).

@@ -249,7 +249,7 @@ export function knownLine(known: string[] | undefined, indent: string): string {
   return known?.length ? `\n${indent}it knew: ${known.join('; ')}` : '';
 }
 
-/** A definition `name := slider lo hi v` with plain numbers: shown as a slider bound to the name (BIND_MIME) */
+/** A definition `name = slider lo hi v` with plain numbers: shown as a slider bound to the name (BIND_MIME) */
 function sliderOf(it: Extract<Item, { k: 'def' }>): { min: number; max: number; value: number } | undefined {
   if (it.params.length) return undefined;
   const num = (e: Expr): number | undefined =>
@@ -747,7 +747,7 @@ export class Session {
       const items: [Item, string, number, 0 | 1 | 2][] = [];
       const t0 = performance.now();
       for (const [line0, text] of splitItems(code)) {
-        const marks = questionMarks(text); // xs := [1, 2, 3] ?   shows the type of this one definition; ?? its value too
+        const marks = questionMarks(text); // xs = [1, 2, 3] ?   shows the type of this one definition; ?? its value too
         const src = marks ? withoutQuestion(text) : text;
         items.push([parseItem(src, line0), src, line0, marks]);
       }
@@ -1009,7 +1009,7 @@ export class Session {
       if (it.k === 'bind') this.memo.forget(it.name);
     }
     if (src && out !== SILENT) this.why.record(it, src); // the notebook's own names, not the prelude's
-    // t := slider 0 9 3: a slider bound to the name (jupyter's bind renderer writes its number back into the cell)
+    // t = slider 0 9 3: a slider bound to the name (jupyter's bind renderer writes its number back into the cell)
     if (it.k === 'def' && out !== SILENT && this.current && !this.definedAt.has('slider')) {
       const b = sliderOf(it);
       if (b) out.display({ [BIND_MIME]: { name: it.name, ...b }, 'text/plain': `${it.name} = ${b.value}` });
@@ -1048,7 +1048,7 @@ export class Session {
       if (spy && typeof value !== 'function') {
         const b = this.rt.bundle(value, this.unitTree(res.scheme!.type));
         if (b) out.display(b);
-      } // x := … ??  shows its value
+      } // x = … ??  shows its value
       this.hint(it, src, value, res.scheme!.type);
     } else if (it.k === 'bind') {
       let t = prune(res.type!);

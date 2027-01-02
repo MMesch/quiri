@@ -14,7 +14,7 @@ const run = async (s, code) => {
 
 test('complex numbers: literals, arithmetic, parts, display', async () => {
   const s = await newSession();
-  await run(s, 'z := 3 + 4i');
+  await run(s, 'z = 3 + 4i');
   assert.equal(await run(s, 'z * z'), '-7 + 24i');
   assert.equal(await run(s, 'abs z'), '5');
   assert.equal(await run(s, 'conj z / z'), '-0.28 - 0.96i');
@@ -28,7 +28,7 @@ test('complex numbers: literals, arithmetic, parts, display', async () => {
 test('complex numbers carry units', async () => {
   const s = await newSession();
   assert.match(
-    await run(s, 'import units (*)\nw := (2 + 1i) * meter\nw * w ?'),
+    await run(s, 'import units (*)\nw = (2 + 1i) * meter\nw * w ?'),
     /w \* w : Complex<m\^2> \| \(3 \+ 4i\) m\^2/
   );
   assert.match(await run(s, 'w + 1'), /the units m and 1 \(no units\) differ/);
@@ -37,13 +37,13 @@ test('complex numbers carry units', async () => {
 
 test('complex vectors and matrices: scaling, dot conjugates, products', async () => {
   const s = await newSession();
-  await run(s, 'import linalg (*)\nh := matrix [[1, 2], [2, 1]]\nv := vec [1i, toComplex 1]');
+  await run(s, 'import linalg (*)\nh = matrix [[1, 2], [2, 1]]\nv = vec [1i, toComplex 1]');
   assert.match(await run(s, 'mulVec h v ?'), /Vec 2 Complex \| \[\(2 \+ 1i\), \(1 \+ 2i\)\]/);
   assert.equal(await run(s, 'dot v v'), '2 + 0i');
   assert.equal(await run(s, 'norm v'), '1.41421');
   assert.match(await run(s, '2i * v ?'), /Vec 2 Complex/);
   assert.match(await run(s, 'dot (vec [1, 0]) v ?'), /Complex \| 1i/);
-  assert.match(await run(s, 'f : Vec k Complex -> Vec k Num\nf w := vmap (\\z -> abs z ^ 2) w\nf v'), /\[1, 1\]/);
+  assert.match(await run(s, 'f : Vec k Complex -> Vec k Num\nf w = vmap (\\z -> abs z ^ 2) w\nf v'), /\[1, 1\]/);
 });
 
 test('complex numbers: laws on random values, derivatives through them', async () => {
@@ -88,5 +88,5 @@ test('x as unit: shown in a chosen unit, checked, for showing only', async () =>
   assert.equal(await run(s, '{ e = 13.6 * eV as eV, n = 2 }'), '{ e = 13.6 eV, n = 2 }');
   assert.equal(await run(s, '[1 * eV, 2 * eV] as eV'), '[1, 2] eV');
   assert.match(await run(s, '1 * km as second'), /right of 'as'.*the units m and s differ/);
-  assert.match(await run(s, 'x := 5 * km as km\nx + 1'), /for showing only: compute with the quantity itself/);
+  assert.match(await run(s, 'x = 5 * km as km\nx + 1'), /for showing only: compute with the quantity itself/);
 });

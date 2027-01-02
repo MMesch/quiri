@@ -29,7 +29,7 @@ The messages are a type of their own, one constructor for each thing the person 
 n.code("""
 type Msg = Add Num | Reset
 
-update msg n := match msg with
+update msg n = match msg with
   | Add k -> n + k
   | Reset -> 0
 """)
@@ -37,11 +37,11 @@ n.md("""
 The view is built from functions in `ui`. A control takes the message to send: `ui.button "+1" (Add 1)` sends `Add 1` when tapped, and `ui.slider` sends a message made from the value it is moved to, so it takes a function from a number to a message (`Add` is one). The types check that every control sends a `Msg`.
 """)
 n.code("""
-view n := ui.card "Counter"
+view n = ui.card "Counter"
   [ ui.stat "The count" n,
     ui.row [ui.button "+1" (Add 1), ui.button "+10" (Add 10), ui.button "Reset" Reset] ]
 
-counter := ui.app { init = 0, update = update, view = view }
+counter = ui.app { init = 0, update = update, view = view }
 counter
 """)
 n.md("""
@@ -59,13 +59,13 @@ A bigger app: the Palmer penguins, filtered by island, species and body mass, wi
 """)
 n.code("""
 all <- readCsv "penguins.csv"
-penguins := all |> filter (not (isNaN .bill_length_mm || isNaN .body_mass_g))
+penguins = all |> filter (not (isNaN .bill_length_mm || isNaN .body_mass_g))
 
 type Choice = Island Str | Species Str | MinMass Num | Across Str | Up Str | Rows Bool
 
-start := { island = "All", species = "All", minMass = 2.5, x = "Bill length", y = "Flipper length", rows = false }
+start = { island = "All", species = "All", minMass = 2.5, x = "Bill length", y = "Flipper length", rows = false }
 
-choose msg s := match msg with
+choose msg s = match msg with
   | Island v  -> { s with island = v }
   | Species v -> { s with species = v }
   | MinMass v -> { s with minMass = v }
@@ -77,23 +77,23 @@ n.md("""
 The measurement a name stands for, the penguins that pass the filters, and the straight line that fits best. `fit` returns `None` when there are too few penguins: `correlation` and `sd` need at least two values, and the types say so, so the app has to decide what to show then.
 """)
 n.code("""
-measures := ["Bill length", "Bill depth", "Flipper length", "Body mass"]
+measures = ["Bill length", "Bill depth", "Flipper length", "Body mass"]
 
-pick name p := match name with
+pick name p = match name with
   | "Bill length"    -> p.bill_length_mm
   | "Bill depth"     -> p.bill_depth_mm
   | "Flipper length" -> p.flipper_length_mm
   | _                -> p.body_mass_g / 1000
 
-unitOf name := if name == "Body mass" then "kg" else "mm"
+unitOf name = if name == "Body mass" then "kg" else "mm"
 
-matches choice v := choice == "All" || choice == v
+matches choice v = choice == "All" || choice == v
 
-chosen s := penguins |> filter (matches s.island .island && matches s.species .species && .body_mass_g / 1000 >= s.minMass)
+chosen s = penguins |> filter (matches s.island .island && matches s.species .species && .body_mass_g / 1000 >= s.minMass)
 
-fit xs ys :=
+fit xs ys =
   if length xs > 1 && length ys == length xs then
-    b := correlation xs ys * sd ys / sd xs
+    b = correlation xs ys * sd ys / sd xs
     Some { a = mean ys - b * mean xs, b = b, r = correlation xs ys }
   else None
 """)
@@ -101,16 +101,16 @@ n.md("""
 The view: controls at the side (on a phone they fold under a "Controls" bar), numbers and charts in the middle.
 """)
 n.code("""
-explore s :=
-  ps := chosen s
-  xs := map (pick s.x) ps
-  ys := map (pick s.y) ps
-  dots := chart.pointsBy (pick s.x) (pick s.y) (.species) ps
-  numbers := match fit xs ys with
+explore s =
+  ps = chosen s
+  xs = map (pick s.x) ps
+  ys = map (pick s.y) ps
+  dots = chart.pointsBy (pick s.x) (pick s.y) (.species) ps
+  numbers = match fit xs ys with
     | Some f -> [ ui.stat "Penguins" (length ps), ui.stat "Correlation" (fmt 2 f.r),
                   ui.stat ("Slope (" ++ unitOf s.y ++ " per " ++ unitOf s.x ++ ")") (fmt 2 f.b) ]
     | None   -> [ ui.stat "Penguins" (length ps), ui.note "Too few penguins to fit a line." ]
-  lines := match fit xs ys with
+  lines = match fit xs ys with
     | Some f -> [dots, chart.curve (f.a + f.b * it) (minimum xs) (maximum xs)]
     | None   -> [dots]
   ui.page "Palmer penguins"
@@ -126,7 +126,7 @@ explore s :=
           [ ui.view (chart.plot lines |> chart.xLabel (s.x ++ " (" ++ unitOf s.x ++ ")") |> chart.yLabel (s.y ++ " (" ++ unitOf s.y ++ ")")) ] ],
       if s.rows then [ui.table ps] else [] ])
 
-explorer := ui.app { init = start, update = choose, view = explore }
+explorer = ui.app { init = start, update = choose, view = explore }
 explorer
 """)
 n.md("""
@@ -142,13 +142,13 @@ So far update only computed the next state. An app also needs things that are no
 n.code("""
 type Roll = RollDice | Rolled Num | Auto Bool | Tick
 
-roll msg s := match msg with
+roll msg s = match msg with
   | RollDice -> { state = s, cmd = ui.random Rolled }
   | Rolled r -> ui.only { s with die = 1 + floor (6 * r), rolls = s.rolls + 1 }
   | Auto on  -> { state = { s with auto = on }, cmd = if on then ui.after (1 * second) Tick else ui.none }
   | Tick     -> if s.auto then { state = s, cmd = ui.batch [ui.random Rolled, ui.after (1 * second) Tick] } else ui.only s
 
-dice := ui.program {
+dice = ui.program {
   init = { die = 1, rolls = 0, auto = false },
   start = ui.none,
   update = roll,
@@ -197,6 +197,6 @@ quiri check analysis.qi          check types, units, proofs and laws; print only
 quiri build penguins.qi          make a web page of the program's app
 ```
 
-`quiri build` shows the program's `main`, so a program for it ends with `main := ui.app { … }`. The page compiles the program in the browser, reads its data files from the same folder, and needs no server of its own. A program can be split into files: `import measures` reads `measures.qi` next to it, and its names are then `measures.pick` and so on, like a library module's.
+`quiri build` shows the program's `main`, so a program for it ends with `main = ui.app { … }`. The page compiles the program in the browser, reads its data files from the same folder, and needs no server of its own. A program can be split into files: `import measures` reads `measures.qi` next to it, and its names are then `measures.pick` and so on, like a library module's.
 """)
 print(n.write(sys.argv[1]), 'cells')

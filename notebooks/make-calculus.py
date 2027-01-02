@@ -23,8 +23,8 @@ n.md(r"""
 The usual way to get a derivative numerically is to nudge the input a little and see how the output moves. That gives an approximation, with an error that depends on the size of the nudge. `derivative` gives the exact slope. The cube's slope at 2 is 12; here is how far each answer is from it:
 """)
 n.code(r"""
-cube x := x ^ 3
-nudge := 0.00000001
+cube x = x ^ 3
+nudge = 0.00000001
 [derivative cube 2 - 12, (cube (2 + nudge) - cube 2) / nudge - 12]
 """)
 n.md(r"""
@@ -33,11 +33,11 @@ n.md(r"""
 A stone falls from 100 m. Its height is in metres, time in seconds. The derivative of height with respect to time is a speed, in metres per second, and the type says so, because `derivative` has the type `(Num<u> -> Num<v>) -> Num<u> -> Num<v/u>`. Taking the derivative twice gives an acceleration:
 """)
 n.code(r"""
-g := 9.81 * meter / second ^ 2
-height t := 100 * meter - g * t ^ 2 / 2
+g = 9.81 * meter / second ^ 2
+height t = 100 * meter - g * t ^ 2 / 2
 
-speed t := derivative height t ?
-acceleration t := derivative (derivative height) t ?
+speed t = derivative height t ?
+acceleration t = derivative (derivative height) t ?
 { speed = speed (2 * second), acceleration = acceleration (2 * second) }
 """)
 n.md(r"""
@@ -54,9 +54,9 @@ The `ε` part, 12, is the derivative at 2, and nothing was approximated: the ter
 These "dual numbers" are easy to write in quiri as records, which shows there is no magic:
 """)
 n.code(r"""
-dual v d := { v = v, d = d }
-times x y := dual (x.v * y.v) (x.v * y.d + x.d * y.v)
-dualCube x := times x (times x x)
+dual v d = { v = v, d = d }
+times x y = dual (x.v * y.v) (x.v * y.d + x.d * y.v)
+dualCube x = times x (times x x)
 dualCube (dual 2 1)
 """)
 n.md(r"""
@@ -85,7 +85,7 @@ Newton's method finds where a function is zero: from a guess `x`, it jumps to wh
 `iterate` makes the endless sequence of guesses, a **lazy sequence**: it is computed only as far as something asks. `settle` asks until two guesses in a row differ by less than a tolerance. Neither needs a made-up step limit:
 """)
 n.code(r"""
-newton f x0 := iterate (it - f it / derivative f it) x0 |> settle 0.000000000001
+newton f x0 = iterate (it - f it / derivative f it) x0 |> settle 0.000000000001
 
 newton (it ^ 2 - 2) 1
 """)
@@ -95,7 +95,7 @@ That is √2. The note is honest: nothing proves the tangent is never flat, so t
 The same few lines solve Kepler's equation, which gives a planet's position along its orbit at a given time. For an orbit of eccentricity `e`, the "eccentric anomaly" `E` satisfies `E - e sin E = M`, where `M` grows evenly with time. For Earth's orbit (e = 0.0167), one radian after perihelion:
 """)
 n.code(r"""
-kepler e m := newton (it - e * sin it - m) m
+kepler e m = newton (it - e * sin it - m) m
 kepler 0.0167 1.0
 """)
 n.md(r"""
@@ -104,7 +104,7 @@ n.md(r"""
 The number e is the sum 1 + 1 + 1/2 + 1/6 + 1/24 + …, each term the previous one divided by the next whole number. As a lazy sequence: the terms, their running sums (`scanSeq`), and the first sum that no longer changes:
 """)
 n.code(r"""
-terms := iterate ({ k = .k + 1, term = .term / (.k + 1) }) { k = 0, term = 1 }
+terms = iterate ({ k = .k + 1, term = .term / (.k + 1) }) { k = 0, term = 1 }
 terms |> mapSeq .term |> scanSeq (+) 0 |> settle 0.000000000000001
 """)
 
@@ -115,9 +115,9 @@ How does a penguin's mass depend on its flipper length? A straight line through 
 """)
 n.code(r"""
 penguins <- readCsv "penguins.csv"
-birds := filter (not (isNaN .flipper_length_mm || isNaN .body_mass_g)) penguins
+birds = filter (not (isNaN .flipper_length_mm || isNaN .body_mass_g)) penguins
 
-loss line := match line with
+loss line = match line with
   | [a, b] -> mean (map ((.body_mass_g - (a + b * (.flipper_length_mm - 200))) ^ 2) birds)
   | _ -> 0
 """)
@@ -125,7 +125,7 @@ n.md(r"""
 `minimize` walks downhill from a starting line, using the exact gradient of the loss to choose each step (the BFGS method, which also learns the curvature as it goes). The gradient comes from **reverse mode**: one run of `loss` records each operation, and one pass back over that record gives the slope in every direction at once, however many numbers the line has:
 """)
 n.code(r"""
-best := minimize loss [4000, 0]
+best = minimize loss [4000, 0]
 best
 """)
 n.md(r"""

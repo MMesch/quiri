@@ -34,7 +34,7 @@ const result = await b.eval(`(async () => {
   const out = { features: info.supported_features, debugger: info.debugger };
   out.init = (await dap('initialize', { clientID: 't', adapterID: 'quiri' })).body.supportsInlineValues;
   out.attach = (await dap('attach')).success;
-  const code = 'da := 2\\ndb := da * 10\\ndc := db + 1';
+  const code = 'da = 2\\ndb = da * 10\\ndc = db + 1';
   const path = (await dap('dumpCell', { code })).body.sourcePath;
   out.bp = (await dap('setBreakpoints', { source: { path }, breakpoints: [{ line: 2 }] })).body.breakpoints[0].verified;
   await dap('configurationDone');

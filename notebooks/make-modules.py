@@ -12,19 +12,19 @@ module sorted (Sorted, fromList, merge, toList)
 type Sorted a = Sorted (List a)
 
 -- a helper: not in the module line, so only this file sees it
-ordered xs := sortBy (\\x -> x) xs
+ordered xs = sortBy (\\x -> x) xs
 
 -- a list, sorted
 fromList : List Num -> Sorted Num
-fromList xs := Sorted (ordered xs)
+fromList xs = Sorted (ordered xs)
 
 -- two sorted lists as one
 merge : Sorted Num -> Sorted Num -> Sorted Num
-merge (Sorted xs) (Sorted ys) := Sorted (ordered (append xs ys))
+merge (Sorted xs) (Sorted ys) = Sorted (ordered (append xs ys))
 
 -- the elements, smallest first
 toList : Sorted a -> List a
-toList (Sorted xs) := xs
+toList (Sorted xs) = xs
 """
 
 n = NB()
@@ -47,8 +47,8 @@ n.code("""
 import sorted ?
 """)
 n.code("""
-a := sorted.fromList [5, 1, 4]
-b := sorted.fromList [3, 2]
+a = sorted.fromList [5, 1, 4]
+b = sorted.fromList [3, 2]
 sorted.toList (sorted.merge a b)
 """)
 n.md("""
@@ -66,7 +66,7 @@ So the only way to get a `Sorted` value is `fromList` or `merge`, and both give 
 """)
 n.code("""
 smallest : sorted.Sorted Num -> List Num
-smallest s := take 3 (sorted.toList s)
+smallest s = take 3 (sorted.toList s)
 
 smallest (sorted.merge a b)
 """)
@@ -83,7 +83,7 @@ n.code("""
 import sorted (Sorted, fromList, toList)
 
 largest : Sorted Num -> List Num
-largest s := take 2 (reverse (toList s))
+largest s = take 2 (reverse (toList s))
 
 largest (fromList [7, 9, 8, 1])
 """)
@@ -100,9 +100,9 @@ n.code("""
 import stats
 import units
 
-xs := [2, 4, 4, 5]
-summary := stats.( { mean = mean xs, sd = sd xs } )
-pace := units.( 10 * km / (52 * minute) )
+xs = [2, 4, 4, 5]
+summary = stats.( { mean = mean xs, sd = sd xs } )
+pace = units.( 10 * km / (52 * minute) )
 summary
 pace
 """)

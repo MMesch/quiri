@@ -34,9 +34,9 @@ Two fair coins are flipped, and someone tells you at least one came up heads. Wh
 `flip 0.5` is a coin: it is `Sample (bernoulli 0.5)`, a request for a random `Bool`. `condition` keeps only the runs where something is true. Code with effects runs as soon as it is reached, and a request with no handler around it is an error. So the model is kept as a computation for later (`\->`), and an inference method runs it inside its handler.
 """)
 n.code(r"""
-twoCoins := \->
-  a := flip 0.5
-  b := flip 0.5
+twoCoins = \->
+  a = flip 0.5
+  b = flip 0.5
   condition (a || b);
   a && b ?
 """)
@@ -57,8 +57,8 @@ First, random numbers. A computer makes them with a formula: each number comes f
 """)
 n.code(r"""
 %notes off
-nextRandom s := (s * 16807) % 2147483647
-randoms n seed := scanl (\s _ -> nextRandom s) seed (range 0 n) |> drop 1 |> map (it / 2147483647)
+nextRandom s = (s * 16807) % 2147483647
+randoms n seed = scanl (\s _ -> nextRandom s) seed (range 0 n) |> drop 1 |> map (it / 2147483647)
 randoms 5 987654
 """)
 n.md(r"""
@@ -68,9 +68,9 @@ n.md(r"""
 **`condition` is a weight of 1 or 0.** Here are 2,000 runs of the two-coin model by hand, each coin with a stream of its own. A random number below 0.5 is heads. Each run gets weight 1 if it satisfies the condition (at least one head) and weight 0 if not:
 """)
 n.code(r"""
-coinRuns := zipWith (\u v ->
-  a := u < 0.5
-  b := v < 0.5
+coinRuns = zipWith (\u v ->
+  a = u < 0.5
+  b = v < 0.5
   { a = a, b = b, weight = if a || b then 1 else 0, bothHeads = a && b }) (randoms 2000 987654) (randoms 2000 123457)
 take 6 coinRuns
 """)
@@ -84,8 +84,8 @@ n.md(r"""
 **`observe` is a weight too, but not just 0 or 1.** Take the coin of unknown bias from Step 4 below: 7 heads in 10 throws. A run picks a bias `p` at random (the *prior*: any value between 0 and 1, equally likely). Then it asks how likely 7 heads in 10 are with that `p`: the binomial formula, 120 × p⁷ × (1−p)³ (120 is the number of ways to choose which 7 throws were heads). That number, the **likelihood**, becomes the run's weight. A bias of 0.7 explains 7 heads well and weighs a lot; a bias of 0.1 explains it badly and weighs almost nothing.
 """)
 n.code(r"""
-likelihood p := 120 * p ^ 7 * (1 - p) ^ 3
-biasRuns := randoms 3000 24680 |> map ({ p = it, weight = likelihood it })
+likelihood p = 120 * p ^ 7 * (1 - p) ^ 3
+biasRuns = randoms 3000 24680 |> map ({ p = it, weight = likelihood it })
 take 5 biasRuns
 """)
 n.md(r"""
@@ -110,7 +110,7 @@ n.md(r"""
 **What a model's code does with the weights.** `observe` and `condition` are requests of one effect, `Factor`, which says "multiply this run's weight by eᵡ", with x a log weight. An inference method is a handler that collects those requests. Here is a handler written in this notebook that does just the collecting: it adds up the log weights of one run, and gives them back next to the run's result. Two observations of 7 heads with p = 0.6 give log 0.215 + log 0.215:
 """)
 n.code(r"""
-weighed := handler (w = 0)
+weighed = handler (w = 0)
   | return x -> { value = x, logWeight = w }
   | Factor lw -> resume () with w = w + lw
 
@@ -122,14 +122,14 @@ n.md(r"""
 **Metropolis–Hastings by hand.** Weighing runs drawn from the prior wastes effort when most of them weigh almost nothing, as soon as there are many unknowns or much data. Metropolis–Hastings walks instead. It starts somewhere (here at 0.5), proposes a small random step (up to 0.2 either way), and accepts the step with probability (new weight) / (old weight). A step to a better explanation is always taken, a worse one only sometimes. Over time the walk visits each value of `p` as often as the posterior says. It only ever compares two weights, so the total weight (the division above) is never needed. Each step takes two random numbers, one for the proposal and one to decide; here it is in five lines, as one step of a fold:
 """)
 n.code(r"""
-draws := zipWith (\a b -> { move = 0.4 * (a - 0.5), decide = b }) (randoms 9999 13579) (randoms 9999 97531)
-mhStep st d :=
-  proposal := st.p + d.move
-  ratio := if proposal < 0 || proposal > 1 then 0 else likelihood proposal / likelihood st.p
-  next := if d.decide < ratio then { st with p = proposal, accepted = st.accepted + 1 } else st
+draws = zipWith (\a b -> { move = 0.4 * (a - 0.5), decide = b }) (randoms 9999 13579) (randoms 9999 97531)
+mhStep st d =
+  proposal = st.p + d.move
+  ratio = if proposal < 0 || proposal > 1 then 0 else likelihood proposal / likelihood st.p
+  next = if d.decide < ratio then { st with p = proposal, accepted = st.accepted + 1 } else st
   { next with step = st.step + 1 }
 
-walk := scanl mhStep { p = 0.5, accepted = 0, step = 0 } draws
+walk = scanl mhStep { p = 0.5, accepted = 0, step = 0 } draws
 plot [line .step .p walk] |> xLabel "step" |> yLabel "p"
 """)
 n.md(r"""
@@ -153,7 +153,7 @@ Exact enumeration only works when every choice has finitely many outcomes, and i
 All of them take the same model and give the same kind of result. `probability` reads the answer off any of them:
 """)
 n.code(r"""
-methods := [
+methods = [
   { method = "enumerate", p = probability (it) (enumerate twoCoins) },
   { method = "rejection", p = probability (it) (rejection 2000 twoCoins) },
   { method = "importance", p = probability (it) (importance 2000 twoCoins) },
@@ -175,10 +175,10 @@ A coin of unknown bias gives 7 heads in 10 flips. Before seeing them, every bias
 """)
 n.code(r"""
 chance : Unit -> <Sample> 0 <= Num <= 1
-chance () := Sample (uniform 0 1)
+chance () = Sample (uniform 0 1)
 
-bias heads :=
-  p := chance ()
+bias heads =
+  p = chance ()
   observe (binomial 10 p) heads;
   p ?
 """)
@@ -186,14 +186,14 @@ n.md(r"""
 `bias` is a function of the data. Handing `bias 7` to an inference method delays it for you, as with any handler. A bias is a continuous number, so enumeration is out; Metropolis-Hastings it is:
 """)
 n.code(r"""
-posterior := mh 4000 (bias 7)
+posterior = mh 4000 (bias 7)
 expect (it) posterior
 """)
 n.md(r"""
 This model has an exact answer to compare with: the posterior is a beta distribution, `beta 8 4`, whose mean is 8/12 ≈ 0.667. To draw the samples as a curve, `density` counts them in bins of width `w`, and `resample` turns the weighted result into a plain list of values:
 """)
 n.code(r"""
-density w xs := groupBy (floor (it / w) * w + w / 2) xs |> map ({ x = .key, y = length .rows / (length xs * w) })
+density w xs = groupBy (floor (it / w) * w + w / 2) xs |> map ({ x = .key, y = length .rows / (length xs * w) })
 
 plot [
   points .x .y (density 0.05 (resample 4000 posterior)) |> named "mh, 4000 steps",
@@ -209,15 +209,15 @@ Heavier penguins have longer flippers. How many grams per millimetre? The Palmer
 n.code(r"""
 import frames (readCsv)
 penguins <- readCsv "penguins.csv"
-birds := filter (not (isNaN .flipper_length_mm || isNaN .body_mass_g)) penguins
+birds = filter (not (isNaN .flipper_length_mm || isNaN .body_mass_g)) penguins
 
 spread : Unit -> <Sample> Num > 0
-spread () := Sample (uniform 1 2000)
+spread () = Sample (uniform 1 2000)
 
-massModel birds :=
-  a := Sample (normal 4000 1000)
-  b := Sample (normal 0 100)
-  s := spread ()
+massModel birds =
+  a = Sample (normal 4000 1000)
+  b = Sample (normal 0 100)
+  s = spread ()
   each (observe (normal (a + b * (.flipper_length_mm - 200)) s) .body_mass_g) birds;
   { a = a, b = b, s = s } ?
 """)
@@ -225,14 +225,14 @@ n.md(r"""
 For each of its 4,000 steps (plus a burn-in that is not kept), `mh` changes one of the three numbers and runs the model again, 342 observations each time. For continuous draws it takes small random steps whose size it tunes during the burn-in:
 """)
 n.code(r"""
-fit := mh 4000 (massModel birds)
+fit = mh 4000 (massModel birds)
 [expect .a fit, expect .b fit, expect .s fit]
 """)
 n.md(r"""
 About 50 g per millimetre of flipper, with birds scattered about 400 g around the line: what a least-squares fit of the same data gives too, because the priors are wide. The posterior also says how sure the slope is:
 """)
 n.code(r"""
-slopes := resample 4000 fit |> map .b
+slopes = resample 4000 fit |> map .b
 plot [points .x .y (density 0.5 slopes)] |> xLabel "grams per millimetre" |> yLabel "density"
 """)
 
@@ -245,7 +245,7 @@ Two more methods suit this model better than `mh`, which changes one number at a
 All three should agree on the slope and on how sure it is:
 """)
 n.code(r"""
-slope post := let m = expect .b post in { mean = m, sd = sqrt (expect ((.b - m) ^ 2) post) }
+slope post = let m = expect .b post in { mean = m, sd = sqrt (expect ((.b - m) ^ 2) post) }
 [
   { method = "mh", b = slope fit },
   { method = "hmc", b = slope (hmc 300 (massModel birds)) },
@@ -264,39 +264,39 @@ A system is in one of three states, -1, 0 or 1, and mostly stays where it is (wi
 `step` takes the path so far (latest state first) and one measurement: it draws the next state, observes the measurement, and adds the state to the path. `hmm` folds it over all the measurements. The measurements below are made up for the example:
 """)
 n.code(r"""
-states := [-1, 0, 1]
-move s := categorical (map (if it == s then 0.8 else 0.1) states) states
+states = [-1, 0, 1]
+move s = categorical (map (if it == s then 0.8 else 0.1) states) states
 
-step path y :=
-  s := Sample (match head path with | None -> uniformDraw states | Some prev -> move prev)
+step path y =
+  s = Sample (match head path with | None -> uniformDraw states | Some prev -> move prev)
   observe (normal s 1) y;
   append [s] path
 
-hmm ys := reverse (foldl step [] ys) ?
+hmm ys = reverse (foldl step [] ys) ?
 
-measured := [0.9, 0.8, 0.7, 0, -0.025, 5, 2, 0.1, 0, 0.13, 0.45, 6, 0.2, 0.3, -1, -1]
+measured = [0.9, 0.8, 0.7, 0, -0.025, 5, 2, 0.1, 0, 0.13, 0.45, 6, 0.2, 0.3, -1, -1]
 """)
 n.md(r"""
 Every state is one of three, so the first six measurements can still be enumerated exactly: 3⁶ = 729 paths. The three most likely:
 """)
 n.code(r"""
-exact := enumerate (hmm (take 6 measured))
+exact = enumerate (hmm (take 6 measured))
 sortBy (0 - .p) exact |> take 3
 """)
 n.md(r"""
 For 16 measurements there are 43 million paths. This is where Sequential Monte Carlo shines: an observation arrives at each step, and the particles that explain it badly are dropped right there, instead of being carried to the end. First a check against the exact answer, the chance that the sixth state is 1:
 """)
 n.code(r"""
-lastIs s path := head (reverse path) == Some s
+lastIs s path = head (reverse path) == Some s
 [probability (lastIs 1) exact, probability (lastIs 1) (smc 1000 (hmm (take 6 measured)))]
 """)
 n.md(r"""
 Then all 16 measurements. Each square shows how likely each state is at each time. The path stays in state 1 almost throughout, held there by the jumps to 5 and 6, and moves to -1 for the last two measurements:
 """)
 n.code(r"""
-paths := smc 1000 (hmm measured)
-stateAt t s path := head (drop t path) == Some s
-rows := flatMap (\t -> map (\s -> { t = t, state = s, p = probability (stateAt t s) paths }) states) (range 0 16)
+paths = smc 1000 (hmm measured)
+stateAt t s path = head (drop t path) == Some s
+rows = flatMap (\t -> map (\s -> { t = t, state = s, p = probability (stateAt t s) paths }) states) (range 0 16)
 plot [heat .t .state .p rows] |> xLabel "time" |> yLabel "state"
 """)
 
@@ -306,8 +306,8 @@ n.md(r"""
 Ten flips give nine heads. Is the coin fair, or of unknown bias? The **evidence** of a model is how likely it made the data, averaged over its random choices. `evidence` estimates its logarithm with Sequential Monte Carlo, the way monad-bayes's `smc` reports the model evidence along with the particles:
 """)
 n.code(r"""
-fair heads := observe (binomial 10 0.5) heads
-unknown heads := observe (binomial 10 (chance ())) heads
+fair heads = observe (binomial 10 0.5) heads
+unknown heads = observe (binomial 10 (chance ())) heads
 [evidence 2000 (fair 9), evidence 2000 (unknown 9)]
 """)
 n.md(r"""
