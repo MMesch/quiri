@@ -118,7 +118,8 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   either kernel.
 - Both kernels speak jupyterlab-reactive's cell graph protocol (comm `jupyterlab_reactive`; `Reactive` in
   `src/replies.ts`): facts per cell from `cellFacts` (names.ts: defines, free names used, effectful when it
-  binds with <- or calls a built-in with IO, global for % settings and instances), naming rule `page`,
+  binds with <- or calls a built-in with IO, global for % settings and instances; a setting line or `%proofs` keeps
+  the rest of the cell's facts), naming rule `page`,
   and a run report after each run (names whose value or printed type changed, from the cell records'
   `vals` and `types`). While that comm is open the session does not plan (`selfPlanning` false) and the
   old run-plan messages (`jupyter.run_plan`, jupyterlab-mobile) are not sent.
@@ -176,7 +177,8 @@ improves something past its threshold updates it too, so the gain is kept. In CI
   `bind-plugin.ts` draws it; on release it writes the number into the cell's own text (`withValue`, so the saved
   notebook keeps it) and runs that cell with `NotebookActions.runCells` (the selection stays); the cells that use the
   name follow through jupyterlab-reactive. Test: `site/test/bind.mjs PORT [KERNEL]` on a test site with
-  jupyterlab-reactive.
+  jupyterlab-reactive. `site/test/reactive.mjs PORT [KERNEL]` (same site): running only a cell that
+  uses an imported name runs the import first (markdown cells between; `CELLS=file.json RUN=i` runs other cells).
 - Running is not editing (`clean-plugin.ts`, setting `quiri-jupyter:clean` in `schema/clean.json`): a quiri notebook
   whose cells' types and sources match the fingerprint taken when it was opened, saved or reloaded is set back to
   clean when outputs or execution counts make it dirty. Test: `site/test/clean.mjs PORT`.

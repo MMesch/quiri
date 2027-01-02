@@ -147,6 +147,18 @@ test('cell facts: a class defines its methods; an instance uses its class, its t
   assert.ok(cellFacts('g s := match s with | Circle r -> r').uses.includes('Circle')); // a constructor in a pattern
 });
 
+test('cell facts: a setting line or %proofs keeps the rest of the cell (a cell after an import uses its names)', async () => {
+  const { cellFacts } = await import('../lib/names.js');
+  const imp = cellFacts('import gpu\nimport linalg (*)');
+  assert.ok(imp.defines.includes('sparse'));
+  const lap = cellFacts('%notes off\nlap := sparse 3 [1]');
+  assert.deepEqual([lap.defines, lap.uses, lap.global, lap.error], [['lap'], ['sparse'], true, null]);
+  const proofs = cellFacts('%proofs\nh x := 1 / x\ny := h k');
+  assert.deepEqual([proofs.defines, proofs.uses, proofs.global], [['h', 'y'], ['k'], false]);
+  assert.deepEqual(cellFacts('%type vsize v').uses, ['v', 'vsize']); // what %type looks at runs first
+  assert.equal(cellFacts('%notes off\nx := (').error !== null, true); // errors still reported
+});
+
 test('editing a class reruns the cell with its instance (the planner sees the class)', async () => {
   const { run, order } = await nb();
   await order(['t', 'c', 'i']);

@@ -3,6 +3,13 @@
 All notable changes to quiri are listed here. Versions follow [semantic versioning](https://semver.org);
 before 1.0, a minor version may change the language.
 
+## Unreleased
+
+- Reactivity: a cell that starts with a setting line (`%notes off`, `%types off`, …) or `%proofs` now tells
+  jupyterlab-reactive the names it uses and defines, so running it first runs the cells it needs, imports
+  included. Before, such a cell was reported as using nothing, and running it alone could fail with
+  "unknown name … (it is defined in the 1st code cell above, which has not run yet)".
+
 ## 0.1.0 (2027-01-01)
 
 The first public version.

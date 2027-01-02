@@ -349,9 +349,18 @@ export function cellFacts(code: string): {
   error: string | null;
 } {
   const trimmed = code.trimStart();
+  let setting = false;
   if (trimmed.startsWith('%')) {
-    const setting = /^%(types|units|notes|values)\b/.test(trimmed);
-    return { defines: [], uses: [], effectful: !setting, global: setting, error: null };
+    // a setting line (%notes off) or %proofs: the rest of the cell runs as usual, so its names count like any cell's
+    // (the line stays blank, so errors keep their lines)
+    if (/^%(types|units|notes|values|sourcemaps|proofs)\b/.test(trimmed)) {
+      setting = !trimmed.startsWith('%proofs');
+      code = code.replace(/^\s*%[^\n]*/, m => m.replace(/[^\n]/g, ' '));
+    } else {
+      // another magic: effects of its own; what %type, %js or %why look at must run first
+      const uses = [...freeNames(cellItems(code))].sort();
+      return { defines: [], uses, effectful: true, global: false, error: null };
+    }
   }
   let items: Item[];
   try {
@@ -368,6 +377,6 @@ export function cellFacts(code: string): {
   }
   const io = ioNames();
   const effectful = items.some(it => it.k === 'bind') || [...used].some(n => io.has(n));
-  const global = items.some(it => it.k === 'instance');
+  const global = setting || items.some(it => it.k === 'instance');
   return { defines, uses: [...used].sort(), effectful, global, error: null };
 }
